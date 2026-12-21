@@ -2,7 +2,7 @@
 /* Bancada fixa, sem alterar as medidas ou o conteúdo das folhas. */
 @media screen {
  :root[data-bancada="sim"],:root[data-bancada="sim"] body{height:100%;height:100dvh;overflow:hidden}
- :root[data-bancada="sim"] body>#app{min-width:0;min-height:0;height:100%;overflow:hidden}
+ :root[data-bancada="sim"] body>#app{background:var(--editor-canvas);min-width:0;min-height:0;height:100%;overflow:hidden}
  /* Duração das transições dos painéis. Fica em 0 até a bancada montar (e sempre
     com movimento reduzido), para o estado salvo aparecer sem animar no boot. */
  :root[data-bancada="sim"]{--painel-anim-dur:0ms;--painel-anim-curva:cubic-bezier(.2,.7,.2,1)}
@@ -30,6 +30,13 @@
    trocar a quantidade de faixas, o que a transição não interpolaria. A linha
    do topo (barra do LaTeX) também existe sempre, com altura 0 quando fechada. */
 @media screen and (min-width:681px){
+ /* Trilho e painel formam uma superfície contínua com borda fina estilo VS Code.
+    A margem fica fora da grade para preservar as coordenadas do divisor e do painel LaTeX. */
+ :root[data-bancada="sim"] .app{margin:8px 0 8px 8px}
+ :root[data-bancada="sim"] .app>.trilho-foco{border:1px solid var(--editor-border);border-radius:var(--editor-raio-cards) 0 0 var(--editor-raio-cards)}
+ :root[data-bancada="sim"][data-painel-esq="recolhido"] .app>.trilho-foco{border-radius:var(--editor-raio-cards);border-right:1px solid var(--editor-border)}
+ :root[data-bancada="sim"] .app>.painel-esq{border:1px solid var(--editor-border);border-left:0;border-radius:0 var(--editor-raio-cards) var(--editor-raio-cards) 0}
+ :root[data-bancada="sim"] .app>.area{padding-top:16px}
  :root[data-bancada="sim"] .app{transition:grid-template-columns var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),grid-template-rows var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease)}
  :root[data-bancada="sim"] .app>.trilho-foco{grid-area:1 / 1 / span 2}
  :root[data-bancada="sim"] .app>.area{grid-area:2 / 4}
@@ -78,13 +85,40 @@
  :root[data-bancada="sim"] .barra .barra-marca{display:contents}
  :root[data-bancada="sim"] .barra .barra-marca .projeto-chip{flex:0 1 auto;margin-left:auto}
  :root[data-bancada="sim"] .barra .barra-marca-icone{width:19px;height:21px;color:var(--editor-accent,#5267d8)}
- :root[data-bancada="sim"] .barra .projeto-chip{background:transparent;border-color:transparent;color:var(--editor-title-text,#f5f3f1);max-width:100%;padding:2px 8px;border-radius:6px}
+ :root[data-bancada="sim"] .barra .projeto-chip{background:transparent;border-color:transparent;color:var(--editor-title-text,#f5f3f1);max-width:100%;padding:2px 8px;border-radius:var(--editor-raio-controle)}
  :root[data-bancada="sim"] .barra .projeto-chip:hover{background:rgb(255 255 255 / 10%)}
  :root[data-bancada="sim"] .barra .projeto-chip-nome{color:inherit;font:500 14px/1.4 Ubuntu,system-ui,sans-serif;max-width:36ch}
- :root[data-bancada="sim"] .barra :is(.projeto-chip-estado,.projeto-chip-seta){color:var(--editor-title-text,#f5f3f1);opacity:.8}
+ :root[data-bancada="sim"] .barra .projeto-chip-estado{color:var(--editor-title-text,#f5f3f1);opacity:.8}
+ :root[data-bancada="sim"] .barra .projeto-chip-seta{display:none}
  :root[data-bancada="sim"] .barra .barra-menus{display:contents;margin:0;padding:0;border:0}
  :root[data-bancada="sim"] .barra .barra-menu{position:static;display:contents}
  :root[data-bancada="sim"] .barra .barra-menu-trigger{display:none}
+ /* Modo menu convencional (opcional): menus suspensos tradicionais à esquerda, logo após a marca. */
+ :root[data-bancada="sim"][data-menu-modo="convencional"] .barra .ribbon-categorias,
+ :root[data-bancada="sim"][data-menu-modo="convencional"] #ribbon-carregando{display:none}
+ :root[data-bancada="sim"][data-menu-modo="convencional"] .barra .barra-marca-icone{order:0}
+ :root[data-bancada="sim"][data-menu-modo="convencional"] .barra .barra-menus{display:flex;align-items:center;gap:2px;flex:0 1 auto;order:1;margin:0;padding:0;border:0}
+ :root[data-bancada="sim"][data-menu-modo="convencional"] .barra .barra-marca .projeto-chip{order:2;margin-left:auto}
+ :root[data-bancada="sim"][data-menu-modo="convencional"] .barra :is(.barra-foco-acoes,.barra-acao,.sugerir-barra){order:3}
+ :root[data-bancada="sim"][data-menu-modo="convencional"] .barra .barra-menu{position:relative;display:block}
+ :root[data-bancada="sim"][data-menu-modo="convencional"] .barra .barra-menu-trigger{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 8px;border:0;border-radius:var(--editor-raio-controle);background:transparent;color:var(--editor-title-text,#f5f3f1);font:500 13px/1 var(--ribbon-fonte,system-ui,sans-serif);cursor:pointer;white-space:nowrap}
+ :root[data-bancada="sim"][data-menu-modo="convencional"] .barra .barra-menu-trigger:hover,
+ :root[data-bancada="sim"][data-menu-modo="convencional"] .barra .barra-menu-trigger[aria-expanded="true"]{background:color-mix(in srgb,var(--editor-title-text,#f5f3f1) 12%,transparent)}
+ :root[data-bancada="sim"][data-menu-modo="convencional"] .barra .barra-popover{position:absolute;top:calc(100% + 2px);left:0;right:auto;width:264px;min-width:264px;max-width:calc(100vw - 24px);overflow:visible;max-height:none;padding:4px;border:1px solid var(--editor-border,#dce3ed);border-radius:7px;box-shadow:0 6px 20px rgba(15,23,42,.14),0 1px 3px rgba(15,23,42,.08)}
+ :root[data-bancada="sim"] .barra .barra-popover button{grid-template-columns:18px minmax(0,1fr) auto;min-height:32px;padding:5px 9px;border-radius:var(--editor-raio-controle);border-color:transparent}
+ :root[data-bancada="sim"] .barra .barra-popover button[aria-checked="true"],
+ :root[data-bancada="sim"] .barra .barra-popover button[aria-pressed="true"]{border-color:transparent;background:transparent;font-weight:500}
+ :root[data-bancada="sim"] .barra .barra-popover button:hover:not(:disabled){background:var(--editor-selected,#e7ecf2);border-color:transparent}
+ :root[data-bancada="sim"] .barra .barra-popover .menu-icone[data-icone-colorido="sim"]{width:18px;height:18px;fill:currentColor;stroke:none;opacity:1}
+ :root[data-bancada="sim"] .barra .barra-popover button:disabled .menu-icone[data-icone-colorido="sim"]{filter:grayscale(1) opacity(.52)}
+ :root[data-bancada="sim"] .barra .barra-submenu{position:relative}
+ :root[data-bancada="sim"] .barra .barra-submenu-seta{font-size:11px;opacity:.65;justify-self:end}
+ :root[data-bancada="sim"] .barra .barra-submenu.aberto > .barra-submenu-trigger{background:var(--editor-selected,#e7ecf2)}
+ :root[data-bancada="sim"] .barra .barra-submenu-painel{display:none;position:absolute;top:-5px;left:calc(100% + 2px);z-index:970;width:264px;min-width:264px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 80px);overflow-y:auto;padding:4px;border-radius:7px;background:var(--editor-ribbon,#fff);color:var(--editor-text,#24364b);border:1px solid var(--editor-border,#dce3ed);box-shadow:0 6px 20px rgba(15,23,42,.14),0 1px 3px rgba(15,23,42,.08)}
+ :root[data-bancada="sim"] .barra .barra-submenu-painel::before{content:"";position:absolute;top:0;bottom:0;left:-8px;width:8px}
+ :root[data-bancada="sim"] .barra .barra-submenu.inverter > .barra-submenu-painel{left:auto;right:calc(100% + 2px)}
+ :root[data-bancada="sim"] .barra .barra-submenu.inverter > .barra-submenu-painel::before{left:auto;right:-8px}
+ :root[data-bancada="sim"] .barra .barra-submenu.aberto > .barra-submenu-painel{display:block}
  :root[data-bancada="sim"] .barra .barra-popover{
    position:fixed;top:42px;right:16px;left:auto;bottom:auto;margin:0;
    width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 80px);
@@ -94,6 +128,9 @@
    --ui-texto:var(--editor-text,#24364b);--ui-suave:var(--editor-muted,#5c697a);
    --ui-linha:var(--editor-border,#dce3ed);--ui-fundo:var(--editor-ribbon,#fff);
  }
+ :root[data-bancada="sim"] .barra>.barra-acao[data-gerador-figuras="1"]{display:none}
+ :root[data-bancada="sim"] .barra .sugerir-barra{display:none}
+ :root[data-bancada="sim"] .barra .ribbon-busca{display:inline-flex;align-items:center;flex-shrink:0}
  :root[data-bancada="sim"] .barra .barra-foco-acoes{display:flex;gap:8px;align-items:center;margin-left:auto}
  :root[data-bancada="sim"] .barra .barra-foco-acoes button,
  :root[data-bancada="sim"] .barra>.barra-acao{
@@ -117,20 +154,28 @@
 @media screen {
  :root[data-bancada="sim"] .barra :is(.projeto-chip-revisao,.projeto-chip-estado:not([data-estado="erro"],[data-estado="conflito"],[data-estado="offline"],[data-estado="permissao"])){display:none}
 }
-/* Numa linha só, quem cede é o nome do projeto, com reticências; nada desce. */
-@media screen and (min-width:1360px){
- :root[data-bancada="sim"] .barra{flex-wrap:nowrap}
- :root[data-bancada="sim"] .barra>:not(.barra-marca,.barra-menus){flex-shrink:0}
- :root[data-bancada="sim"] .barra .barra-marca>:not(.projeto-chip){flex-shrink:0}
+/* Cabeçalho em duas linhas (estilo Google Docs): marca à esquerda ocupando as duas linhas,
+   nome do documento na linha de cima, menus/abas na linha de baixo e ações centralizadas à direita. */
+@media screen and (min-width:681px){
+ :root[data-bancada="sim"] .barra{
+   display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;
+   column-gap:10px;row-gap:3px;align-items:center;min-height:58px;padding:6px 14px 0;
+ }
+ :root[data-bancada="sim"]:not([data-menu-modo="convencional"]) .barra{
+   background:color-mix(in srgb,var(--editor-canvas) 62%,var(--editor-title));
+   border-bottom:0;
+ }
+ :root[data-bancada="sim"][data-menu-modo="convencional"] .barra{padding-bottom:4px}
+ :root[data-bancada="sim"] .barra .barra-marca-icone{grid-column:1;grid-row:1 / 3;align-self:center;width:28px;height:30px}
+ :root[data-bancada="sim"] .barra .barra-marca .projeto-chip{grid-column:2;grid-row:1;justify-self:start;align-self:end;margin-left:-4px;padding:2px 6px}
+ :root[data-bancada="sim"] .barra .projeto-chip-nome{font-size:15.5px;line-height:1.25;max-width:48ch}
+ :root[data-bancada="sim"] .barra .ribbon-categorias{grid-column:2;grid-row:2;justify-self:start;align-self:end;max-width:100%;margin-left:-4px;position:relative;z-index:16;margin-bottom:-1px;padding-bottom:1px}
+ :root[data-bancada="sim"][data-menu-modo="convencional"] .barra .barra-menus{grid-column:2;grid-row:2;justify-self:start;align-self:center;max-width:100%;margin-left:-6px;flex-wrap:wrap}
+ :root[data-bancada="sim"] .barra .barra-foco-acoes{grid-column:3;grid-row:1 / 3;align-self:center;margin-left:0}
+ :root[data-bancada="sim"] .barra .barra-popover{top:60px}
 }
-@media screen and (max-width:1500px){
+@media screen and (max-width:1180px){
  :root[data-bancada="sim"] .barra #foco-compartilhar{width:32px;padding:0;gap:0;font-size:0}
-}
-/* Sem largura para tudo, as abas descem para a própria linha. */
-@media screen and (max-width:1359px){
- :root[data-bancada="sim"] .barra{padding-top:4px}
- :root[data-bancada="sim"] .barra .ribbon-categorias{order:9;flex:1 0 100%}
- :root[data-bancada="sim"] .barra .barra-marca .projeto-chip{margin-left:0}
 }
 @media screen and (max-width:1000px){
  :root[data-bancada="sim"] .barra>.barra-acao{display:none}
@@ -149,7 +194,7 @@
 }
 /* Trilho e seleção assimétrica iguais ao mockup atual. */
 @media screen {
- :root[data-bancada="sim"] .app>.trilho-foco :is(.painel-tab,.trilho-foco-modelo,.trilho-latex){display:grid;place-items:center;width:39px;height:39px;min-height:39px;border-radius:8px;color:var(--editor-text);box-shadow:none}
+ :root[data-bancada="sim"] .app>.trilho-foco :is(.painel-tab,.trilho-foco-modelo,.trilho-latex){display:grid;place-items:center;width:39px;height:39px;min-height:39px;border-radius:var(--editor-raio-controle);color:var(--editor-text);box-shadow:none}
  :root[data-bancada="sim"] .app>.trilho-foco button svg{width:30px;height:30px;padding:6px;border-radius:6px;background:transparent;color:var(--editor-text);stroke:currentColor}
  :root[data-bancada="sim"] .app>.trilho-foco button:hover svg{background:rgb(40 30 20 / 11%)}
  :root[data-tema="escuro"][data-bancada="sim"] .app>.trilho-foco button:hover{background:color-mix(in srgb,white 12%,transparent)}
@@ -204,8 +249,8 @@
   :root[data-bancada="sim"][data-modo-latex="sim"] .app>.trilho-foco .trilho-latex svg{background:transparent;color:var(--editor-accent)}
   :root[data-bancada="sim"] .app>.trilho-foco :is(button,.painel-tab[data-modo],.trilho-latex,.dock-aparencia) svg[data-icone-colorido="sim"]{width:24px;height:24px;padding:0;fill:currentColor;stroke:none}
   :root[data-bancada="sim"] .app>.trilho-foco #tab-inspetor{margin-top:12px}
-  :root[data-bancada="sim"] .app>.painel-esq .estrutura-busca{height:32px;font-size:13px;border-radius:6px}
-  :root[data-bancada="sim"] .app>.painel-esq .estrutura-toc-item{min-height:32px;font-size:13px;align-items:center;border-radius:5px}
+  :root[data-bancada="sim"] .app>.painel-esq .estrutura-busca{height:32px;font-size:13px;border-radius:var(--editor-raio-controle)}
+  :root[data-bancada="sim"] .app>.painel-esq .estrutura-toc-item{min-height:32px;font-size:13px;align-items:center;border-radius:var(--editor-raio-controle)}
   :root[data-bancada="sim"] .app>.painel-esq :is(.estrutura-toc-item,.estrutura-mini-pag,.estrutura-elem-card)[aria-selected=true]{border-color:transparent;background:var(--editor-selected)}
   :root[data-bancada="sim"] .barra .barra-popover{border:1px solid var(--editor-border);box-shadow:0 6px 24px rgb(22 32 52 / 14%)}
  }
@@ -213,11 +258,14 @@
 
 /* Código LaTeX ao lado da folha. A folha continua sendo a .area que rola. */
 @layer bancada {
- .painel-latex{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--editor-panel,#f7f5f2);color:var(--editor-text,#241c19);border-right:1px solid var(--editor-border,#e4ddd6);font:13px/1.45 "Hanken Grotesk",system-ui,sans-serif}
- .painel-latex-topo{flex:none;display:flex;align-items:center;gap:6px;min-width:0;height:40px;box-sizing:border-box;padding:0 10px 0 6px;border-bottom:1px solid var(--editor-border,#e4ddd6);background:color-mix(in srgb,var(--editor-panel,#f7f5f2) 94%,var(--editor-text,#241c19))}
+ .painel-latex{border:1px solid var(--editor-border,#e4ddd6);border-radius:var(--editor-raio-cards);position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--editor-panel,#f7f5f2);color:var(--editor-text,#241c19);font:13px/1.45 "Hanken Grotesk",system-ui,sans-serif}
+ /* A moldura externa recorta os cantos. Os dois cabeçalhos se encontram no divisor. */
+ .painel-latex-topo,.painel-latex-arvore .arq-topo{flex:none;height:40px;box-sizing:border-box;border-bottom:1px solid var(--editor-border,#e4ddd6);background:color-mix(in srgb,var(--editor-panel,#f7f5f2) 94%,var(--editor-text,#241c19))}
+ .painel-latex-topo{display:flex;align-items:center;gap:6px;min-width:0;padding:0 10px 0 6px}
+ .painel-latex-arvore .arq-lista{scrollbar-width:thin;scrollbar-color:var(--editor-muted,#75685f) transparent}
  /* Desce 1px para a aba aberta cobrir a borda e emendar com o código. */
  .painel-latex-abas{flex:1 1 0;align-self:stretch;min-width:0;margin-bottom:-1px}
- .painel-latex-pastas{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--editor-muted,#75685f);cursor:pointer}
+ .painel-latex-pastas{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--editor-raio-controle);background:transparent;color:var(--editor-muted,#75685f);cursor:pointer}
  .painel-latex-pastas svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
  .painel-latex-pastas:hover{background:var(--editor-selected);color:var(--editor-text,#241c19)}
  .painel-latex-aviso{flex:none;position:relative;height:0}
@@ -228,7 +276,7 @@
  .painel-latex-recompilar[data-pendente="sim"]{background:var(--editor-accent,#5267d8);color:var(--editor-on-accent,#fff)}
  .painel-latex-recompilar:disabled{opacity:.6;cursor:default}
  .painel-latex :is(.painel-latex-topo,.latex-estrutura,.latex-problemas,.latex-visualizador) :is(button,summary):focus-visible{outline:2px solid var(--editor-accent,#5267d8);outline-offset:-2px}
- .painel-latex-corpo{flex:1 1 auto;min-height:0;min-width:0;display:flex}
+ .painel-latex-corpo{border-radius:var(--editor-raio-cards);overflow:clip;flex:1 1 auto;min-height:0;min-width:0;display:flex}
  .painel-latex-arvore{flex:0 0 var(--latex-arvore,230px);max-width:50%;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;border-right:1px solid var(--editor-border,#e4ddd6);background:color-mix(in srgb,var(--editor-panel,#f7f5f2) 95%,var(--editor-text,#241c19))}
  .painel-latex[data-pastas="nao"] :is(.painel-latex-arvore,.latex-divisor-arvore){display:none}
  .latex-divisor-arvore{flex:none;width:6px;margin:0 -3px;z-index:2;cursor:col-resize}
@@ -287,10 +335,10 @@
   :root[data-bancada="sim"][data-painel-esq="recolhido"] .app>.painel-latex{left:52px}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app>.painel-latex{transform:translateX(0);visibility:visible;pointer-events:auto;transition:transform var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),left var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),visibility 0s linear 0s}
   :root[data-bancada="sim"] .app>.barra-folha-latex{grid-area:1 / 4;pointer-events:none}
-  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.barra-folha-latex{pointer-events:auto}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.barra-folha-latex{pointer-events:auto;margin:0 8px;border:1px solid var(--editor-border,#e4ddd6);border-radius:var(--editor-raio-cards) var(--editor-raio-cards) 0 0}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app{grid-template-rows:44px minmax(0,1fr)}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app>:is(.trilho-foco,.painel-esq){grid-row:1 / span 2}
-  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.area{grid-area:2 / 4}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.area{grid-area:2 / 4;margin:0 8px;border:1px solid var(--editor-border,#e4ddd6);border-top:0;border-radius:0 0 var(--editor-raio-cards) var(--editor-raio-cards)}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app{grid-template-columns:52px var(--ui-painel-esq) max(280px,var(--latex-col,50%)) minmax(0,1fr)}
   :root[data-bancada="sim"][data-modo-latex="sim"][data-painel-esq="recolhido"] .app{grid-template-columns:52px 0 max(280px,var(--latex-col,50%)) minmax(0,1fr)}
  }

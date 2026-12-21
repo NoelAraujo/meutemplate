@@ -167,12 +167,14 @@ const IDENTIDADES_BASE: Record<string, IdentidadeDeGrupo> = {
 };
 
 /**
- * A marca do produto na barra: o MESMO desenho do grupo Autoral (o leque de três
- * folhas). Exportado daqui para a marca não virar uma segunda cópia do desenho —
- * mudar o símbolo do Autoral renova a marca junto. A cor vem do CSS, porque o
- * SVG é de traço e usa `currentColor`.
+ * A marca do produto na barra: folha única flat azul com dobra e monograma "M"
+ * (modelo D8), usada no cabeçalho do editor e no modal de projetos.
  */
-export const ICONE_DA_MARCA = IDENTIDADES_BASE.Autoral.icone;
+export const ICONE_DA_MARCA = '<svg viewBox="0 0 28 28" aria-hidden="true">'
+  + '<path d="M7.5 2.5h9.5l5.5 5.5v15a2.5 2.5 0 0 1-2.5 2.5h-12.5A2.5 2.5 0 0 1 5 23V5a2.5 2.5 0 0 1 2.5-2.5Z" fill="#2563EB"/>'
+  + '<path d="M17 2.5v4.3a1.2 1.2 0 0 0 1.2 1.2h4.3L17 2.5Z" fill="#93C5FD"/>'
+  + '<path d="M9.2 20V11.2h2l2.8 4.4 2.8-4.4h2V20h-2v-5.4l-2.8 4.2-2.8-4.2V20h-2Z" fill="#fff"/>'
+  + '</svg>';
 
 const ehComposicao = (valor: unknown): valor is ComposicaoDePerfil =>
   valor === 'duas-colunas' || valor === 'uma-coluna' || valor === 'poster';

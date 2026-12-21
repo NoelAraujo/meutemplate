@@ -76,10 +76,10 @@
 
 <style>
   @layer componentes {
-    .abas { display: flex; align-items: flex-end; height: 100%; overflow: auto hidden; scrollbar-width: none; }
-    .aba { flex: none; display: flex; align-items: center; max-width: 220px; height: 34px; box-sizing: border-box; padding-right: 4px; border: 1px solid transparent; border-bottom: 0; border-radius: 7px 7px 0 0; color: var(--editor-muted, #75685f); cursor: pointer; user-select: none; }
+    .abas { display: flex; align-items: flex-end; gap: 2px; height: 100%; overflow: auto hidden; scrollbar-width: none; }
+    .aba { flex: none; display: flex; align-items: center; max-width: 220px; height: 33px; box-sizing: border-box; padding-right: 4px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; color: var(--editor-muted, #75685f); cursor: pointer; user-select: none; }
     .aba:hover { color: var(--editor-text, #241c19); background: color-mix(in srgb, var(--editor-text, #241c19) 6%, transparent); }
-    .aba[data-atual] { border-color: var(--editor-border, #e4ddd6); background: var(--editor-panel, #f7f5f2); color: var(--editor-text, #241c19); }
+    .aba[data-atual] { position: relative; z-index: 1; border-color: var(--editor-border, #e4ddd6); background: var(--editor-panel, #f7f5f2); color: var(--editor-text, #241c19); box-shadow: 0 1px 0 var(--editor-panel, #f7f5f2); }
     .aba[data-arrastada] { opacity: .55; }
     .aba[data-alvo] { box-shadow: inset 0 0 0 2px var(--editor-accent, #5267d8); }
     .rotulo { display: flex; align-items: center; gap: 6px; min-width: 0; height: 100%; padding: 0 6px 0 10px; border-radius: 6px 6px 0 0; }

@@ -306,6 +306,7 @@ button, select {
 button:hover:not(:disabled) { background: var(--ui-acento-fraco); border-color: var(--ui-acento); }
 button:disabled { opacity: .45; cursor: default; }
 button.principal { background: var(--ui-acento); border-color: var(--ui-acento); color: var(--ui-acento-texto); font-weight: 700; }
+button.principal:hover:not(:disabled) { background: color-mix(in srgb, var(--ui-acento) 86%, black); border-color: color-mix(in srgb, var(--ui-acento) 86%, black); color: var(--ui-acento-texto); }
 button.icone { min-width: 28px; padding: 0 6px; line-height: 1.1; }
 /* O acento pode ser claro (dourado da USP). Sobre seleção suave, use a cor de leitura. */
 button[aria-pressed="true"] {
@@ -1814,7 +1815,13 @@ input.nav-paginas-atual:disabled { color: var(--ui-suave); }
 .nav-paginas-zoom .nav-paginas-btn { font-size: 18px; }
 /* Alvo de toque no celular. */
 @media (max-width: 680px) { .nav-paginas-btn { height: 32px; } }
+.nav-paginas-zoom #zoom-val:is(:hover,:focus) {
+  background: var(--editor-selected); color: var(--editor-text);
+}
 .nav-paginas-zoom #zoom-val {
+  box-sizing: border-box; width: 3.4em; padding: 0 2px; border: 0;
+  border-radius: var(--editor-raio-controle, 5px); background: transparent;
+  font-family: inherit; font-variant-numeric: tabular-nums;
   font-size: 11px; line-height: 20px;
   text-align: center; color: var(--ui-suave);
 }

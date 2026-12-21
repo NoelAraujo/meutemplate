@@ -22,7 +22,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>meutemplate · editor</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M7.5 2.5h9.5l5.5 5.5v15a2.5 2.5 0 0 1-2.5 2.5h-12.5A2.5 2.5 0 0 1 5 23V5a2.5 2.5 0 0 1 2.5-2.5Z' fill='%232563EB'/%3E%3Cpath d='M17 2.5v4.3a1.2 1.2 0 0 0 1.2 1.2h4.3L17 2.5Z' fill='%2393C5FD'/%3E%3Cpath d='M9.2 20V11.2h2l2.8 4.4 2.8-4.4h2V20h-2v-5.4l-2.8 4.2-2.8-4.2V20h-2Z' fill='%23fff'/%3E%3C/svg%3E">
 </head>
 <body>
   <header class="barra">
@@ -458,7 +458,8 @@
   <div id="controles-zoom" class="nav-paginas-zoom" role="group" aria-label="Zoom da folha" hidden>
     <hr class="nav-paginas-sep" aria-hidden="true">
     <button id="zoom-mais" class="nav-paginas-btn" type="button" title="Aumentar zoom" aria-label="Aumentar zoom"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10M8 3v10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
-    <span id="zoom-val" aria-live="polite">100%</span>
+    <input id="zoom-val" type="text" inputmode="numeric" value="100%" autocomplete="off"
+           aria-label="Zoom em porcentagem" title="Digite de 30 a 500% e pressione Enter">
     <button id="zoom-menos" class="nav-paginas-btn" type="button" title="Diminuir zoom" aria-label="Diminuir zoom"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
   </div>
 

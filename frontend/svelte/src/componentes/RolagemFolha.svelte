@@ -5,20 +5,35 @@
   interface Props { area: HTMLElement; paginas: HTMLElement }
   let { area, paginas }: Props = $props();
 
-  const SETA = 16;       // altura de cada seta quando a faixa está aberta
-  let caixa = $state({ topo: 0, direita: 0, altura: 0 });
+  const SETA = 16;       // altura/largura de cada seta quando a faixa está aberta
+  let caixa = $state({ topo: 0, esquerda: 0, direita: 0, baixo: 0, largura: 0, altura: 0 });
   let alca = $state({ visivel: false, topo: 0, altura: 0 });
-  let aberta = $state(false);   // mouse em cima ou arrastando
+  let alcaH = $state({ visivel: false, topo: 0, altura: 0 });
+  let aberta = $state(false);    // mouse em cima ou arrastando (vertical)
   let arrastando = $state(false);
-  let trilha: HTMLDivElement | undefined;
-  let segurando = 0;            // 0 = nenhuma seta apertada, 1/-1 = direção
+  let abertaH = $state(false);   // mouse em cima ou arrastando (horizontal)
+  let arrastandoH = $state(false);
+  let trilha = $state<HTMLDivElement | undefined>(undefined);
+  let trilhaH = $state<HTMLDivElement | undefined>(undefined);
+  let segurando = 0;             // 0 = nenhuma seta apertada, 1/-1 = direção vertical
+  let segurandoH = 0;            // 0 = nenhuma seta apertada, 1/-1 = direção horizontal
   let quadro = 0;
+  let quadroH = 0;
 
   function medir() {
     const r = area.getBoundingClientRect();
-    caixa = { topo: r.top, direita: window.innerWidth - r.right, altura: r.height };
+    caixa = {
+      topo: r.top,
+      esquerda: r.left,
+      direita: window.innerWidth - r.right,
+      baixo: window.innerHeight - r.bottom,
+      largura: r.width,
+      altura: r.height,
+    };
     // A trilha ocupa a altura toda menos as duas setas, que só existem com a faixa aberta.
     alca = polegar(area.scrollTop, area.scrollHeight, area.clientHeight, Math.max(0, r.height - 2 * SETA), 36);
+    const folgaH = (alca.visivel ? 22 : 16) + 2 * SETA;
+    alcaH = polegar(area.scrollLeft, area.scrollWidth, area.clientWidth, Math.max(0, r.width - folgaH), 36);
   }
 
   function irPara(y: number) {
@@ -27,6 +42,14 @@
     const livre = Math.max(1, t.height - alca.altura);
     const f = Math.min(1, Math.max(0, (y - t.top - alca.altura / 2) / livre));
     area.scrollTop = f * (area.scrollHeight - area.clientHeight);
+  }
+
+  function irParaH(x: number) {
+    if (!trilhaH) return;
+    const t = trilhaH.getBoundingClientRect();
+    const livre = Math.max(1, t.width - alcaH.altura);
+    const f = Math.min(1, Math.max(0, (x - t.left - alcaH.altura / 2) / livre));
+    area.scrollLeft = f * (area.scrollWidth - area.clientWidth);
   }
 
   function aoApertarTrilha(e: PointerEvent) {
@@ -38,6 +61,16 @@
   }
   const aoArrastar = (e: PointerEvent) => { if (arrastando) irPara(e.clientY); };
   const aoSoltarTrilha = () => { arrastando = false; };
+
+  function aoApertarTrilhaH(e: PointerEvent) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    arrastandoH = true;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    irParaH(e.clientX);
+  }
+  const aoArrastarH = (e: PointerEvent) => { if (arrastandoH) irParaH(e.clientX); };
+  const aoSoltarTrilhaH = () => { arrastandoH = false; };
 
   const reduzir = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -57,12 +90,37 @@
   }
   function soltar() { segurando = 0; cancelAnimationFrame(quadro); }
 
+  function andarH(inicio: number, anterior: number, agora: number) {
+    if (!segurandoH) return;
+    area.scrollLeft += segurandoH * passoDoQuadro(agora - inicio, agora - anterior, reduzir());
+    quadroH = requestAnimationFrame((t) => andarH(inicio, agora, t));
+  }
+  function apertarH(direcao: 1 | -1, e: PointerEvent) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    segurandoH = direcao;
+    const t0 = performance.now();
+    area.scrollLeft += direcao * 40;
+    quadroH = requestAnimationFrame((t) => andarH(t0, t, t));
+  }
+  function soltarH() { segurandoH = 0; cancelAnimationFrame(quadroH); }
+
   function aoTeclar(e: KeyboardEvent) {
     const pagina = Math.round(area.clientHeight * 0.9);
     const passo: Record<string, number> = { ArrowDown: 60, ArrowUp: -60, PageDown: pagina, PageUp: -pagina };
     if (e.key in passo) area.scrollBy({ top: passo[e.key] });
     else if (e.key === 'Home') area.scrollTo({ top: 0 });
     else if (e.key === 'End') area.scrollTo({ top: area.scrollHeight });
+    else return;
+    e.preventDefault();
+  }
+
+  function aoTeclarH(e: KeyboardEvent) {
+    const passo: Record<string, number> = { ArrowRight: 60, ArrowLeft: -60 };
+    if (e.key in passo) area.scrollBy({ left: passo[e.key] });
+    else if (e.key === 'Home') area.scrollTo({ left: 0 });
+    else if (e.key === 'End') area.scrollTo({ left: area.scrollWidth });
     else return;
     e.preventDefault();
   }
@@ -82,6 +140,7 @@
     window.addEventListener('resize', medir);
     return () => {
       soltar();
+      soltarH();
       ro.disconnect();
       mo.disconnect();
       cancelAnimationFrame(agendado);
@@ -110,6 +169,27 @@
     <button type="button" class="seta" aria-label="Rolar para baixo (segure para acelerar)" tabindex="-1"
       onpointerdown={(e) => apertar(1, e)} onpointerup={soltar} onpointercancel={soltar}
       onlostpointercapture={soltar}><svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+{/if}
+
+{#if alcaH.visivel}
+  <div class="faixa-h" class:aberta={abertaH || arrastandoH} role="presentation"
+    style="left:{caixa.esquerda + 8}px;bottom:{caixa.baixo + 2}px;width:{Math.max(0, caixa.largura - (alca.visivel ? 22 : 16))}px"
+    onpointerenter={() => (abertaH = true)} onpointerleave={() => (abertaH = false)}>
+    <button type="button" class="seta-h" aria-label="Rolar para a esquerda (segure para acelerar)" tabindex="-1"
+      onpointerdown={(e) => apertarH(-1, e)} onpointerup={soltarH} onpointercancel={soltarH}
+      onlostpointercapture={soltarH}><svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true"><path d="M6.5 2 3.5 5l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div class="trilha" bind:this={trilhaH} role="scrollbar" tabindex="0" aria-orientation="horizontal"
+      aria-controls="paginas" aria-label="Rolagem horizontal da folha" aria-valuemin="0" aria-valuemax="100"
+      aria-valuenow={Math.round((area.scrollLeft / Math.max(1, area.scrollWidth - area.clientWidth)) * 100)}
+      onpointerdown={aoApertarTrilhaH} onpointermove={aoArrastarH} onpointerup={aoSoltarTrilhaH}
+      onpointercancel={aoSoltarTrilhaH} onkeydown={aoTeclarH}>
+      <div class="polegar-h" style="left:{alcaH.topo}px;width:{alcaH.altura}px"></div>
+    </div>
+    <button type="button" class="seta-h" aria-label="Rolar para a direita (segure para acelerar)" tabindex="-1"
+      onpointerdown={(e) => apertarH(1, e)} onpointerup={soltarH} onpointercancel={soltarH}
+      onlostpointercapture={soltarH}><svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true"><path d="M3.5 2 6.5 5l-3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </div>
 {/if}
 
@@ -142,6 +222,29 @@
     }
     .aberta .seta { height: 16px; opacity: .85; }
     .seta:hover, .seta:active { opacity: 1; color: var(--editor-text, #24364b); background: color-mix(in srgb, var(--editor-muted, #5c697a) 14%, transparent); }
-    @media (prefers-reduced-motion: reduce) { .faixa, .polegar, .seta { transition: none; } }
+    .faixa-h {
+      position: fixed; z-index: 30; height: 8px; display: flex; flex-direction: row;
+      padding-inline: 2px; box-sizing: border-box; border-radius: 8px;
+      background: transparent; transition: height .14s ease, background-color .14s ease;
+    }
+    .faixa-h.aberta {
+      height: 14px;
+      background: color-mix(in srgb, var(--editor-muted, #5c697a) 9%, transparent);
+    }
+    .polegar-h {
+      position: absolute; top: 50%; height: 4px; margin-top: -2px; border-radius: 99px; cursor: grab;
+      background: color-mix(in srgb, var(--editor-muted, #5c697a) 38%, transparent);
+      transition: height .14s ease, margin-top .14s ease, background-color .14s ease;
+    }
+    .aberta .polegar-h { height: 6px; margin-top: -3px; background: color-mix(in srgb, var(--editor-muted, #5c697a) 62%, transparent); }
+    .aberta .trilha:hover .polegar-h, .trilha:active .polegar-h { background: var(--editor-muted, #5c697a); }
+    .seta-h {
+      flex: none; width: 0; padding: 0; border: 0; overflow: hidden; display: grid; place-items: center;
+      background: transparent; color: var(--editor-muted, #5c697a); cursor: default;
+      touch-action: none; user-select: none; opacity: 0; transition: opacity .14s ease;
+    }
+    .aberta .seta-h { width: 16px; opacity: .85; }
+    .seta-h:hover, .seta-h:active { opacity: 1; color: var(--editor-text, #24364b); background: color-mix(in srgb, var(--editor-muted, #5c697a) 14%, transparent); }
+    @media (prefers-reduced-motion: reduce) { .faixa, .faixa-h, .polegar, .polegar-h, .seta, .seta-h { transition: none; } }
   }
 </style>
