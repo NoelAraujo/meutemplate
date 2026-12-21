@@ -145,4 +145,13 @@ test('montarPaginaDeReferencias lista as entradas no estilo pedido', () => {
   });
   assert.equal(vancouver.cabecalho.marcaCorrente, 'REFERÊNCIAS');
   assert.match(vancouver.texto[0].html, /5\. Silva A\./);
+  assert.match(vancouver.texto[0].html, /contenteditable="true"/);
+  assert.match(vancouver.texto[0].html, /data-campo="textoManual"/);
+
+  const editada = montarPaginaDeReferencias({
+    ...contexto(),
+    refsCitadas: [{ ...refsCitadas[0], textoManual: 'SILVA, Ana. Texto ajustado na folha. 2020.' }],
+    ita: false,
+  });
+  assert.match(editada.texto[0].html, /Texto ajustado na folha/);
 });

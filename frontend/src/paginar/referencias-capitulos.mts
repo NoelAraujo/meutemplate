@@ -28,17 +28,18 @@ export function montarPaginaDeReferencias({
     // O número sai de `numerosCitacao` para bater exatamente com a chamada no
     // texto; o FORMATO da entrada depende do estilo (ver `linhaDaReferencia`).
     const numero = numerosCitacao?.get(String(r.chave || '').trim()) ?? indice + 1;
-    const textoEntrada = linhaDaReferencia(r, numero, estiloCitacao);
+    const textoManual = typeof r.textoManual === 'string' && r.textoManual.trim() ? r.textoManual : '';
+    const textoEntrada = textoManual || linhaDaReferencia(r, numero, estiloCitacao);
     const { pedacos } = analisar(textoEntrada, contadorNotas, { prox: 0 });
     const itens = palavras(pedacos);
     return fatiaDePalavras({
       base: {
         tipo: TIPO_BLOCO.PARAGRAFO, id: r.id, nome: 'Referência',
-        atributos: ` data-id="${r.id}" data-nome="Referência" data-campo="detalhes"`,
+        atributos: ` data-id="${r.id}" data-nome="Referência" data-campo="textoManual" contenteditable="true" spellcheck="true"`,
         // `referencia` é o gancho do perfil: a lista tem entrelinha própria
         // (simples) e, no perfil UNIFESP, recuo pendurado. Sem a classe o
         // perfil não teria como distinguir a entrada de um parágrafo comum.
-        classe: 'par referencia', campoNota: 'detalhes', ctx: ctxRef,
+        classe: 'par referencia', campoNota: 'textoManual', ctx: ctxRef,
       },
       itens, de: 0, ate: itens.length, continua: false,
     });

@@ -522,6 +522,7 @@ export function criarInspetor({
       if (entrada) {
         const dados = dadosDaEntradaBibTeX(entrada) ?? {};
         for (const [chave, reconhecido] of Object.entries(dados)) estado.updateDados(b.id, chave, reconhecido);
+        if (b.dados.textoManual) estado.updateDados(b.id, 'textoManual', '');
         if (resumo) resumo.innerHTML = `<code>\\cite{${esc(entrada.chave)}}</code> · ${esc(entrada.tipo)}`;
       } else if (resumo) {
         resumo.textContent = 'BibTeX incompleto ou inválido';
