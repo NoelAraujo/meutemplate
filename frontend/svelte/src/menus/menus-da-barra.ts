@@ -106,7 +106,15 @@ export interface NotaDeMenu {
   };
 }
 
-export type EntradaDeMenu = ItemDeMenu | SecaoDeMenu | NotaDeMenu | 'separador';
+export interface SubmenuDeMenu {
+  submenu: string;
+  id?: string;
+  /** Símbolo do catálogo Fluent Color (`ribbon-icones.mts`). */
+  simbolo?: string;
+  itens: EntradaDeMenu[];
+}
+
+export type EntradaDeMenu = ItemDeMenu | SecaoDeMenu | NotaDeMenu | SubmenuDeMenu | 'separador';
 
 export interface MenuDaBarra {
   /** Id do popover. O gatilho vira `abrir-<id>`. */
@@ -121,7 +129,23 @@ export interface MenuDaBarra {
 
 const ehSecao = (e: EntradaDeMenu): e is SecaoDeMenu => typeof e === 'object' && 'secao' in e;
 const ehNota = (e: EntradaDeMenu): e is NotaDeMenu => typeof e === 'object' && 'nota' in e;
-export { ehSecao, ehNota };
+const ehSubmenu = (e: EntradaDeMenu): e is SubmenuDeMenu => typeof e === 'object' && 'submenu' in e;
+
+/** Achata submenus preservando a ordem dos itens (usado pelo ribbon e pelos testes). */
+export function itensPlanos(entradas: EntradaDeMenu[]): EntradaDeMenu[] {
+  const saida: EntradaDeMenu[] = [];
+  for (const entrada of entradas) {
+    if (ehSubmenu(entrada)) {
+      saida.push({ secao: entrada.submenu, ...(entrada.id ? { id: entrada.id } : {}) });
+      saida.push(...itensPlanos(entrada.itens));
+    } else {
+      saida.push(entrada);
+    }
+  }
+  return saida;
+}
+
+export { ehSecao, ehNota, ehSubmenu };
 
 export const MENUS: MenuDaBarra[] = [
   {
@@ -134,18 +158,23 @@ export const MENUS: MenuDaBarra[] = [
       },
       { id: 'abrir-projetos', rotulo: 'Abrir projetos…', icone: 'icone-pasta', valor: { texto: 'Ctrl+O' } },
       {
-        id: 'importar-latex', rotulo: 'Importar projeto LaTeX…', icone: 'icone-pacote', valor: { texto: '.tex / .zip' },
-        titulo: 'Importa LaTeX em blocos editáveis',
+        id: 'importar-latex', rotulo: 'Importar LaTeX…', icone: 'icone-pacote', valor: { texto: '.tex / .zip' },
+        titulo: 'Importa projeto LaTeX em blocos editáveis',
       },
-      { id: 'css-do-projeto', rotulo: 'Editar CSS do documento…', icone: 'icone-pacote' },
+      { id: 'css-do-projeto', rotulo: 'Editar CSS…', icone: 'icone-pacote', titulo: 'Editar CSS do documento' },
       'separador',
-      { secao: 'Exportação' },
       {
-        id: 'exportar-latex', rotulo: 'Pacote LaTeX', icone: 'icone-pacote', valor: { texto: '.zip' },
-        titulo: 'Pacote compilável com classe, fontes e imagens',
+        submenu: 'Exportar',
+        simbolo: 'box',
+        itens: [
+          {
+            id: 'exportar-latex', rotulo: 'Pacote LaTeX', icone: 'icone-pacote', valor: { texto: '.zip' },
+            titulo: 'Pacote compilável com classe, fontes e imagens',
+          },
+          { id: 'tex', rotulo: 'Código LaTeX', icone: 'icone-codigo', valor: { texto: '.tex' }, titulo: 'Baixa o .tex dos blocos atuais' },
+          { id: 'bib', rotulo: 'Bibliografia', icone: 'icone-referencia', valor: { texto: '.bib' }, titulo: 'Baixa o referencias.bib das entradas de Referência' },
+        ],
       },
-      { id: 'tex', rotulo: 'Código LaTeX', icone: 'icone-codigo', valor: { texto: '.tex' }, titulo: 'Baixa o .tex dos blocos atuais' },
-      { id: 'bib', rotulo: 'Bibliografia', icone: 'icone-referencia', valor: { texto: '.bib' }, titulo: 'Baixa o referencias.bib das entradas de Referência' },
       'separador',
       { id: 'imprimir', rotulo: 'Imprimir / PDF', icone: 'icone-impressora', valor: { texto: 'Ctrl+P' }, titulo: 'Imprimir as folhas ou salvar em PDF' },
     ],
@@ -169,84 +198,97 @@ export const MENUS: MenuDaBarra[] = [
         titulo: 'Divide a tela entre o código LaTeX e a folha. Os dois lados editam o mesmo documento.',
       },
       'separador',
-      { id: 'exemplo', rotulo: 'Carregar Exemplo', icone: 'icone-exemplo', titulo: 'Carrega um documento TG ITA de engenharia (radar / antenas)' },
-      { id: 'exemplo-atividades', rotulo: 'Carregar Exemplo de atividades', icone: 'icone-exemplo', titulo: 'Carrega um documento Artbook com cinco folhas de atividade (ciclo da água)' },
+      {
+        submenu: 'Referências',
+        id: 'secao-citacao',
+        simbolo: 'quotes',
+        itens: [
+          {
+            id: 'citacao-autor-data', rotulo: 'Autor-data (ABNT)', icone: 'icone-referencia', papel: 'menuitemradio',
+            marcado: true, valor: { id: 'valor-citacao-autor-data', texto: 'ativo' },
+            titulo: 'Sistema ABNT autor-data: a chamada mostra o sobrenome e o ano, e a lista fica em ordem alfabética',
+          },
+          {
+            id: 'citacao-numerico', rotulo: 'Numérico [1]', icone: 'icone-referencia', papel: 'menuitemradio',
+            valor: { id: 'valor-citacao-numerico', texto: '—' },
+            titulo: 'Sistema numérico: a chamada mostra o número, e a lista é numerada na ordem de citação',
+          },
+        ],
+      },
+      {
+        submenu: 'Ensino e versões',
+        id: 'secao-material',
+        simbolo: 'chalkboard-teacher',
+        itens: [
+          {
+            id: 'material-professor', rotulo: 'Versão do professor', icone: 'icone-referencia', papel: 'menuitemradio',
+            marcado: true, valor: { id: 'valor-material-professor', texto: 'ativo' },
+            titulo: 'Material completo: inclui dicas, resoluções e orientações',
+          },
+          {
+            id: 'material-aluno', rotulo: 'Versão do aluno', icone: 'icone-texto', papel: 'menuitemradio',
+            valor: { id: 'valor-material-aluno', texto: '—' },
+            titulo: 'Omite dica, resolução e orientação ao professor (configurável no projeto)',
+          },
+          {
+            id: 'comparar-versoes', rotulo: 'Comparar versões', icone: 'icone-comparar', papel: 'menuitemcheckbox',
+            valor: { id: 'valor-comparar-versoes', texto: 'Desligado' },
+            titulo: 'Mostra lado a lado a versão do aluno e a do professor, sem alterar o documento',
+          },
+          'separador',
+          {
+            id: 'material-somente-exercicios', rotulo: 'Somente exercícios', icone: 'icone-pagina', papel: 'menuitemcheckbox',
+            valor: { id: 'valor-material-somente-exercicios', texto: 'Desligado' },
+            titulo: 'A folha, a impressão e o .tex trazem só os grupos de exercício, sem o texto corrido',
+          },
+          {
+            id: 'material-somente-texto-principal', rotulo: 'Somente texto principal', icone: 'icone-texto', papel: 'menuitemcheckbox',
+            valor: { id: 'valor-material-somente-texto-principal', texto: 'Desligado' },
+            titulo: 'Oculta os exercícios na folha e mantém o texto principal',
+          },
+          'separador',
+          { secao: 'Folha de exercícios · Artbook' },
+          {
+            id: 'material-layout-uma-coluna', rotulo: 'Uma coluna · A4', icone: 'icone-pagina', papel: 'menuitemradio',
+            marcado: true, valor: { id: 'valor-material-layout-uma-coluna', texto: 'ativo' },
+            titulo: 'Uma coluna em folha A4 quando “Somente exercícios” estiver ligado',
+          },
+          {
+            id: 'material-layout-duas-colunas', rotulo: 'Duas colunas · A4', icone: 'icone-pagina', papel: 'menuitemradio',
+            valor: { id: 'valor-material-layout-duas-colunas', texto: '—' },
+            titulo: 'Duas colunas equilibradas em folha A4 quando “Somente exercícios” estiver ligado',
+          },
+          'separador',
+          { secao: 'Na versão do aluno' },
+          {
+            id: 'material-aluno-dica', rotulo: 'Ocultar dicas', icone: 'icone-texto', papel: 'menuitemcheckbox',
+            marcado: true, valor: { id: 'valor-material-aluno-dica', texto: 'oculta' },
+          },
+          {
+            id: 'material-aluno-resolucao', rotulo: 'Ocultar resoluções', icone: 'icone-texto', papel: 'menuitemcheckbox',
+            marcado: true, valor: { id: 'valor-material-aluno-resolucao', texto: 'oculta' },
+          },
+          {
+            id: 'material-aluno-orientacao', rotulo: 'Ocultar orientações', icone: 'icone-texto', papel: 'menuitemcheckbox',
+            marcado: true, valor: { id: 'valor-material-aluno-orientacao', texto: 'oculta' },
+            titulo: 'Ocultar orientações ao professor na versão do aluno',
+          },
+          {
+            id: 'material-aluno-enunciado', rotulo: 'Ocultar enunciados', icone: 'icone-texto', papel: 'menuitemcheckbox',
+            valor: { id: 'valor-material-aluno-enunciado', texto: 'mostra' },
+          },
+        ],
+      },
+      {
+        submenu: 'Exemplos',
+        simbolo: 'file-arrow-down',
+        itens: [
+          { id: 'exemplo', rotulo: 'Exemplo ITA (radar)', icone: 'icone-exemplo', titulo: 'Carrega um documento TG ITA de engenharia (radar / antenas)' },
+          { id: 'exemplo-atividades', rotulo: 'Exemplo de atividades', icone: 'icone-exemplo', titulo: 'Carrega um documento Artbook com cinco folhas de atividade (ciclo da água)' },
+        ],
+      },
+      'separador',
       { id: 'limpar', rotulo: 'Limpar texto', icone: 'icone-lixo', perigo: true, titulo: 'Esvazia o documento' },
-      'separador',
-      // Como as citações aparecem no texto e na lista de Referências. SÓ nos
-      // templates autorais: os institucionais seguem a norma da instituição, e
-      // `ui/citacao.ts` esconde a seção inteira neles (ligado por id).
-      { secao: 'Referências', id: 'secao-citacao' },
-      {
-        id: 'citacao-autor-data', rotulo: 'Autor-data (SOBRENOME, 2020)', icone: 'icone-referencia', papel: 'menuitemradio',
-        marcado: true, valor: { id: 'valor-citacao-autor-data', texto: 'ativo' },
-        titulo: 'Sistema ABNT autor-data: a chamada mostra o sobrenome e o ano, e a lista fica em ordem alfabética',
-      },
-      {
-        id: 'citacao-numerico', rotulo: 'Numérico [1]', icone: 'icone-referencia', papel: 'menuitemradio',
-        valor: { id: 'valor-citacao-numerico', texto: '—' },
-        titulo: 'Sistema numérico: a chamada mostra o número, e a lista é numerada na ordem de citação',
-      },
-      'separador',
-      // O material do aluno e do professor. A escolha mora no projeto
-      // (`m.material`) e é a MESMA que o paginador e a exportação leem:
-      // comportamento em `ui/material.ts` (ligado por id).
-      { secao: 'Material', id: 'secao-material' },
-      {
-        id: 'material-professor', rotulo: 'Versão do professor', icone: 'icone-referencia', papel: 'menuitemradio',
-        marcado: true, valor: { id: 'valor-material-professor', texto: 'ativo' },
-        titulo: 'Material completo: inclui dicas, resoluções e orientações',
-      },
-      {
-        id: 'material-aluno', rotulo: 'Versão do aluno', icone: 'icone-texto', papel: 'menuitemradio',
-        valor: { id: 'valor-material-aluno', texto: '—' },
-        titulo: 'Omite dica, resolução e orientação ao professor (configurável no projeto)',
-      },
-      {
-        id: 'comparar-versoes', rotulo: 'Comparar versões', icone: 'icone-comparar', papel: 'menuitemcheckbox',
-        valor: { id: 'valor-comparar-versoes', texto: 'Desligado' },
-        titulo: 'Mostra lado a lado a versão do aluno e a do professor, sem alterar o documento',
-      },
-      {
-        id: 'material-somente-exercicios', rotulo: 'Somente exercícios', icone: 'icone-pagina', papel: 'menuitemcheckbox',
-        valor: { id: 'valor-material-somente-exercicios', texto: 'Desligado' },
-        titulo: 'A folha, a impressão e o .tex trazem só os grupos de exercício, sem o texto corrido',
-      },
-      {
-        id: 'material-somente-texto-principal', rotulo: 'Somente texto principal', icone: 'icone-texto', papel: 'menuitemcheckbox',
-        valor: { id: 'valor-material-somente-texto-principal', texto: 'Desligado' },
-        titulo: 'Oculta os exercícios na folha e mantém o texto principal',
-      },
-      { secao: 'Folha de exercícios · Artbook' },
-      {
-        id: 'material-layout-uma-coluna', rotulo: 'Uma coluna · A4', icone: 'icone-pagina', papel: 'menuitemradio',
-        marcado: true, valor: { id: 'valor-material-layout-uma-coluna', texto: 'ativo' },
-        titulo: 'Uma coluna em folha A4 quando “Somente exercícios” estiver ligado',
-      },
-      {
-        id: 'material-layout-duas-colunas', rotulo: 'Duas colunas · A4', icone: 'icone-pagina', papel: 'menuitemradio',
-        valor: { id: 'valor-material-layout-duas-colunas', texto: '—' },
-        titulo: 'Duas colunas equilibradas em folha A4 quando “Somente exercícios” estiver ligado',
-      },
-      // Quais categorias a versão do aluno OMITE. A marcação é do autor; aqui só
-      // se decide o que sai da versão dele (comportamento em `ui/material.ts`).
-      { secao: 'Na versão do aluno' },
-      {
-        id: 'material-aluno-dica', rotulo: 'Ocultar dicas', icone: 'icone-texto', papel: 'menuitemcheckbox',
-        marcado: true, valor: { id: 'valor-material-aluno-dica', texto: 'oculta' },
-      },
-      {
-        id: 'material-aluno-resolucao', rotulo: 'Ocultar resoluções', icone: 'icone-texto', papel: 'menuitemcheckbox',
-        marcado: true, valor: { id: 'valor-material-aluno-resolucao', texto: 'oculta' },
-      },
-      {
-        id: 'material-aluno-orientacao', rotulo: 'Ocultar orientações ao professor', icone: 'icone-texto', papel: 'menuitemcheckbox',
-        marcado: true, valor: { id: 'valor-material-aluno-orientacao', texto: 'oculta' },
-      },
-      {
-        id: 'material-aluno-enunciado', rotulo: 'Ocultar enunciados', icone: 'icone-texto', papel: 'menuitemcheckbox',
-        valor: { id: 'valor-material-aluno-enunciado', texto: 'mostra' },
-      },
     ],
   },
   {
@@ -272,9 +314,9 @@ export const MENUS: MenuDaBarra[] = [
         valor: { id: 'valor-proxima-revisao', texto: '0' }, titulo: 'Abre a próxima sugestão ou comentário pendente',
       },
       'separador',
-      { id: 'revisar-citacoes', rotulo: 'Revisar citações de objetos', icone: 'icone-texto', titulo: 'Verifica se figuras, equações e tabelas foram citadas antes de aparecer' },
+      { id: 'revisar-citacoes', rotulo: 'Revisar citações', icone: 'icone-texto', titulo: 'Verifica se figuras, equações e tabelas foram citadas antes de aparecer' },
       {
-        id: 'rascunho-analise-automatica', rotulo: 'Criar parágrafo de análise ao inserir', icone: 'icone-empilhar',
+        id: 'rascunho-analise-automatica', rotulo: 'Parágrafo de análise', icone: 'icone-empilhar',
         papel: 'menuitemcheckbox', marcado: true,
         valor: { id: 'valor-rascunho-analise-automatica', texto: 'Ligado' },
         titulo: 'Insere antes do objeto um parágrafo inicial com a referência para você completar',
@@ -285,44 +327,110 @@ export const MENUS: MenuDaBarra[] = [
     id: 'menu-exibicao',
     rotulo: 'Exibição',
     itens: [
-      { secao: 'Zoom ·', extraId: { id: 'zoom-modo', texto: 'Largura' } },
       {
-        id: 'zoom-largura', rotulo: 'Encaixar na largura', icone: 'icone-largura', papel: 'menuitemradio', marcado: true,
-        valor: { id: 'valor-zoom-largura', texto: 'ativo' },
-        titulo: 'Encaixar a folha ou a abertura de revista na largura disponível',
+        submenu: 'Barra de ferramentas',
+        simbolo: 'layout',
+        itens: [
+          {
+            id: 'barra-modo-convencional', rotulo: 'Menu convencional', icone: 'icone-template',
+            papel: 'menuitemradio', valor: { id: 'valor-barra-modo-convencional', texto: '—' },
+            titulo: 'Menus suspensos tradicionais no topo e painel Inserir na lateral esquerda',
+          },
+          {
+            id: 'barra-modo-ribbon-compacto', rotulo: 'Ribbon compacto', icone: 'icone-template',
+            papel: 'menuitemradio', marcado: true, valor: { id: 'valor-barra-modo-ribbon-compacto', texto: 'ativo' },
+            titulo: 'Faixa de ferramentas compacta em uma linha com abas por categoria',
+          },
+          {
+            id: 'barra-modo-ribbon-grande', rotulo: 'Ribbon expandido', icone: 'icone-template',
+            papel: 'menuitemradio', valor: { id: 'valor-barra-modo-ribbon-grande', texto: '—' },
+            titulo: 'Faixa de ferramentas completa com ícones grandes e grupos nomeados',
+          },
+        ],
       },
       {
-        id: 'zoom-pagina', rotulo: 'Página inteira', icone: 'icone-pagina', papel: 'menuitemradio',
-        valor: { id: 'valor-zoom-pagina', texto: '—' }, titulo: 'Uma página inteira de cada vez',
+        submenu: 'Zoom',
+        simbolo: 'arrow-left-right',
+        itens: [
+          { secao: 'Zoom ·', extraId: { id: 'zoom-modo', texto: 'Largura' } },
+          {
+            id: 'zoom-largura', rotulo: 'Encaixar na largura', icone: 'icone-largura', papel: 'menuitemradio', marcado: true,
+            valor: { id: 'valor-zoom-largura', texto: 'ativo' },
+            titulo: 'Encaixar a folha ou a abertura de revista na largura disponível',
+          },
+          {
+            id: 'zoom-pagina', rotulo: 'Página inteira', icone: 'icone-pagina', papel: 'menuitemradio',
+            valor: { id: 'valor-zoom-pagina', texto: '—' }, titulo: 'Uma página inteira de cada vez',
+          },
+        ],
+      },
+      {
+        submenu: 'Páginas e empilhamento',
+        id: 'menu-exibicao-paginas',
+        simbolo: 'columns',
+        itens: [
+          {
+            id: 'revista', rotulo: 'Páginas lado a lado', icone: 'icone-lado-a-lado', papel: 'menuitemcheckbox',
+            valor: { id: 'valor-revista', texto: 'Desligado' }, titulo: 'Espelha as colunas nas páginas pares',
+          },
+          'separador',
+          {
+            id: 'empilhar-pretextuais', rotulo: 'Empilhar pré-textuais', icone: 'icone-pilha-inicio', papel: 'menuitemcheckbox',
+            valor: { id: 'valor-empilhar-pretextuais', texto: 'Desligado' },
+            titulo: 'Mantém a capa e a abertura do primeiro capítulo em foco',
+          },
+          {
+            id: 'empilhar-capitulos', rotulo: 'Empilhar capítulos', icone: 'icone-pilha-inicio', papel: 'menuitemcheckbox',
+            valor: { id: 'valor-empilhar-capitulos', texto: 'Desligado' },
+            titulo: 'Mostra a primeira página de cada capítulo e permite abrir cada pilha separadamente',
+          },
+          {
+            id: 'empilhar-pos-textuais', rotulo: 'Empilhar pós-textuais', icone: 'icone-pilha-fim', papel: 'menuitemcheckbox',
+            valor: { id: 'valor-empilhar-pos-textuais', texto: 'Desligado' },
+            titulo: 'Mantém a primeira folha de Referências como capa dos elementos pós-textuais',
+          },
+          {
+            id: 'sincronizar-empilhamento', rotulo: 'Sincronizar empilhamento', icone: 'icone-pilha-inicio', papel: 'menuitemcheckbox',
+            valor: { id: 'valor-sincronizar-empilhamento', texto: 'Desligado' },
+            titulo: 'Sincronizar pré-textuais, capítulos e pós-textuais entre a folha e o código LaTeX',
+          },
+        ],
+      },
+      {
+        submenu: 'Réguas e medidas',
+        simbolo: 'regua-linha',
+        itens: [
+          {
+            id: 'reguas-pagina', rotulo: 'Réguas', icone: 'icone-regua', papel: 'menuitemcheckbox',
+            valor: { id: 'valor-reguas-pagina', texto: 'Desligado' },
+            titulo: 'Exibe réguas somente leitura nas laterais de cada folha (1 página ou lado a lado)',
+          },
+          {
+            id: 'reguas-margens', rotulo: 'Cotas das bordas', icone: 'icone-margens', papel: 'menuitemcheckbox',
+            valor: { id: 'valor-reguas-margens', texto: 'Desligado' },
+            titulo: 'Mostra as medidas reais das margens e da área útil sobre a folha',
+          },
+          {
+            id: 'reguas-medir', rotulo: 'Medir trecho', icone: 'icone-paquimetro', papel: 'menuitemcheckbox',
+            valor: { id: 'valor-reguas-medir', texto: 'Desligado' },
+            titulo: 'Arraste sobre qualquer parte da página para medir dimensões livres (Esc sai)',
+          },
+          {
+            id: 'reguas-unidade', rotulo: 'Unidade da régua', icone: 'icone-unidade',
+            valor: { id: 'valor-reguas-unidade', texto: 'cm' },
+            titulo: 'Alterna a unidade das réguas e cotas entre centímetros (cm) e milímetros (mm)',
+          },
+        ],
+      },
+      {
+        submenu: 'Etiquetas LaTeX',
+        simbolo: 'hand-index',
+        itens: [
+          { id: 'etiqueta-ao-clicar', rotulo: 'Duplo clique no objeto', icone: 'icone-mouse-clique', papel: 'menuitemradio', marcado: true },
+          { id: 'etiqueta-ao-passar', rotulo: 'Ao passar o mouse', icone: 'icone-cursor-passagem', papel: 'menuitemradio' },
+        ],
       },
       'separador',
-      { secao: 'Páginas', id: 'menu-exibicao-paginas' },
-      {
-        id: 'revista', rotulo: 'Páginas lado a lado', icone: 'icone-lado-a-lado', papel: 'menuitemcheckbox',
-        valor: { id: 'valor-revista', texto: 'Desligado' }, titulo: 'Espelha as colunas nas páginas pares',
-      },
-      {
-        id: 'empilhar-pretextuais', rotulo: 'Empilhar pré-textuais', icone: 'icone-pilha-inicio', papel: 'menuitemcheckbox',
-        valor: { id: 'valor-empilhar-pretextuais', texto: 'Desligado' },
-        titulo: 'Mantém a capa e a abertura do primeiro capítulo em foco',
-      },
-      {
-        id: 'empilhar-capitulos', rotulo: 'Empilhar capítulos', icone: 'icone-pilha-inicio', papel: 'menuitemcheckbox',
-        valor: { id: 'valor-empilhar-capitulos', texto: 'Desligado' },
-        titulo: 'Mostra a primeira página de cada capítulo e permite abrir cada pilha separadamente',
-      },
-      {
-        id: 'empilhar-pos-textuais', rotulo: 'Empilhar pós-textuais', icone: 'icone-pilha-fim', papel: 'menuitemcheckbox',
-        valor: { id: 'valor-empilhar-pos-textuais', texto: 'Desligado' },
-        titulo: 'Mantém a primeira folha de Referências como capa dos elementos pós-textuais',
-      },
-      'separador',
-      { secao: 'Área de trabalho' },
-      {
-        id: 'sincronizar-empilhamento', rotulo: 'Sincronizar empilhamento', icone: 'icone-pilha-inicio', papel: 'menuitemcheckbox',
-        valor: { id: 'valor-sincronizar-empilhamento', texto: 'Desligado' },
-        titulo: 'Sincronizar pré-textuais, capítulos e pós-textuais entre a folha e o código LaTeX',
-      },
       {
         id: 'edicao-fluida', rotulo: 'Edição fluida', icone: 'icone-texto', papel: 'menuitemcheckbox',
         valor: { id: 'valor-edicao-fluida', texto: 'Ligada' },
@@ -334,32 +442,6 @@ export const MENUS: MenuDaBarra[] = [
         papel: 'menuitemcheckbox', valor: { id: 'valor-blocos-sempre-abertos', texto: 'Desligado' },
         titulo: 'Mantém capítulos, seções e páginas abertos no painel Estrutura',
       },
-      'separador',
-      { secao: 'Réguas e medidas' },
-      {
-        id: 'reguas-pagina', rotulo: 'Réguas', icone: 'icone-regua', papel: 'menuitemcheckbox',
-        valor: { id: 'valor-reguas-pagina', texto: 'Desligado' },
-        titulo: 'Exibe réguas somente leitura nas laterais de cada folha (1 página ou lado a lado)',
-      },
-      {
-        id: 'reguas-margens', rotulo: 'Cotas das bordas', icone: 'icone-margens', papel: 'menuitemcheckbox',
-        valor: { id: 'valor-reguas-margens', texto: 'Desligado' },
-        titulo: 'Mostra as medidas reais das margens e da área útil sobre a folha',
-      },
-      {
-        id: 'reguas-medir', rotulo: 'Medir trecho', icone: 'icone-paquimetro', papel: 'menuitemcheckbox',
-        valor: { id: 'valor-reguas-medir', texto: 'Desligado' },
-        titulo: 'Arraste sobre qualquer parte da página para medir dimensões livres (Esc sai)',
-      },
-      {
-        id: 'reguas-unidade', rotulo: 'Unidade da régua', icone: 'icone-unidade',
-        valor: { id: 'valor-reguas-unidade', texto: 'cm' },
-        titulo: 'Alterna a unidade das réguas e cotas entre centímetros (cm) e milímetros (mm)',
-      },
-      'separador',
-      { secao: 'Etiquetas LaTeX' },
-      { id: 'etiqueta-ao-clicar', rotulo: 'Editar ao duplo clique no objeto', icone: 'icone-mouse-clique', papel: 'menuitemradio', marcado: true },
-      { id: 'etiqueta-ao-passar', rotulo: 'Editar ao passar o mouse', icone: 'icone-cursor-passagem', papel: 'menuitemradio' },
     ],
   },
   {
@@ -369,7 +451,7 @@ export const MENUS: MenuDaBarra[] = [
     itens: [
       { secao: 'Edição em equipe' },
       { nota: { id: 'status-colaboracao', classe: 'status-colaboracao', papel: 'status', aoVivo: true, oculto: true } },
-      { id: 'colaborar', rotulo: 'Criar sala de colaboração', icone: 'icone-convite', titulo: 'Criar uma sala ou copiar o convite' },
+      { id: 'colaborar', rotulo: 'Criar sala', icone: 'icone-convite', titulo: 'Criar uma sala de colaboração ou copiar o convite' },
       {
         id: 'adicionar-figura-colaborativa', rotulo: 'Compartilhar figura', icone: 'icone-imagem-mais',
         oculto: true, desabilitado: true, titulo: 'Compartilhar uma figura com os participantes da sala',
@@ -391,7 +473,7 @@ export const MENUS: MenuDaBarra[] = [
       'separador',
       { secao: 'Arquivos do agente' },
       {
-        id: 'ia-atualizar-arquivos', rotulo: 'Atualizar arquivos do agente', icone: 'icone-codigo',
+        id: 'ia-atualizar-arquivos', rotulo: 'Atualizar agente', icone: 'icone-codigo',
         titulo: 'Grava a CLI Python e as instruções/skills mais recentes direto na pasta deste projeto',
       },
       { nota: { id: 'ia-bloqueio-sala', texto: 'Saia da sala para editar com IA.', classe: 'ia-bloqueio-sala', oculto: true } },

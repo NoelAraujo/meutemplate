@@ -170,6 +170,9 @@ const POR_ALVO: Record<string, IconeDoComando> = {
   '#empilhar-capitulos': { simbolo: 'stack-cap', cor: '#442989' },
   '#empilhar-pos-textuais': { simbolo: 'stack-pos', cor: '#293E89' },
   '#tema': { simbolo: 'moon', cor: '#872E8A' },
+  '#barra-modo-convencional': { simbolo: 'list-ul', cor: '#2B6E82' },
+  '#barra-modo-ribbon-compacto': { simbolo: 'article', cor: '#2B6482' },
+  '#barra-modo-ribbon-grande': { simbolo: 'layout', cor: '#2B7582' },
   '#blocos-sempre-abertos': { simbolo: 'arrows-vertical', cor: '#1E7785' },
   '#reguas-pagina': { simbolo: 'regua-linha', cor: '#677C18' },
   '#reguas-margens': { simbolo: 'margens-folha', cor: '#5E7C18' },
@@ -387,7 +390,8 @@ const ALVOS_PRINCIPAIS = new Set([
   '#colaborar', '#adicionar-figura-colaborativa', '#sair-colaboracao',
   // Exibir
   '#zoom-largura', '#zoom-pagina', '#revista', '#empilhar-pretextuais', '#empilhar-capitulos', '#empilhar-pos-textuais',
-  '#sincronizar-empilhamento', '#edicao-fluida', '#tema', '#blocos-sempre-abertos',
+  '#sincronizar-empilhamento', '#edicao-fluida', '#tema',
+  '#barra-modo-convencional', '#barra-modo-ribbon-compacto', '#barra-modo-ribbon-grande', '#blocos-sempre-abertos',
   '#reguas-pagina', '#reguas-margens', '#reguas-medir',
   // IA
   '#ia-copiar', '#ia-colar', '#ia-atualizar-arquivos',

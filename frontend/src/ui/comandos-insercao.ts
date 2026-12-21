@@ -61,7 +61,7 @@ export function configurarComandosInsercao(opcoes: OpcoesComandosInsercao): Coma
         ['resolvido', 'Exercício resolvido', 'Título numerado, enunciado e resolução'],
       ]) itens.push({ id: `exercicio-${tipo}`, grupo: 'Exercícios', rotulo, descricao });
     }
-    if (opcoes.aoAbrirNuvem) itens.push({ id: 'cientifico', grupo: 'Recursos científicos', rotulo: 'Recurso científico', descricao: 'Estatística, figuras, química, 3D e Diagrama CUDA', submenu: true });
+    if (opcoes.aoAbrirNuvem) itens.push({ id: 'cientifico', grupo: 'Recursos científicos', rotulo: 'Recurso científico', descricao: 'Estatística, figuras, química, 3D e Diagrama CUDA' });
     // Os níveis seguintes já estão no submenu de Seção; Diagrama CUDA mora dentro de Recursos científicos.
     const presentes = new Set([...itens.map(item => item.id), 'subsecao', 'subsubsecao', 'subsubsubsecao', 'diagrama-cuda']);
     for (const grupo of paletaPorCategoria(perfil)) {

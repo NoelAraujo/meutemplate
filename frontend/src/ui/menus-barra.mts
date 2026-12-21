@@ -68,10 +68,38 @@ function itens(menu: HTMLElement): HTMLElement[] {
     .filter((item) => !item.matches(':disabled') && !item.hidden);
 }
 
+function fecharSubmenus(raiz: HTMLElement): void {
+  for (const sub of raiz.querySelectorAll<HTMLElement>('.barra-submenu.aberto')) {
+    sub.classList.remove('aberto', 'inverter');
+    sub.querySelector<HTMLButtonElement>(':scope > .barra-submenu-trigger')?.setAttribute('aria-expanded', 'false');
+  }
+}
+
+function abrirSubmenu(sub: HTMLElement): void {
+  const menuPai = sub.closest<HTMLElement>('.barra-popover');
+  if (menuPai) {
+    for (const outro of menuPai.querySelectorAll<HTMLElement>('.barra-submenu.aberto')) {
+      if (outro !== sub) {
+        outro.classList.remove('aberto', 'inverter');
+        outro.querySelector<HTMLButtonElement>(':scope > .barra-submenu-trigger')?.setAttribute('aria-expanded', 'false');
+      }
+    }
+  }
+  sub.classList.add('aberto');
+  sub.querySelector<HTMLButtonElement>(':scope > .barra-submenu-trigger')?.setAttribute('aria-expanded', 'true');
+  const painel = sub.querySelector<HTMLElement>(':scope > .barra-submenu-painel');
+  if (painel) {
+    sub.classList.remove('inverter');
+    const rect = painel.getBoundingClientRect();
+    if (rect.right > window.innerWidth - 12) sub.classList.add('inverter');
+  }
+}
+
 function fechar({ restaurarFoco = false }: { restaurarFoco?: boolean } = {}): void {
   if (!aberto) return;
   const anterior = aberto;
   aberto = null;
+  fecharSubmenus(anterior.menu);
   anterior.menu.hidden = true;
   anterior.botao.setAttribute('aria-expanded', 'false');
   if (restaurarFoco) anterior.botao.focus();
@@ -87,8 +115,10 @@ function abrir(entrada: EntradaMenu, ultimo = false): void {
   const rect = entrada.menu.getBoundingClientRect();
   const deslocamento = Math.min(0, window.innerWidth - 12 - rect.right);
   entrada.menu.style.left = `${Math.max(12 - rect.left, deslocamento)}px`;
-  const opcoes = itens(entrada.menu);
-  (ultimo ? opcoes.at(-1) : opcoes[0])?.focus();
+  if (ultimo) {
+    const opcoes = itens(entrada.menu);
+    opcoes.at(-1)?.focus();
+  }
 }
 
 for (const entrada of menus) {
@@ -130,6 +160,27 @@ for (const entrada of menus) {
     evento.preventDefault();
     opcoes[proximo]?.focus();
   });
+
+  for (const sub of menu.querySelectorAll<HTMLElement>('.barra-submenu')) {
+    const gatilhoSub = sub.querySelector<HTMLButtonElement>(':scope > .barra-submenu-trigger');
+    sub.addEventListener('pointerenter', () => abrirSubmenu(sub));
+    sub.addEventListener('pointerleave', () => {
+      sub.classList.remove('aberto', 'inverter');
+      gatilhoSub?.setAttribute('aria-expanded', 'false');
+    });
+    gatilhoSub?.addEventListener('click', (evento: MouseEvent) => {
+      evento.stopPropagation();
+      if (sub.classList.contains('aberto')) {
+        sub.classList.remove('aberto', 'inverter');
+        gatilhoSub.setAttribute('aria-expanded', 'false');
+      } else {
+        abrirSubmenu(sub);
+      }
+    });
+  }
+  for (const filho of menu.querySelectorAll<HTMLButtonElement>(':scope > button')) {
+    filho.addEventListener('pointerenter', () => fecharSubmenus(menu));
+  }
 
   menu.addEventListener('click', (evento: MouseEvent) => {
     const acao = (evento.target as Element | null)?.closest<HTMLButtonElement>('button');

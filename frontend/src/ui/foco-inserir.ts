@@ -147,12 +147,13 @@ export function criarInserirFoco({aoAdicionar,guardarImagem}: OpcoesInserirFoco)
     if(push) pilha.push(nome);
     const noRibbon=!!ancora?.closest('#ribbon-editor');
     const menuSimples=noRibbon && !vista.back && VISTAS_DE_MENU.has(nome);
+    const semCabecalho=noRibbon && !vista.back;
     flyout.dataset.ribbonMenu=noRibbon?'sim':'nao';
     flyout.dataset.menuLista=menuSimples?'sim':'nao';
     flyout.setAttribute('role',menuSimples?'menu':'dialog');
     flyout.setAttribute('aria-label',vista.title);
     flyout.classList.toggle('flyout-linha-do-tempo',nome==='figura-linha-do-tempo');
-    const cabecalho=menuSimples
+    const cabecalho=semCabecalho
       ? ''
       : `<div class="fly-head">${vista.back?'<button type="button" class="fly-back" data-fly="back" aria-label="Voltar">‹</button>':''}<strong>${esc(vista.title)}</strong><button type="button" class="fly-close" data-fly="close" aria-label="Fechar">×</button></div>`;
     flyout.innerHTML=`${cabecalho}<div class="fly-body">${vista.body}</div>`;
@@ -318,7 +319,10 @@ export function criarInserirFoco({aoAdicionar,guardarImagem}: OpcoesInserirFoco)
   function acionar(tipo:string,botao:HTMLButtonElement):boolean {
     const item=catalogoInserirFoco.flatMap(c=>c.items).find(it=>it.id===tipo);
     if(!item)return false;
-    if(item.id==='linha-do-tempo'){fechar();ancora=botao;botao.setAttribute('aria-expanded','true');abrir('figura-linha-do-tempo');return true;}
+    if(item.id==='linha-do-tempo'){
+      if(ancora===botao){fechar(true);return true;}
+      fechar();ancora=botao;botao.setAttribute('aria-expanded','true');abrir('figura-linha-do-tempo');return true;
+    }
     if(!item.sub){fechar();adicionar(item.id);return true;}
     if(ancora===botao){fechar(true);return true;}
     fechar();ancora=botao;botao.setAttribute('aria-expanded','true');abrir(item.id);return true;

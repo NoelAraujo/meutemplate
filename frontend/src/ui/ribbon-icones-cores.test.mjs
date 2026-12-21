@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MENUS } from '../../svelte/src/menus/menus-da-barra.ts';
+import { MENUS, itensPlanos } from '../../svelte/src/menus/menus-da-barra.ts';
 import { ordemDaPaleta } from '../blocks/registry/paleta.ts';
 import {
   ACOES_MAPEADAS, ALVOS_MAPEADOS, CONTRASTE_MINIMO_DO_ICONE, FUNDO_CLARO_DO_RIBBON,
@@ -36,7 +36,7 @@ function todosOsComandos() {
 }
 
 function idsDeMenu() {
-  return MENUS.flatMap((menu) => menu.itens)
+  return MENUS.flatMap((menu) => itensPlanos(menu.itens))
     .filter((item) => item && typeof item === 'object' && 'id' in item && 'icone' in item)
     .map((item) => '#' + item.id);
 }
