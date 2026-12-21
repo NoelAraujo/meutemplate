@@ -2,9 +2,12 @@ import { entreCampos, textoEntreCampos } from './selecao-fluida.ts';
 import { mount, unmount } from 'svelte';
 import BuscaRibbon from '../../svelte/src/componentes/BuscaRibbon.svelte';
 import { obterComandosInsercao } from './comandos-insercao.ts';
-import { MENUS } from '../../svelte/src/menus/menus-da-barra.ts';
-import { comandoPrincipal, desenhoUnicoDoSimbolo, iconeColorido, simboloDoComando, tonsDoComando, type ComandoRibbon } from './ribbon-icones.mts';
+import { MENUS, itensPlanos } from '../../svelte/src/menus/menus-da-barra.ts';
+import { comandoPrincipal, desenhoUnicoDoSimbolo, iconeColorido, simboloDoComando, tonsDoComando, type ComandoRibbon, type SimboloRibbon } from './ribbon-icones.mts';
 import { fonteInline, permiteFonteInline } from '../fontes-inline.mts';
+import * as st from '../state.ts';
+import { blocks } from '../blocks/registry.ts';
+import { alvosDoBloco, destacarNaFolha, marcarSelecao, rolarAteBloco } from '../app/selecao.ts';
 type Comando = ComandoRibbon & {
     rotulo: string;
     formato?: boolean;
@@ -128,6 +131,9 @@ const DESTINO_MENU: Record<string, { categoria: string; titulo: string; rotulo?:
     'etiqueta-ao-passar': { categoria: 'Exibir', titulo: 'Etiquetas LaTeX', rotulo: 'Ao passar o mouse' },
     // Aparência (exclusiva: sem duplicar com Exibir)
     tema: { categoria: 'Aparência', titulo: 'Visual' },
+    'barra-modo-convencional': { categoria: 'Aparência', titulo: 'Barra de ferramentas' },
+    'barra-modo-ribbon-compacto': { categoria: 'Aparência', titulo: 'Barra de ferramentas' },
+    'barra-modo-ribbon-grande': { categoria: 'Aparência', titulo: 'Barra de ferramentas' },
     'edicao-fluida': { categoria: 'Aparência', titulo: 'Leitura' },
     'blocos-sempre-abertos': { categoria: 'Aparência', titulo: 'Leitura', rotulo: 'Estrutura sempre aberta' },
     // IA
@@ -175,11 +181,11 @@ function catalogo(): Grupo[] {
     for (const menu of MENUS) {
         const categoriaPadrao = ({ Documento: 'Layout', Exibição: 'Exibir', Colaboração: 'Revisão' } as Record<string, string>)[menu.rotulo] ?? menu.rotulo;
         let tituloSecao = menu.rotulo;
-        for (const item of menu.itens) {
+        for (const item of itensPlanos(menu.itens)) {
             if (typeof item !== 'object') continue;
             if ('secao' in item) {
                 tituloSecao = item.secao.replace(/\s*·\s*$/, '');
-            } else if ('id' in item) {
+            } else if ('id' in item && 'rotulo' in item) {
                 const destino = DESTINO_MENU[item.id];
                 const categoria = destino?.categoria ?? categoriaPadrao;
                 const titulo = destino?.titulo ?? tituloSecao;
@@ -229,27 +235,21 @@ export function montarRibbonEditor(): RibbonEditor {
     const marca = barra.querySelector('.barra-marca-icone');
     if (!marca) throw Error('Ribbon: .barra-marca-icone não encontrada');
     marca.after(categorias);
-    // Tamanho do ribbon: compacto (uma linha, ícones pequenos) ou grande (estilo Word). A escolha fica salva.
+    // Tamanho do ribbon: compacto (uma linha, ícones pequenos) ou grande (estilo Word).
+    // A escolha é controlada pela seção "Barra de ferramentas" (Aparência / Exibição).
     const CHAVE_TAMANHO = 'meutemplate-ribbon-tamanho';
-    const tamanho = document.createElement('button');
-    tamanho.type = 'button';
-    tamanho.className = 'ribbon-tamanho';
-    const ICONES_TAMANHO = {
-        grande: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/></svg>',
-        compacto: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="8" rx="1.5"/><path d="M3 16h18M3 20h18"/></svg>',
-    };
     function aplicarTamanho(valor: 'grande' | 'compacto', salvar: boolean): void {
         document.documentElement.dataset.ribbonTamanho = valor;
-        const rotulo = valor === 'grande' ? 'Usar ribbon compacto' : 'Usar ribbon grande (ícones maiores)';
-        tamanho.title = rotulo;
-        tamanho.setAttribute('aria-label', rotulo);
-        tamanho.setAttribute('aria-pressed', String(valor === 'grande'));
-        tamanho.innerHTML = valor === 'grande' ? ICONES_TAMANHO.grande : ICONES_TAMANHO.compacto;
-        if (salvar) try { localStorage.setItem(CHAVE_TAMANHO, valor); } catch { /* armazenamento indisponível */ }
+        if (salvar) {
+            try { localStorage.setItem(CHAVE_TAMANHO, valor); } catch { /* armazenamento indisponível */ }
+            document.dispatchEvent(new CustomEvent('meutemplate:ribbon-tamanho', { detail: valor }));
+        }
         requestAnimationFrame(() => atualizarSetas());
     }
-    tamanho.addEventListener('click', () => aplicarTamanho(document.documentElement.dataset.ribbonTamanho === 'grande' ? 'compacto' : 'grande', true), { signal });
-    root.append(tamanho);
+    document.addEventListener('meutemplate:definir-ribbon-tamanho', (e) => {
+        const valor = (e as CustomEvent<'grande' | 'compacto'>).detail;
+        if (valor === 'grande' || valor === 'compacto') aplicarTamanho(valor, false);
+    }, { signal });
     barra.after(root);
     document.getElementById('ribbon-carregando')?.remove();
     document.documentElement.dataset.ribbonEditor = 'sim';
@@ -617,7 +617,72 @@ export function montarRibbonEditor(): RibbonEditor {
     for (const evento of ['artbook:historico', 'artbook:documento-renderizado']) document.addEventListener(evento, sincronizar, { signal });
     const hostBusca = document.createElement('div');
     hostBusca.className = 'ribbon-busca';
-    root.append(hostBusca);
+    const exportarPdf = barra.querySelector('#foco-exportar-pdf');
+    if (exportarPdf) exportarPdf.before(hostBusca);
+    else barra.append(hostBusca);
+    const TIPOS_TITULO = new Set(['capitulo', 'secao', 'subsecao', 'subsubsecao', 'subsubsubsecao', 'exercicio-titulo']);
+    function textoDoBloco(dados: Record<string, unknown> | undefined): string {
+        if (!dados) return '';
+        const partes: string[] = [];
+        for (const campo of ['titulo', 'subtitulo', 'texto', 'legenda', 'itens', 'enunciado', 'codigo', 'latex', 'autor', 'autores', 'chave', 'eventos', 'descricao']) {
+            const v = dados[campo];
+            if (typeof v === 'string' && v.trim()) partes.push(v.trim());
+            else if (Array.isArray(v)) partes.push(v.filter((x): x is string => typeof x === 'string').join(' '));
+        }
+        const linhas = (dados.tabela as { linhas?: unknown[][] } | undefined)?.linhas;
+        if (Array.isArray(linhas)) {
+            partes.push(linhas.flat().filter((x): x is string => typeof x === 'string').join(' '));
+        }
+        return partes.join(' · ').replace(/\s+/gu, ' ').trim();
+    }
+    type ItemDocumento = {
+        tipo: 'titulo' | 'texto';
+        chave: string;
+        blocoId: string;
+        nome: string;
+        textoBusca: string;
+        grupo: string;
+        simbolo: SimboloRibbon;
+    };
+    function listarBlocosDocumento(): ItemDocumento[] {
+        const reg = blocks as Record<string, { label?: string } | undefined>;
+        const saida: ItemDocumento[] = [];
+        for (const bloco of st.doc.blocks) {
+            if (bloco.tipo.startsWith('arquivo-') || bloco.tipo.startsWith('pasta-') || bloco.tipo.startsWith('pretextuais-')) continue;
+            const texto = textoDoBloco(bloco.dados);
+            if (!texto) continue;
+            const ehTitulo = TIPOS_TITULO.has(bloco.tipo);
+            const rotuloTipo = reg[bloco.tipo]?.label ?? bloco.tipo;
+            const titulo = typeof bloco.dados?.titulo === 'string' && bloco.dados.titulo.trim()
+                ? bloco.dados.titulo.trim()
+                : texto.slice(0, 72);
+            saida.push({
+                tipo: ehTitulo ? 'titulo' : 'texto',
+                chave: `doc-${bloco.id}`,
+                blocoId: bloco.id,
+                nome: titulo,
+                textoBusca: texto,
+                grupo: rotuloTipo,
+                simbolo: simboloDoComando({ insercao: bloco.tipo }),
+            });
+        }
+        return saida;
+    }
+    function irParaBloco(blocoId: string): void {
+        st.selecionar(blocoId);
+        marcarSelecao();
+        destacarNaFolha(blocoId);
+        const noFolha = alvosDoBloco(blocoId)[0] as HTMLElement | undefined;
+        if (noFolha) {
+            rolarAteBloco(noFolha, 'smooth');
+            const editavel = noFolha.matches('[contenteditable="true"]')
+                ? noFolha
+                : noFolha.querySelector<HTMLElement>('[contenteditable="true"]');
+            editavel?.focus({ preventScroll: true });
+        } else {
+            document.querySelector<HTMLElement>(`#lista-blocos li[data-id="${blocoId}"]`)?.click();
+        }
+    }
     const busca = mount(BuscaRibbon, {
         target: hostBusca,
         props: {
@@ -631,11 +696,13 @@ export function montarRibbonEditor(): RibbonEditor {
                     };
                 }).filter(item => !item.botao.hidden);
             },
+            listarDocumento: listarBlocosDocumento,
             executar({ aba, botao }: { aba: string; botao: HTMLButtonElement }) {
                 selecionarCategoria(aba);
                 botao.scrollIntoView({ block: 'nearest', inline: 'nearest' });
                 botao.click();
             },
+            irParaBloco,
         },
     });
     const resize = new ResizeObserver(atualizarSetas);
@@ -643,5 +710,5 @@ export function montarRibbonEditor(): RibbonEditor {
     sincronizar();
     selecionarCategoria('Início');
     void document.fonts?.ready.then(() => { if (!signal.aborted) atualizarSetas(); });
-    return { selecionarCategoria, destruir() { animacao?.cancel(); controller.abort(); clearTimeout(feedbackTimer); observer.disconnect(); resize.disconnect(); void unmount(busca); root.remove(); categorias.remove(); delete document.documentElement.dataset.ribbonEditor; } };
+    return { selecionarCategoria, destruir() { animacao?.cancel(); controller.abort(); clearTimeout(feedbackTimer); observer.disconnect(); resize.disconnect(); void unmount(busca); hostBusca.remove(); root.remove(); categorias.remove(); delete document.documentElement.dataset.ribbonEditor; } };
 }
