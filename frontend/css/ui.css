@@ -1567,7 +1567,9 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
 /* Aviso de folha em branco. Ele mora DENTRO do papel — o app.js move o `#vazio`
    para a mancha quando não há bloco nenhum, e o papel aparece assim mesmo. Não
    faz parte do livro: usa a tipografia da bancada e some na impressão. */
-.papel[data-iniciar-texto] { cursor: text; }
+.papel[data-iniciar-texto],
+:root[data-edicao-fluida] .paginas .papel:has([data-campo][contenteditable="true"]) { cursor: text; }
+:root[data-edicao-fluida] .paginas .papel :is(button, a, select, [role="button"], .figura-imagem-wrap, [data-tex], .pilha-capitulo-controle, .pilha-texto-controle) { cursor: pointer; }
 .vazio-folha {
   max-width: 320px; margin: 56px 24px 0;
   color: #606E82; font-size: 13px; line-height: 1.5;
@@ -2708,11 +2710,11 @@ button.carregando::before {
      camada base garante o fechado e a impressão esconde em `utilidades`. */
   display: flex;
   flex-direction: column;
-  background: #1e1e24;
-  color: #f1f5f9;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.25);
+  background: var(--ui-painel, #ffffff);
+  color: var(--ui-texto, #262c35);
+  border: 1px solid var(--ui-linha, #dedede);
+  border-radius: var(--ui-raio, 10px);
+  box-shadow: 0 10px 32px rgba(18, 41, 64, 0.16), 0 2px 6px rgba(18, 41, 64, 0.08);
   padding: 6px;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 13px;
@@ -2731,18 +2733,18 @@ button.carregando::before {
   justify-content: space-between;
   align-items: center;
   padding: 5px 8px 6px 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid var(--ui-linha, #dedede);
   font-weight: 600;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #94a3b8;
+  color: var(--ui-suave, #596574);
 }
 
 .menu-comodidades-cabecalho small {
   font-size: 10px;
-  color: #64748b;
-  font-weight: 400;
+  color: var(--ui-suave, #596574);
+  font-weight: 500;
 }
 
 .menu-comodidades-lista {
@@ -2751,6 +2753,8 @@ button.carregando::before {
   padding: 0;
   max-height: 220px;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-linha, #dedede) transparent;
 }
 
 .menu-comodidades-lista li {
@@ -2758,16 +2762,17 @@ button.carregando::before {
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
-  border-radius: 5px;
+  border-radius: 6px;
   cursor: pointer;
   user-select: none;
+  color: var(--ui-texto, #262c35);
   transition: background 0.08s ease, color 0.08s ease;
 }
 
 .menu-comodidades-lista li:hover,
 .menu-comodidades-lista li.item-ativo {
-  background: #3b82f6;
-  color: #ffffff;
+  background: var(--ui-acento-fraco, #e5efff);
+  color: var(--ui-texto, #262c35);
 }
 
 .menu-comodidades-lista li .item-icone {
@@ -2783,12 +2788,12 @@ button.carregando::before {
 .menu-comodidades-vazio {
   padding: 12px 10px;
   text-align: center;
-  color: #94a3b8;
+  color: var(--ui-suave, #596574);
   font-size: 12px;
 }
 
 .menu-comodidades-vazio small {
-  color: #64748b;
+  color: var(--ui-suave, #596574);
 }
 
 /* A procedência do catálogo (unidade, cidade, fonte, data) NÃO tem estilo aqui
