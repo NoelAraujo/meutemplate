@@ -24,7 +24,7 @@ import { stex } from '@codemirror/legacy-modes/mode/stex';
 import { tags } from '@lezer/highlight';
 import type { Lugar, Lugares } from '../latex/abas.mts';
 
-import { externa, modeloGerado, protegido, protecao } from './latex-protecao.mts';
+import { definirProtegidas, externa, type FaixaProtegida, modeloGerado, protegido, protecao } from './latex-protecao.mts';
 import { atualizarAvisos, marcadores } from './latex-marcadores.ts';
 import type { Diagnostico } from './latex-diagnosticos.mts';
 
@@ -540,7 +540,7 @@ export interface EditorLatex {
   /** Abre outro arquivo, no cursor e na rolagem em que a pessoa o deixou. */
   diagnosticos(itens: Diagnostico[]): void;
   removerDiagnostico(d: Diagnostico): void;
-  abrir(caminho: string, texto: string, faixas: readonly FaixaDeBloco[], gerado?: boolean): void;
+  abrir(caminho: string, texto: string, faixas: readonly FaixaDeBloco[], gerado?: boolean, protegidas?: readonly FaixaProtegida[]): void;
   /** Onde a pessoa está em cada arquivo; `atual` é o nome de hoje do arquivo aberto. */
   lugares(atual: string): Lugares;
   definirLugares(lugares: Lugares): void;
@@ -550,7 +550,7 @@ export interface EditorLatex {
   /** Citações, etiquetas e arquivos oferecidos enquanto se digita. */
   catalogo(fn: () => CatalogoCompletar): void;
   /** Troca o texto mexendo só no trecho que difere, que é destacado e devolvido se for pontual. Não dispara `aoMudar`. */
-  definirTexto(novo: string, faixas?: readonly FaixaDeBloco[]): { de: number; ate: number } | null;
+  definirTexto(novo: string, faixas?: readonly FaixaDeBloco[], protegidas?: readonly FaixaProtegida[]): { de: number; ate: number } | null;
   /** Destaca por instantes um trecho que a folha acabou de mudar. */
   destacarEdicao(trecho: { de: number; ate: number }): void;
   cursor(): number;
@@ -566,6 +566,10 @@ export interface EditorLatex {
   aoAndarCursor(fn: (mouse: boolean) => void): void;
   /** BibTeX colado: devolve o texto que entra no lugar (as chaves) ou `null` para colar como veio. */
   aoColarBibtex(fn: (texto: string, antesDoCursor: string) => string | null): void;
+  /** URL colada ou fechada com `}` dentro de `\cite{...}`: devolve `true` se assumiu a substituição. */
+  aoCitarUrl(fn: (url: string, de: number, ate: number, antesDoCursor: string) => boolean): void;
+  /** Substitui um intervalo no documento do editor como uma edição do usuário. */
+  substituirTrecho(de: number, ate: number, texto: string): void;
   /** Atualiza os badges inline de contagem de citações quando um `.bib` está aberto. */
   definirContagemCitacoes(contagens: ReadonlyMap<string, number> | null): void;
   /** Comenta ou descomenta as linhas selecionadas (com `%`). */
@@ -650,14 +654,43 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
     EditorView.domEventHandlers({
       paste(evento, vista) {
         const texto = evento.clipboardData?.getData('text/plain') ?? '';
-        if (!/^\s*@/u.test(texto)) return false;
         const { from, to } = vista.state.selection.main;
-        const troca = colarBibtex(texto, vista.state.doc.sliceString(Math.max(0, from - 300), from));
+        const antes = vista.state.doc.sliceString(Math.max(0, from - 300), from);
+        if (/^\s*https?:\/\//iu.test(texto)) {
+          if (citarUrl(texto.trim(), from, to, antes)) {
+            evento.preventDefault();
+            return true;
+          }
+          return false;
+        }
+        if (!/^\s*@/u.test(texto)) return false;
+        const troca = colarBibtex(texto, antes);
         if (troca === null) return false;
         evento.preventDefault();
         vista.dispatch({ changes: { from, to, insert: troca }, selection: { anchor: from + troca.length }, userEvent: 'input.paste', scrollIntoView: true });
         return true;
       },
+    }),
+    EditorView.inputHandler.of((vista, from, to, insert) => {
+      if (insert !== '}' || from !== to) return false;
+      const antes = vista.state.doc.sliceString(Math.max(0, from - 500), from);
+      const m = /\\(?:citeonline|cite)\{([^{}\\]*)$/u.exec(antes);
+      if (!m) return false;
+      const conteudo = m[1];
+      const ultVirgula = conteudo.lastIndexOf(',');
+      const bruto = conteudo.slice(ultVirgula + 1);
+      const url = bruto.trim();
+      if (!/^https?:\/\//iu.test(url)) return false;
+      const espacosInicio = bruto.length - bruto.trimStart().length;
+      const inicioUrl = from - bruto.length + espacosInicio;
+      const antesDaUrl = vista.state.doc.sliceString(Math.max(0, inicioUrl - 300), inicioUrl);
+      // Insere o `}` se ainda não houver um imediatamente após o cursor, e dispara a resolução da URL.
+      const jaTemFecha = vista.state.doc.sliceString(from, from + 1) === '}';
+      if (!jaTemFecha) {
+        vista.dispatch({ changes: { from, to, insert: '}' }, selection: { anchor: from }, userEvent: 'input' });
+      }
+      if (citarUrl(url, inicioUrl, from, antesDaUrl)) return true;
+      return !jaTemFecha;
     }),
     EditorView.updateListener.of((u) => {
       if (u.selectionSet && !u.docChanged && u.view.hasFocus) selecionou(u.state.selection.main.from, u.state.selection.main.to);
@@ -667,6 +700,7 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
     }),
   ];
   let colarBibtex: (texto: string, antesDoCursor: string) => string | null = () => null;
+  let citarUrl: (url: string, de: number, ate: number, antesDoCursor: string) => boolean = () => false;
   let selecionou: (de: number, ate: number) => void = () => undefined;
   let timerMarca: ReturnType<typeof setTimeout> | undefined;
   const apagarMarcaDepois = (): void => {
@@ -777,7 +811,7 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
       const to = linha.to === d.ate && linha.to < state.doc.length ? linha.to + 1 : d.ate;
       view.dispatch({ changes: { from: d.de, to }, userEvent: 'delete' });
     },
-    abrir(caminho, novo, faixas, gerado = false) {
+    abrir(caminho, novo, faixas, gerado = false, protegidas) {
       if (aberto) lugares.set(aberto, lugarAtual());
       aberto = caminho;
       const lugar = lugares.get(caminho);
@@ -793,7 +827,9 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
         effects: [
           limparEditados.of(null),
           definirFaixas.of(faixas),
-          modeloGerado.of(gerado), linguagem.reconfigure(extLinguagem),
+          modeloGerado.of(gerado),
+          ...(protegidas ? [definirProtegidas.of(protegidas)] : []),
+          linguagem.reconfigure(extLinguagem),
           ...(ehBib ? [] : [definirCitacoesBib.of(null)]),
         ],
         annotations: [externa.of(true), Transaction.addToHistory.of(false)],
@@ -801,10 +837,14 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
       // À parte: junto da troca, o CodeMirror limitaria o destino ao tamanho do texto anterior.
       view.dispatch({ effects: EditorView.scrollIntoView(Math.min(lugar?.topo ?? 0, novo.length), { y: 'start', yMargin: -(lugar?.desvio ?? 0) }), annotations: externa.of(true) });
     },
-    definirTexto(novo, faixas) {
+    definirTexto(novo, faixas, protegidas) {
       const antigo = texto();
       if (antigo === novo) {
-        if (faixas) view.dispatch({ effects: definirFaixas.of(faixas), annotations: externa.of(true) });
+        const effects: StateEffect<unknown>[] = [
+          ...(faixas ? [definirFaixas.of(faixas)] : []),
+          ...(protegidas ? [definirProtegidas.of(protegidas)] : []),
+        ];
+        if (effects.length) view.dispatch({ effects, annotations: externa.of(true) });
         return null;
       }
       let p = 0;
@@ -817,7 +857,11 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
       const [de, ate] = pontual ? ampliarAPalavra(novo, p, novo.length - f) : [0, 0];
       view.dispatch({
         changes: { from: p, to: antigo.length - f, insert: novo.slice(p, novo.length - f) },
-        effects: [...(pontual ? [marcarEditado.of({ de, ate })] : []), ...(faixas ? [definirFaixas.of(faixas)] : [])],
+        effects: [
+          ...(pontual ? [marcarEditado.of({ de, ate })] : []),
+          ...(faixas ? [definirFaixas.of(faixas)] : []),
+          ...(protegidas ? [definirProtegidas.of(protegidas)] : []),
+        ],
         annotations: [externa.of(true), Transaction.addToHistory.of(false)],
       });
       if (!pontual) return null;
@@ -856,6 +900,13 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
     aoPerderFoco: (fn) => { perdeu = fn; },
     aoAndarCursor: (fn) => { andou = fn; },
     aoColarBibtex: (fn) => { colarBibtex = fn; },
+    aoCitarUrl: (fn) => { citarUrl = fn; },
+    substituirTrecho(de, ate, insert) {
+      const max = view.state.doc.length;
+      const a = Math.max(0, Math.min(de, max));
+      const b = Math.max(a, Math.min(ate, max));
+      view.dispatch({ changes: { from: a, to: b, insert }, selection: { anchor: a + insert.length }, userEvent: 'input', scrollIntoView: true });
+    },
     catalogo: (fn) => { catalogo = fn; },
     definirContagemCitacoes: (contagens) => {
       view.dispatch({ effects: definirCitacoesBib.of(contagens), annotations: [externa.of(true)] });

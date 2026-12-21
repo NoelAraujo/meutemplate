@@ -129,15 +129,18 @@ function etiquetaNoFim(texto: string, fim: number): string {
   return /^\\label\{([^{}]*)\}/u.exec(resto)?.[1] ?? '';
 }
 
+export const CAMPOS_INICIAIS_EDITAVEIS = [
+  'titulo', 'subtitulo', 'resumo', 'abstract', 'dedicatoria', 'agradecimentos',
+  'epigrafe', 'autorEpigrafe', 'palavrasChave', 'keywords', 'orientador', 'coorientador', 'curso', 'cidade',
+] as const;
+
 /** Só aceita uma alteração contida em um campo de texto reconhecido.
  * Nunca reinterpreta os comandos que montam as páginas iniciais como parágrafos. */
 function atualizarCampoInicial(bloco: BlocoEstado, base: TrechoFonte, trecho: TrechoFonte): BlocoEstado | null {
   const antes = base.texto;
   const agora = trecho.texto;
-  const campos = ['titulo', 'subtitulo', 'resumo', 'abstract', 'dedicatoria', 'agradecimentos',
-    'epigrafe', 'autorEpigrafe', 'palavrasChave', 'keywords', 'orientador', 'coorientador', 'curso', 'cidade'];
   const candidatos = [];
-  for (const campo of campos) {
+  for (const campo of CAMPOS_INICIAIS_EDITAVEIS) {
     const valor = bloco.dados[campo];
     if (typeof valor !== 'string') continue;
     const original = paraLaTeX(valor.trim());
@@ -348,7 +351,11 @@ export function aplicarFonte(
 ): ResultadoFonte {
   const idsAntes = new Set(antes.filter((trecho) => trecho.tipo === 'bloco').map((trecho) => trecho.id!));
   const marcadoresAgora = agora.filter((trecho) => trecho.tipo === 'bloco');
-  if (idsAntes.size > 0 && marcadoresAgora.length === 0) {
+  // Uma citação isolada pode ser o único conteúdo do arquivo.
+  const apenasCitacoes = atual.filter(bloco => idsAntes.has(bloco.id)).every(bloco =>
+    bloco.tipo === TIPO_BLOCO.PARAGRAFO
+    && /^\s*(?:\\cite(?:online)?\{[^{}]+\}\s*)+$/u.test(String(bloco.dados.texto ?? '')));
+  if (idsAntes.size > 0 && marcadoresAgora.length === 0 && !apenasCitacoes) {
     return {
       blocks: atual.map(clonar),
       avisos: ['O arquivo ficou sem conteúdo. A folha não foi alterada.'],

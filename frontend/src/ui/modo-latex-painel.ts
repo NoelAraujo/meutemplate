@@ -1,4 +1,5 @@
-import { entradasBibtex } from './foco-inserir-referencias.ts';
+import { chaveUnica, entradasBibtex, serializar } from './foco-inserir-referencias.ts';
+import { consultarPagina, encontrarReferenciaExistente, entradaDosMetadados, linkPublico } from './referencia-web.mts';
 /**
  * Painel de código ao lado da folha, com a árvore de arquivos do projeto.
  *
@@ -45,6 +46,7 @@ import { aplicarFonte, type TrechoFonte } from './modo-latex.mts';
 import { capituloEmpilhado, definirPilhaCapitulo } from './empilhar-pretextuais.mts';
 import { dobrasDaPilha, grupoTextual, type GrupoTextual } from './latex-dobras.mts';
 import { diagnosticar } from './latex-diagnosticos.mts';
+import { faixasProtegidasDoModelo } from './latex-protecao.mts';
 import { criarEditorLatex } from './latex-cm.ts';
 import { criarProjetoVivo, type Resultado } from './projeto-vivo.ts';
 import { criarVisualizador } from './latex-visualizador.ts';
@@ -344,6 +346,82 @@ export function iniciarModoLatex(deps: Dependencias): void {
     desenharArvore();
     return (aberta[2].trim() && !/[,\s]$/u.test(aberta[2]) ? ',' : '') + chaves.join(',');
   });
+  // URL colada ou fechada com `}` entre as chaves de um `\cite{}`: consulta metadados (ou reaproveita obra já cadastrada).
+  editor.aoCitarUrl((urlBruta, de, ate, antes) => {
+    if (!/\.(?:tex|ltx)$/iu.test(caminhoAtual)) return false;
+    const aberta = CITACAO_ABERTA.exec(antes);
+    if (!aberta) return false;
+    let url: string;
+    try { url = linkPublico(urlBruta); } catch { return false; }
+    const sep = aberta[2].trim() && !/[,\s]$/u.test(aberta[2]) ? ',' : '';
+
+    const existenteAgora = encontrarReferenciaExistente(st.doc.blocks, { url });
+    if (existenteAgora) {
+      editor.substituirTrecho(de, ate, sep + existenteAgora);
+      definirEstado(`Referência “${existenteAgora}” reaproveitada.`);
+      return true;
+    }
+
+    const arquivoAlvo = caminhoAtual;
+    const textoAtual = codigo.value;
+    const jaPresente = textoAtual.slice(de, ate) === urlBruta;
+    if (!jaPresente) editor.substituirTrecho(de, ate, sep + urlBruta);
+    const posEsperada = de + (jaPresente ? 0 : sep.length);
+    definirEstado('Consultando metadados da página…');
+
+    void consultarPagina(url).then((metadados) => {
+      const entrada = entradaDosMetadados(metadados);
+      if (!entrada.campos.title) throw new Error('A página não informou o título.');
+      let chave = encontrarReferenciaExistente(st.doc.blocks, {
+        url: entrada.campos.url ?? url,
+        doi: entrada.campos.doi,
+        titulo: entrada.campos.title,
+        ano: entrada.campos.year ?? entrada.campos.date,
+      });
+      const reaproveitada = !!chave;
+      if (!chave) {
+        const usadas = new Set(st.doc.blocks.filter((b) => b.tipo === TIPO_BLOCO.REFERENCIA).map((b) => String(b.dados.chave ?? '')));
+        entrada.chave = chaveUnica(entrada.chave, usadas);
+        chave = entrada.chave;
+        const bibtex = serializar(entrada);
+        if (vivo.ativo()) {
+          const arquivoBib = encontrarArquivoBib();
+          const bibAtual = fontes.get(arquivoBib) ?? '';
+          const novoBib = bibAtual.trim() ? `${bibAtual.trimEnd()}\n\n${bibtex}\n` : `${bibtex}\n`;
+          fontes.set(arquivoBib, novoBib);
+          refletir(vivo.escrever(arquivoBib, novoBib));
+        } else {
+          const selecionado = st.selecao;
+          const dados = dadosDaEntradaBibTeX(entrada);
+          if (dados) {
+            st.insertBlockAt({
+              indice: st.doc.blocks.length,
+              tipo: TIPO_BLOCO.REFERENCIA,
+              dados: { ...dados, bibtex, modoReferencia: 'site' },
+              semHistorico: true,
+            });
+            st.selecionar(selecionado);
+            st.salvar();
+            const bib = gerarBib({ ...st.doc, nocite: true });
+            if (bib) fontes.set(ARQUIVO_BIB, bib);
+            desenharArvore();
+          }
+        }
+      }
+      if (caminhoAtual === arquivoAlvo && noEditor === arquivoAlvo) {
+        const docAtual = codigo.value;
+        const idx = docAtual.slice(posEsperada, posEsperada + urlBruta.length) === urlBruta
+          ? posEsperada
+          : docAtual.indexOf(urlBruta);
+        if (idx >= 0) editor.substituirTrecho(idx, idx + urlBruta.length, chave);
+      }
+      atualizarIndice();
+      definirEstado(reaproveitada ? `Referência “${chave}” reaproveitada.` : `Referência “${chave}” adicionada e citada.`);
+    }).catch((erro: unknown) => {
+      definirEstado(erro instanceof Error ? erro.message : 'Não foi possível consultar a página.');
+    });
+    return true;
+  });
   editor.catalogo(() => [...fontes].reduce((soma, [arquivo, texto]) => {
     const itens = itensNoTexto(arquivo === caminhoAtual ? codigo.value : texto);
     const daqui = (item: { chave: string; detalhe: string }) => ({ ...item, detalhe: arquivo === caminhoAtual ? 'neste arquivo' : nomeBase(arquivo) });
@@ -506,13 +584,16 @@ export function iniciarModoLatex(deps: Dependencias): void {
     else {
       visualizador.esconder();
       const { texto, faixas } = medir('latex.conteudo', conteudoAtual);
+      const protegidas = !vivo.ativo() && /\.tex$/u.test(caminhoAtual)
+        ? faixasProtegidasDoModelo(texto, faixas, st.doc.blocks)
+        : [];
       if (noEditor !== caminhoAtual) {
         if (noEditor) { salvas.set(noEditor, editor.linhasDobradas()); editor.dobrar('limpar'); }
         noEditor = caminhoAtual;
         const modelo = !vivo.ativo() && caminhoAtual === principal();
-        editor.abrir(caminhoAtual, texto, faixas, modelo);
+        editor.abrir(caminhoAtual, texto, faixas, modelo, protegidas);
         editor.dobrar(new Map((salvas.get(caminhoAtual) ?? (modelo ? [1] : [])).map((n) => [n, true])));
-      } else mudou = editor.definirTexto(texto, faixas);
+      } else mudou = editor.definirTexto(texto, faixas, protegidas);
       fonteDoModelo = vivo.ativo() ? undefined : texto;
       guardarBase(texto, faixas);
       atualizarIndice();

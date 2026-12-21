@@ -1,10 +1,7 @@
-import { mount, unmount } from 'svelte';
 import { StateEffect, StateField } from '@codemirror/state';
-import { Decoration, EditorView, gutter, GutterMarker, showPanel } from '@codemirror/view';
-import { foldEffect, foldedRanges, unfoldEffect } from '@codemirror/language';
-import DiagnosticosLatex from '../../svelte/src/componentes/DiagnosticosLatex.svelte';
+import { Decoration, EditorView, gutter, GutterMarker } from '@codemirror/view';
 import type { Diagnostico } from './latex-diagnosticos.mts';
-import { protegido } from './latex-protecao.mts';
+import { faixasProtegidas, linhaProtegida } from './latex-protecao.mts';
 
 export const atualizarAvisos = StateEffect.define<Diagnostico[]>();
 const avisos = StateField.define<Diagnostico[]>({
@@ -45,19 +42,21 @@ export const marcadores = [
   avisos,
   gutter({
     class: 'cm-diagnosticos',
-    lineMarkerChange: u => u.startState.field(avisos) !== u.state.field(avisos) || u.startState.field(protegido) !== u.state.field(protegido),
+    lineMarkerChange: u => u.startState.field(avisos) !== u.state.field(avisos)
+      || u.startState.field(faixasProtegidas) !== u.state.field(faixasProtegidas),
     lineMarker(view, linha) {
-      if (linha.from < view.state.field(protegido)) return cadeado;
+      if (linhaProtegida(view.state.field(faixasProtegidas), linha.from, linha.to)) return cadeado;
       const d = view.state.field(avisos).find(a => a.de >= linha.from && a.de <= linha.to);
       return d ? new Simbolo(d.tipo, d.mensagem) : null;
     },
   }),
-  EditorView.decorations.compute([protegido, avisos], state => {
-    const fim = state.field(protegido);
+  EditorView.decorations.compute([faixasProtegidas, avisos], state => {
     const marcas = state.field(avisos).map(d => Decoration.mark({
       class: 'cm-latex-' + d.tipo, attributes: { title: d.mensagem },
     }).range(d.de, d.ate));
-    if (fim) marcas.push(Decoration.mark({ class: 'cm-modelo', attributes: { title: titulo } }).range(0, fim));
+    for (const f of state.field(faixasProtegidas)) {
+      if (f.de < f.ate) marcas.push(Decoration.mark({ class: 'cm-modelo', attributes: { title: titulo } }).range(f.de, f.ate));
+    }
     return Decoration.set(marcas, true);
   }),
   EditorView.baseTheme({
@@ -80,22 +79,5 @@ export const marcadores = [
     '.cm-diagnosticos svg': { width: '14px', height: '14px', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' },
     '.cm-diagnosticos .cm-sinal-aviso': { color: '#c48810' },
     '.cm-diagnosticos .cm-sinal-erro': { color: '#dc4444' },
-  }),
-  showPanel.of(view => {
-    const dom = document.createElement('div');
-    const painel = mount(DiagnosticosLatex, { target: dom, props: {
-      dobrar() {
-        const to = view.state.field(protegido);
-        if (!to) return;
-        let fechado = false;
-        foldedRanges(view.state).between(0, to, (a,b) => { if (!a && b === to) fechado = true; });
-        view.dispatch({ effects: (fechado ? unfoldEffect : foldEffect).of({ from: 0, to }) });
-      },
-    } });
-    return { dom, destroy() { void unmount(painel); }, update(u) {
-      if (u.startState.field(protegido) === u.state.field(protegido)) return;
-      const fim = u.state.field(protegido);
-      painel.definir(fim ? u.state.doc.lineAt(fim).number : 0);
-    } };
   }),
 ];
