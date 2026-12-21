@@ -1,5 +1,5 @@
 import { montarFundos } from './ambientes/painel.ts';
-import { CHAVE_APARENCIA, CHAVES_CORES, NOMES_CORES, TOKENS_CORES, TEMAS_EDITOR, aparenciaPadrao, corValida, cssDaAparencia, importarAparencia, lerAparenciaSalva, temaDaPaleta, temaDoPerfil, aparenciaDoPerfil, coresEscurasDoTema } from './aparencia-editor-modelo.mts';
+import { CHAVE_APARENCIA, CHAVES_CORES, NOMES_CORES, TOKENS_CORES, TEMAS_EDITOR, aparenciaPadrao, corValida, cssDaAparencia, importarAparencia, lerAparenciaSalva, serializarAparenciaLocal, temaDaPaleta, temaDoPerfil, aparenciaDoPerfil, coresEscurasDoTema } from './aparencia-editor-modelo.mts';
 import type { AparenciaEditor, ChaveCor, PaletaEditor } from './aparencia-editor-modelo.mts';
 
 export interface PainelAparenciaEditor {
@@ -102,7 +102,7 @@ export function montarAparenciaEditor(host?: HTMLElement): PainelAparenciaEditor
     miniaturas.forEach((preview, id) => preview.setAttribute('aria-pressed', String(id === escolhido)));
     controles.forEach((inputs, key) => { inputs.cor.value = estado.colors[key]; if (document.activeElement !== inputs.hex) { inputs.hex.value = estado.colors[key].toUpperCase(); inputs.hex.removeAttribute('aria-invalid'); } });
     controlesRaio.forEach((control, key) => { control.input.value = String(estado[key]); control.output.value = `${estado[key]} px`; }); desfazer.disabled = historico.length === 0;
-    if (salvar) { try { localStorage.setItem(CHAVE_APARENCIA, JSON.stringify(estado)); avisar('Aparência salva neste navegador.'); } catch { avisar('Prévia aplicada. O navegador não permitiu salvar as preferências.'); } }
+    if (salvar) { try { localStorage.setItem(CHAVE_APARENCIA, serializarAparenciaLocal(estado)); avisar('Aparência salva neste navegador.'); } catch { avisar('Prévia aplicada. O navegador não permitiu salvar as preferências.'); } }
     document.dispatchEvent(new CustomEvent('meutemplate:aparencia-alterada', { detail: { ...estado, colors: { ...estado.colors } } }));
   }
   function alterarCor(key: ChaveCor, valor: string): void { if (!corValida(valor) || estado.colors[key] === valor.toLowerCase()) return; lembrar(key); estado = { ...estado, colors: { ...estado.colors, [key]: valor.toLowerCase() } }; preferenciaExplicita(); aplicar(); }

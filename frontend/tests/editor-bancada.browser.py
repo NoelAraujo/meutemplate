@@ -71,9 +71,20 @@ with sync_playwright() as p:
     assert antes['y'] == depois['y']
     assert page.evaluate('window.scrollY') == 0
     assert page.locator('.nav-paginas [data-nav="atual"]').input_value() != pagina_inicial
-    zoom_antes = page.locator('#zoom-val').inner_text()
+    campo = page.locator('#zoom-val')
+    campo.fill('87')
+    campo.press('Enter')
+    assert campo.input_value() == '87%'
+    assert page.evaluate("document.documentElement.style.getPropertyValue('--zoom')") == '0.87'
+    campo.fill('130')
+    campo.press('Escape')
+    assert campo.input_value() == '87%'
+    campo.fill('125%')
+    campo.blur()
+    assert campo.input_value() == '125%'
+    zoom_antes = campo.input_value()
     page.locator('#zoom-mais').click()
-    assert page.locator('#zoom-val').inner_text() != zoom_antes
+    assert page.locator('#zoom-val').input_value() != zoom_antes
     print('OK: pares, paginação, rolagem interna e zoom reais')
 
     page.locator('#tab-estrutura').click()

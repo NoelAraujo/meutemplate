@@ -437,6 +437,11 @@ def cenario_abas(navegador):
         nomes = pagina.locator('.arq-linha[aria-level="1"] .arq-nome').all_text_contents()
         assert nomes.index(dois) > nomes.index('main.tex'), nomes
         ordenar.click()
+        menu = pagina.locator('.arq-menu').bounding_box()
+        painel = pagina.locator('.arq-arvore').bounding_box()
+        botao = ordenar.bounding_box()
+        assert painel['x'] <= menu['x'] and menu['x'] + menu['width'] <= painel['x'] + painel['width'] + 1
+        assert abs(menu['y'] - botao['y'] - botao['height'] - 4) <= 1, (menu, botao)
         pagina.keyboard.press('Escape')
         assert ordenar.get_attribute('aria-expanded') == 'false'
         pagina.evaluate("() => document.querySelector('.painel-latex').style.removeProperty('--latex-arvore')")

@@ -32,6 +32,11 @@
 export const ZOOM_MIN = 0.3;
 export const ZOOM_MAX = 5;
 
+export function zoomDigitado(texto: string): number | null {
+  const partes = /^(\d+)\s*%?$/.exec(texto.trim());
+  return partes ? Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Number(partes[1]) / 100)) : null;
+}
+
 /** Passos dos botões: 10 pontos até 200%; 50 acima, parando na transição. */
 export function proximoZoom(zoom: number, direcao: 1 | -1): number {
   const passo = (direcao > 0 ? zoom >= 2 : zoom > 2) ? 0.5 : 0.1;

@@ -3,7 +3,8 @@
 :root[data-bancada] {
  --editor-title:#ffffff;--editor-title-text:#242424;--editor-ribbon:#fff;--editor-panel:#ffffff;--editor-canvas:#e6e6e6;
  --editor-text:#262c35;--editor-muted:#596574;--editor-border:#dedede;--editor-accent:#1456cc;--editor-on-accent:#fff;--editor-selected:#e5efff;
- --editor-raio-cards:5px;--editor-raio-paginas:0px;
+ --editor-raio-cards:16px;--editor-raio-controle:min(10px,var(--editor-raio-cards));
+ --ui-raio:var(--editor-raio-controle);--editor-raio-paginas:0px;
  --ui-fundo:var(--editor-canvas);--ui-painel:var(--editor-ribbon);--ui-painel-2:var(--editor-panel);
  --ui-texto:var(--editor-text);--ui-suave:var(--editor-muted);--ui-linha:var(--editor-border);--ui-linha-forte:color-mix(in srgb,var(--editor-border) 70%,var(--editor-text));
  --ui-acento:var(--editor-accent);--ui-acento-fraco:var(--editor-selected);--ui-acento-texto:var(--editor-on-accent);

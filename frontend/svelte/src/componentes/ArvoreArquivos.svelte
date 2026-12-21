@@ -154,14 +154,16 @@
     if (no) foco = no.caminho;
     if (topo && menu?.topo === topo) { encerrarMenu(); return; }
     const gatilho = topo ? evento.currentTarget as HTMLButtonElement : undefined;
+    // O painel animado cria um bloco de referência. Posicione tudo na árvore.
+    const area = raiz.getBoundingClientRect();
     const pos = gatilho?.getBoundingClientRect();
-    menu = { no, topo, gatilho, x: pos?.left ?? evento.clientX, y: pos ? pos.bottom + 2 : evento.clientY };
+    menu = { no, topo, gatilho, x: (pos?.left ?? evento.clientX) - area.left, y: (pos ? pos.bottom + 4 : evento.clientY) - area.top };
     await tick();
     const caixa = raiz.querySelector<HTMLElement>('.arq-menu');
     if (!caixa || !menu) return;
     const { width, height } = caixa.getBoundingClientRect();
-    const x = pos && topo !== 'projeto' ? pos.right - width : menu.x;
-    menu = { ...menu, x: Math.max(4, Math.min(x, innerWidth - width - 4)), y: Math.max(4, Math.min(menu.y, innerHeight - height - 4)) };
+    const x = pos && topo !== 'projeto' ? pos.right - area.left - width : menu.x;
+    menu = { ...menu, x: Math.max(4, Math.min(x, area.width - width - 4)), y: Math.max(4, Math.min(menu.y, area.height - height - 4)) };
     caixa.querySelector('button')?.focus();
   }
   function teclaDoMenu(evento: KeyboardEvent): void {
@@ -290,16 +292,16 @@
 
 <style>
   @layer componentes {
-    .arq-arvore { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; font: 13px/1.4 "Hanken Grotesk", system-ui, sans-serif; }
+    .arq-arvore { position: relative; display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; font: 13px/1.4 "Hanken Grotesk", system-ui, sans-serif; }
     .arq-topo { display: flex; align-items: center; gap: 0; padding: 4px 5px; }
     .arq-topo span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
-    .arq-topo button { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--editor-muted, #75685f); cursor: pointer; }
-    .arq-topo .arq-projeto { display: flex; gap: 3px; flex: 1; min-width: 0; border-radius: 4px; text-align: left; color: var(--editor-text); font: inherit; }
+    .arq-topo button { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--editor-raio-controle, 5px); background: transparent; color: var(--editor-muted, #75685f); cursor: pointer; }
+    .arq-topo .arq-projeto { display: flex; gap: 3px; flex: 1; min-width: 0; text-align: left; color: var(--editor-text); font: inherit; }
     .arq-projeto svg { flex: none; }
     .arq-topo button[aria-expanded="true"], .arq-topo button:hover, .arq-topo button:focus-visible { background: color-mix(in srgb, var(--editor-text) 14%, transparent); color: var(--editor-text); }
     svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
     .arq-lista { flex: 1; min-height: 0; overflow: auto; padding: 0 6px 12px; outline: none; }
-    .arq-linha { display: flex; align-items: center; gap: 5px; height: 28px; padding-right: 2px; border-radius: 5px; cursor: pointer; user-select: none; }
+    .arq-linha { display: flex; align-items: center; gap: 5px; height: 28px; padding-right: 2px; border-radius: var(--editor-raio-controle, 5px); cursor: pointer; user-select: none; }
     .arq-linha:hover { background: color-mix(in srgb, var(--editor-text, #241c19) 7%, transparent); }
     .arq-linha[aria-selected="true"] { background: var(--editor-selected); font-weight: 600; }
     .arq-linha:focus-visible { outline: 2px solid var(--editor-accent, #5267d8); outline-offset: -2px; }
@@ -307,18 +309,18 @@
     .arq-seta { display: grid; place-items: center; flex: 0 0 14px; color: var(--editor-muted, #75685f); }
     .arq-seta svg { width: 12px; height: 12px; stroke-width: 1.8; }
     .arq-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .arq-mais { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--editor-muted, #75685f); cursor: pointer; opacity: 0; }
+    .arq-mais { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--editor-raio-controle, 5px); background: transparent; color: var(--editor-muted, #75685f); cursor: pointer; opacity: 0; }
     .arq-mais svg { stroke-width: 2.4; }
     .arq-linha:hover .arq-mais, .arq-linha:focus-within .arq-mais, .arq-mais:focus-visible { opacity: 1; }
     .arq-mais:hover { background: color-mix(in srgb, var(--editor-text, #241c19) 10%, transparent); }
     .arq-edicao { padding: 2px 4px 2px 0; }
     .arq-edicao input { width: 100%; box-sizing: border-box; height: 25px; padding: 2px 6px; border: 1px solid var(--editor-accent, #5267d8); border-radius: 4px; background: var(--editor-panel, #fff); color: var(--editor-text); font: inherit; }
     .arq-edicao p { margin: 3px 0; font-size: 12px; color: var(--editor-danger, #b3261e); }
-    .arq-menu { position: fixed; z-index: 400; min-width: 176px; padding: 4px; border: 1px solid var(--editor-border, #e4ddd6); border-radius: 7px; background: var(--editor-panel, #fff); box-shadow: 0 6px 24px rgb(22 32 52 / 14%); }
-    .arq-menu button { display: block; width: 100%; padding: 6px 10px; border: 0; border-radius: 5px; background: transparent; color: var(--editor-text); font: inherit; text-align: left; cursor: pointer; }
+    .arq-menu { position: absolute; z-index: 4; box-sizing: border-box; width: max-content; min-width: min(176px, 100% - 8px); max-width: calc(100% - 8px); max-height: calc(100% - 8px); overflow: auto; overflow-wrap: anywhere; padding: 4px; border: 1px solid var(--editor-border, #e4ddd6); border-radius: var(--editor-raio-cards, 16px); background: var(--editor-panel, #fff); box-shadow: 0 6px 24px rgb(22 32 52 / 14%); }
+    .arq-menu button { display: block; width: 100%; padding: 6px 10px; border: 0; border-radius: var(--editor-raio-controle, 5px); background: transparent; color: var(--editor-text); font: inherit; text-align: left; cursor: pointer; }
     .arq-menu button:hover, .arq-menu button:focus-visible { background: var(--editor-selected); outline: none; }
-    .arq-dropdown { min-width: 0; width: max-content; max-width: calc(100vw - 8px); padding: 4px 0; border-radius: 4px; border-color: color-mix(in srgb, var(--editor-text) 30%, var(--editor-panel)); box-shadow: 0 3px 12px rgb(22 32 52 / 10%); }
-    .arq-dropdown button { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 0; }
+    .arq-dropdown { min-width: 0; border-color: color-mix(in srgb, var(--editor-text) 30%, var(--editor-panel)); box-shadow: 0 3px 12px rgb(22 32 52 / 10%); }
+    .arq-dropdown button { display: flex; gap: 10px; align-items: center; padding: 8px; }
     .arq-dropdown button[aria-checked="true"] { font-weight: 650; }
     .arq-legenda { padding: 8px 12px; font-size: 12px; color: var(--editor-muted); }
     @media (hover: none) { .arq-mais { opacity: 1; } }

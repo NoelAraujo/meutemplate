@@ -30,7 +30,7 @@ export const TOKENS_CORES: Record<ChaveCor, string> = {
   onAccent: '--editor-on-accent', selected: '--editor-selected',
 };
 export function aparenciaPadrao(): AparenciaEditor {
-  return { version: 1, colors: { ...CORES_PADRAO }, cardRadius: 5, pageRadius: 0 };
+  return { version: 1, colors: { ...CORES_PADRAO }, cardRadius: 16, pageRadius: 0 };
 }
 export function corValida(cor: unknown): cor is string { return typeof cor === 'string' && /^#[0-9a-f]{6}$/i.test(cor); }
 function registro(valor: unknown): valor is Record<string, unknown> {
@@ -64,9 +64,19 @@ export function importarAparencia(bruto: unknown, anterior: AparenciaEditor = ap
   if (typeof valor.perfilTemplate === 'string' && catalogoPadrao.some(p => p.id === valor.perfilTemplate)) next.perfilTemplate = valor.perfilTemplate;
   return next;
 }
+/** A revisão é local e não altera o formato das paletas exportadas. */
+export function serializarAparenciaLocal(estado: AparenciaEditor): string {
+  return JSON.stringify({ ...estado, revisaoInterface: 2 });
+}
 export function lerAparenciaSalva(bruto: string | null): AparenciaEditor {
   try {
-    const estado = bruto ? importarAparencia(bruto) : aparenciaPadrao();
+    if (!bruto) return aparenciaPadrao();
+    const salvo: unknown = JSON.parse(bruto);
+    const estado = importarAparencia(salvo);
+    // Antes da interface curva, salvar as cores também gravava o padrão de 5 px.
+    if (registro(salvo) && !('revisaoInterface' in salvo) && salvo.cardRadius === 5) {
+      estado.cardRadius = aparenciaPadrao().cardRadius;
+    }
     if (CHAVES_CORES.every(k => estado.colors[k] === CORES_ANTERIORES[k])) {
       return { ...estado, colors: { ...CORES_PADRAO } };
     }

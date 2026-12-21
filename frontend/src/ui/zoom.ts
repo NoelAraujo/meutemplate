@@ -7,6 +7,7 @@ import {
   proximoZoom,
   zoomDeLargura,
   zoomDePagina,
+  zoomDigitado,
   zoomSalvo,
 } from '../zoom.mts';
 
@@ -86,11 +87,38 @@ export function criarControleDeZoom({
     }
   }
 
+  const campo = document.querySelector<HTMLInputElement>('#zoom-val');
+  let editado = false;
+
+  function mostrarPercentual(): void {
+    if (campo && !editado) campo.value = `${Math.round(zoom * 100)}%`;
+  }
+
+  campo?.addEventListener('focus', () => campo.select());
+  campo?.addEventListener('input', () => { editado = true; });
+  campo?.addEventListener('keydown', (evento) => {
+    if (evento.isComposing || (evento.key !== 'Enter' && evento.key !== 'Escape')) return;
+    evento.preventDefault();
+    evento.stopPropagation();
+    if (evento.key === 'Escape') editado = false;
+    campo.blur();
+  });
+  campo?.addEventListener('blur', () => {
+    const novo = editado ? zoomDigitado(campo.value) : null;
+    editado = false;
+    if (novo === null) {
+      mostrarPercentual();
+      return;
+    }
+    modoDeEncaixe = null;
+    zoom = novo;
+    aplicarZoom();
+  });
+
   function aplicarZoom(): void {
     zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
     document.documentElement.style.setProperty('--zoom', String(zoom));
-    const valor = document.querySelector<HTMLElement>('#zoom-val');
-    if (valor) valor.textContent = `${Math.round(zoom * 100)}%`;
+    mostrarPercentual();
     pintarMenuDeZoom();
     gravarZoom();
     // O navegador de páginas recalcula seu alvo de leitura quando a escala muda.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CHAVES_CORES, TEMAS_EDITOR, aparenciaPadrao, importarAparencia,
-  lerAparenciaSalva, cssDaAparencia, temaDaPaleta, temaDoPerfil, aparenciaDoPerfil, coresEscurasDoTema,
+  lerAparenciaSalva, serializarAparenciaLocal, cssDaAparencia, temaDaPaleta, temaDoPerfil, aparenciaDoPerfil, coresEscurasDoTema,
 } from './aparencia-editor-modelo.mts';
 
 test('todos os temas sobrevivem ao JSON sem perder contraste, cores ou raios', () => {
@@ -89,4 +89,15 @@ test('a antiga paleta USP é atualizada sem apagar cores personalizadas', () => 
   assert.deepEqual(lerAparenciaSalva(JSON.stringify(antiga)).colors, temaDoPerfil('usp-ifsc').colors);
   const personalizada = { ...antiga, colors: { ...antiga.colors, accent: '#123456' } };
   assert.deepEqual(lerAparenciaSalva(JSON.stringify(personalizada)), personalizada);
+});
+
+test('migra o antigo raio padrão somente no armazenamento local anterior à interface curva', () => {
+  const antigo = { ...aparenciaPadrao(), cardRadius: 5, pageRadius: 3 };
+  antigo.colors.accent = '#123456';
+  assert.deepEqual(lerAparenciaSalva(JSON.stringify(antigo)), { ...antigo, cardRadius: 16 });
+  assert.deepEqual(lerAparenciaSalva(serializarAparenciaLocal(antigo)), antigo);
+  assert.deepEqual(importarAparencia(antigo), antigo);
+  for (const cardRadius of [0, 3, 12]) {
+    assert.equal(lerAparenciaSalva(JSON.stringify({ ...antigo, cardRadius })).cardRadius, cardRadius);
+  }
 });

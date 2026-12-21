@@ -9,8 +9,16 @@ import assert from 'node:assert/strict';
 
 import {
   CHAVE_ZOOM, ZOOM_MAX, ZOOM_MIN, larguraDoAlvo, normalizarZoomSalvo, proximoZoom, zoomDeLargura,
-  zoomDePagina, zoomSalvo,
+  zoomDePagina, zoomDigitado, zoomSalvo,
 } from './zoom.mts';
+
+test('zoom digitado aceita porcentagem inteira e respeita limites', () => {
+  assert.equal(zoomDigitado('87'), 0.87);
+  assert.equal(zoomDigitado(' 125 % '), 1.25);
+  assert.equal(zoomDigitado('10'), ZOOM_MIN);
+  assert.equal(zoomDigitado('501'), ZOOM_MAX);
+  for (const texto of ['', '12a', '-80', '1e2']) assert.equal(zoomDigitado(texto), null);
+});
 
 // Medidas do livro (artbook.css), em px a 96dpi — as mesmas que o app lê do CSS.
 const PAPEL_W = 176 * 96 / 25.4;   // 665.2
