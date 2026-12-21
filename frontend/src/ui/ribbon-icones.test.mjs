@@ -39,8 +39,8 @@ test('pré-textuais de qualquer perfil usam o mesmo desenho e são principais', 
 test('o desenho é um SVG sem script nem dependência externa', () => {
   for (const c of [{ clipboard: 'copiar' }, { clipboard: 'colar' }, { painel: 'estrutura' }, { aparencia: true }, { seletor: '#desfazer' }, { insercao: 'equacao' }]) {
     const d = desenhoDoSimbolo(simboloDoComando(c));
-    assert.match(d, /^<(path|g)\b/);
-    assert.doesNotMatch(d, /<script|href=|url\(/);
+    assert.match(d, /^<(path|g|rect|circle)\b/);
+    assert.doesNotMatch(d, /<script|href=|https?:/i);
   }
 });
 

@@ -28,10 +28,11 @@ Este repositório inclui bibliotecas copiadas manualmente para dentro da árvore
 
 Também são de terceiros, copiados para a árvore:
 
-    frontend/src/ui/ribbon-icones.mts   desenhos dos Phosphor Icons (estilo Duotone,
-                                        @phosphor-icons/core 2.1.1), licença MIT,
-                                        Copyright (c) 2023 Phosphor Icons
-    frontend/icones/phosphor-MIT.txt    texto da licença MIT dos Phosphor Icons
+    frontend/src/ui/ribbon-icones.mts   desenhos dos Microsoft Fluent UI System Icons
+                                        (Fluent Color e Fluent Filled, 24×24), licença MIT,
+                                        Copyright (c) Microsoft Corporation
+    frontend/icones/fluentui-MIT.txt    texto da licença MIT dos Microsoft Fluent UI System Icons
+    frontend/icones/phosphor-MIT.txt    texto da licença MIT dos Phosphor Icons (referência)
     frontend/fonts/hanken-grotesk-*     Hanken Grotesk, SIL OFL 1.1
                                         (texto em frontend/fonts/hanken-grotesk-OFL.txt)
 

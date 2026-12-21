@@ -1,14 +1,21 @@
+import { desenhoUnicoDoSimbolo, iconeColorido, type SimboloRibbon } from '../../../src/ui/ribbon-icones.mts';
+
 /** Abas do painel esquerdo, na ordem em que aparecem. */
 // `inserir` não tem botão visível: inserir é sempre pelo ribbon. O painel fica no DOM
 // porque `criarPaleta` monta nele e é quem registra os comandos de inserção do ribbon.
 const ABA_SEM_BOTAO = 'inserir';
 
-const ABAS = [
-  { id: 'estrutura', rotulo: 'Estrutura', icone: '<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6"/>' },
-  { id: 'inserir', rotulo: 'Inserir', icone: '<path d="M12 5v14M5 12h14"/>' },
-  { id: 'inspetor', rotulo: 'Inspetor', icone: '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>' },
-  { id: 'aparencia', rotulo: 'Aparência', icone: '<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.4-3.4 1.5 1.5 0 0 1 1.1-2.6H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8Z"/><circle cx="7" cy="10" r=".8"/><circle cx="10" cy="6.5" r=".8"/><circle cx="15" cy="7" r=".8"/>' },
-] as const;
+function svgTrilho(simbolo: SimboloRibbon, id: string): string {
+  const colorido = iconeColorido(simbolo);
+  return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icone-colorido="${colorido ? 'sim' : 'nao'}">${desenhoUnicoDoSimbolo(simbolo, `trilho-${id}`)}</svg>`;
+}
+
+const ABAS: ReadonlyArray<{ id: 'estrutura' | 'inserir' | 'inspetor' | 'aparencia'; rotulo: string; simbolo: SimboloRibbon }> = [
+  { id: 'estrutura', rotulo: 'Estrutura', simbolo: 'file-text' },
+  { id: 'inserir', rotulo: 'Inserir', simbolo: 'file-earmark-plus' },
+  { id: 'inspetor', rotulo: 'Inspetor', simbolo: 'sliders' },
+  { id: 'aparencia', rotulo: 'Aparência', simbolo: 'palette' },
+];
 
 const CHAVE_ABA_ATIVA = 'meutemplate-aba-editor-v1';
 
@@ -79,7 +86,7 @@ function criarBarraDeAbas(topo: HTMLElement, paineis: Paineis): HTMLDivElement {
   tabs.setAttribute('aria-label', 'Painéis do documento');
   tabs.setAttribute('aria-orientation', 'vertical');
 
-  for (const { id, rotulo, icone } of ABAS) {
+  for (const { id, rotulo, simbolo } of ABAS) {
     const painel = paineis[id];
     painel.setAttribute('role', 'tabpanel');
     painel.setAttribute('aria-labelledby', `tab-${id}`);
@@ -94,16 +101,16 @@ function criarBarraDeAbas(topo: HTMLElement, paineis: Paineis): HTMLDivElement {
     botao.setAttribute('aria-controls', painel.id);
     botao.setAttribute('aria-label', rotulo);
     botao.title = rotulo;
-    botao.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${icone}</svg><span class="painel-tab-rotulo">${rotulo}</span>`;
+    botao.innerHTML = `${svgTrilho(simbolo, id)}<span class="painel-tab-rotulo">${rotulo}</span>`;
     tabs.append(botao);
     if (id === 'estrutura') {
       // O acionador original atende aos comandos do ribbon e às gavetas móveis.
       botao.hidden = true;
-      const desenhos: Record<string, string> = {
-        sumario: 'M4 5h16M8 10h12M8 15h12M4 20h16',
-        blocos: 'M4 4h16v6H4zM4 14h16v6H4z',
-        elementos: 'M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M16 8a1.5 1.5 0 1 0 .01 0',
-        paginas: 'M8 3h12v15H8zM4 7v14h12',
+      const simbolosModo: Record<string, SimboloRibbon> = {
+        sumario: 'list-ol',
+        blocos: 'list-ul',
+        elementos: 'image',
+        paginas: 'files',
       };
       for (const modo of painel.querySelectorAll<HTMLButtonElement>('[data-estrutura-modo]')) {
         const chave = modo.dataset.estruturaModo!;
@@ -114,7 +121,7 @@ function criarBarraDeAbas(topo: HTMLElement, paineis: Paineis): HTMLDivElement {
         atalho.dataset.modo = chave;
         atalho.title = nome;
         atalho.setAttribute('aria-label', nome);
-        atalho.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${desenhos[chave]}"/></svg>`;
+        atalho.innerHTML = svgTrilho(simbolosModo[chave] ?? 'file-text', `modo-${chave}`);
         tabs.append(atalho);
       }
     }
@@ -128,14 +135,14 @@ function criarBarraDeAbas(topo: HTMLElement, paineis: Paineis): HTMLDivElement {
   modelo.className = 'trilho-foco-modelo';
   modelo.title = 'Modelo do documento';
   modelo.setAttribute('aria-label', modelo.title);
-  modelo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 3h7a3 3 0 0 1 3 3v15a4 4 0 0 0-4-2H4z"/><path d="M14 6a3 3 0 0 1 3-3h3v16h-2a4 4 0 0 0-4 2"/></svg>';
+  modelo.innerHTML = svgTrilho('layout', 'modelo');
   modelo.addEventListener('click', () => document.getElementById('abrir-templates')?.click());
   const latex = document.createElement('button');
   latex.type = 'button';
   latex.className = 'trilho-latex';
   latex.title = 'Editor LaTeX';
   latex.setAttribute('aria-label', latex.title);
-  latex.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>';
+  latex.innerHTML = svgTrilho('code', 'latex');
   latex.addEventListener('click', () => document.getElementById('modo-latex')?.click());
   trilho.append(tabs, latex, modelo);
   topo.closest('.app')!.prepend(trilho);

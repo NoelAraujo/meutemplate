@@ -202,6 +202,7 @@
   :root[data-bancada="sim"] .app>.trilho-foco .trilho-latex svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app>.trilho-foco .trilho-latex{background:var(--editor-selected);color:var(--editor-text)}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app>.trilho-foco .trilho-latex svg{background:transparent;color:var(--editor-accent)}
+  :root[data-bancada="sim"] .app>.trilho-foco :is(button,.painel-tab[data-modo],.trilho-latex,.dock-aparencia) svg[data-icone-colorido="sim"]{width:24px;height:24px;padding:0;fill:currentColor;stroke:none}
   :root[data-bancada="sim"] .app>.trilho-foco #tab-inspetor{margin-top:12px}
   :root[data-bancada="sim"] .app>.painel-esq .estrutura-busca{height:32px;font-size:13px;border-radius:6px}
   :root[data-bancada="sim"] .app>.painel-esq .estrutura-toc-item{min-height:32px;font-size:13px;align-items:center;border-radius:5px}
