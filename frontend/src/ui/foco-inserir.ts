@@ -282,7 +282,10 @@ export function criarInserirFoco({aoAdicionar,guardarImagem}: OpcoesInserirFoco)
     const atual=versao;
     const botao=form.querySelector<HTMLButtonElement>('[type="submit"]');if(botao?.disabled)return;if(botao)botao.disabled=true;
     void (async()=>{
-      if(modo?.startsWith('ref-')){if(await enviarReferencia(form,dados=>adicionar('referencia',dados))&&atual===versao)fechar();return;}
+      if(modo?.startsWith('ref-')){if(await enviarReferencia(form,dados=>adicionar('referencia',dados),
+        e.submitter instanceof HTMLButtonElement && e.submitter.value === 'citar'
+          ? chave => adicionar('paragrafo', { texto: '\\cite{' + chave + '}' })
+          : undefined)&&atual===versao)fechar();return;}
       if(modo==='figura-url'){
         const url=form.querySelector('input')?.value.trim()??'';
         const resposta=await fetch(url,{signal:AbortSignal.timeout(30000)});

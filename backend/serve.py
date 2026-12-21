@@ -18,6 +18,8 @@ Uso:
     ./web/scripts/abrir.sh                      # o jeito normal: libera a porta e sobe
     python3 web/backend/serve.py [PORTA]    # padrão 8765
 """
+from http.client import HTTPException
+from metadados_web import buscar_metadados
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -667,6 +669,16 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
             return
         
         # Rotas de API
+        if caminho == '/api/referencias/metadados':
+            url = parse_qs(urlsplit(self.path).query).get('url', [''])[0]
+            try:
+                self.responder_json(200, buscar_metadados(url), {'Cache-Control': 'no-store'})
+            except ValueError as erro:
+                self.responder_json(422, {'erro': str(erro)})
+            except (OSError, HTTPException):
+                self.responder_json(502, {'erro': 'Não foi possível consultar a página. Preencha os campos manualmente.'})
+            return
+
         if caminho == '/api/config':
             self.responder_json(200, {
                 'sinalizadorWsUrl': URL_SINALIZADOR,

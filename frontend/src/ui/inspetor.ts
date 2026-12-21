@@ -434,6 +434,7 @@ export function criarInspetor({
       estado.updateDados(b.id, 'modoReferencia', tipo.id);
       estado.updateDados(b.id, 'autoriaInstitucional', institucional);
       estado.updateDados(b.id, 'bibtex', bibtex);
+      if (b.dados.textoManual) estado.updateDados(b.id, 'textoManual', '');
       const entrada = analisarBibTeX(bibtex);
       if (entrada) {
         for (const [chave, valor] of Object.entries(dadosDaEntradaBibTeX(entrada) ?? {})) estado.updateDados(b.id, chave, valor);

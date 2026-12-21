@@ -3,7 +3,8 @@ import { analisar, html } from '../inline.ts';
 import { ehCampoTextoCru } from '../constants.ts';
 import { dadosDaEntradaBibTeX } from '../bibtex.mts';
 import { textoDaCitacao, type Referencia } from '../bibliografia.ts';
-import { entradasBibtex } from './foco-inserir-referencias.ts';
+import { consultarPagina, encontrarReferenciaExistente, entradaDosMetadados, linkPublico } from './referencia-web.mts';
+import { chaveUnica, entradasBibtex, serializar } from './foco-inserir-referencias.ts';
 import { comandosFolha, itensDosBlocos } from './latex-completar.mts';
 import type { Rotulo } from '../paginar.ts';
 import { CITACAO_ABERTA, adicionarReferenciasDoBibtex } from './colar-bibtex.mts';
@@ -28,6 +29,7 @@ export function completarFolha(paginas: HTMLElement, area: HTMLElement, rotulos:
   function fechar() {
     paginas.removeAttribute('data-completando');
     menu.hidden = true;
+    menu.querySelector('.completar-referencia-web')?.remove();
     alvo = null;
     digitaNaBusca = false;
     posicionar = () => {};
@@ -80,7 +82,7 @@ export function completarFolha(paginas: HTMLElement, area: HTMLElement, rotulos:
     }
   }
 
-  function abrir(c: HTMLElement, faixa: Range, cmd: string, filtro: string, ancora: () => DOMRect, prefixo = '', focarBusca = false) {
+  function abrir(c: HTMLElement, faixa: Range, cmd: string, filtro: string, ancora: () => DOMRect, prefixo = '', focarBusca = false, url?: string) {
     const cit = cmd === 'cite' || cmd === 'citeonline';
     const mapa = rotulos();
     const catalogo = cmd ? itensDosBlocos(st.doc.blocks) : null;
@@ -179,6 +181,46 @@ export function completarFolha(paginas: HTMLElement, area: HTMLElement, rotulos:
       caixa.innerHTML = html(analisar('\\' + cmd + '{' + prefixo + chave + '}').pedacos, { rotulos: mapa, citacoes: refs });
       const elemento = caixa.content.querySelector<HTMLElement>('[data-cite],[data-ref]');
       if (elemento) trocar(c, faixa, elemento, 0, bib && { ...bib });
+    }
+    if (cit && url) {
+      const existentePorUrl = encontrarReferenciaExistente(st.doc.blocks, { url });
+      if (existentePorUrl) {
+        escolher(existentePorUrl);
+        return;
+      }
+      const original = faixa.toString();
+      const mensagem = document.createElement('div');
+      mensagem.className = 'completar-lista completar-referencia-web';
+      mensagem.setAttribute('role', 'status');
+      mensagem.textContent = 'Consultando a página…';
+      menu.replaceChildren(mensagem);
+      posicionar();
+      const atual = () => mensagem.isConnected && !menu.hidden && c.isConnected
+        && c.contains(faixa.startContainer) && faixa.toString() === original;
+      void consultarPagina(url).then(metadados => {
+        if (!atual()) return;
+        const entrada = entradaDosMetadados(metadados);
+        if (!entrada.campos.title) throw new Error('A página não informou o título.');
+        const jaExiste = encontrarReferenciaExistente(st.doc.blocks, {
+          url: entrada.campos.url ?? url,
+          doi: entrada.campos.doi,
+          titulo: entrada.campos.title,
+          ano: entrada.campos.year ?? entrada.campos.date,
+        });
+        if (jaExiste) {
+          escolher(jaExiste);
+          return;
+        }
+        const usadas = new Set(st.doc.blocks.filter(b => b.tipo === 'referencia').map(b => String(b.dados.chave ?? '')));
+        entrada.chave = chaveUnica(entrada.chave, usadas);
+        escolher(entrada.chave, { ...dadosDaEntradaBibTeX(entrada), bibtex: serializar(entrada) });
+      }).catch((erro: unknown) => {
+        if (!atual()) return;
+        const motivo = erro instanceof Error ? erro.message : 'Não foi possível identificar a referência.';
+        mensagem.textContent = motivo + ' Com o cursor dentro das chaves, pressione Enter para tentar novamente.';
+        posicionar();
+      });
+      return;
     }
     function botao(nome: string, detalhe: string, executar: () => void) {
       const b = document.createElement('button');
@@ -283,8 +325,53 @@ export function completarFolha(paginas: HTMLElement, area: HTMLElement, rotulos:
     faixa.setStart(no, m.index);
     trocar(c, faixa, el);
   }
+  function consultarCitacao(s: Selection, no: Text, c: HTMLElement, abertura: RegExpExecArray, link: string): boolean {
+    let url: string;
+    try { url = linkPublico(link); }
+    catch { return false; }
+    let pos = s.anchorOffset;
+    const complemento = abertura[2].trim() ? '' : link;
+    const fecha = no.data[pos] === '}' ? '' : '}';
+    if (complemento || fecha) {
+      no.insertData(pos, complemento + fecha);
+      pos += complemento.length;
+      s.collapse(no, pos);
+      c.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+      if (!no.isConnected) return true;
+    }
+    const cursor = s.getRangeAt(0).cloneRange();
+    const faixa = cursor.cloneRange();
+    faixa.setStart(no, abertura.index);
+    faixa.setEnd(no, pos + 1);
+    abrir(c, faixa, abertura[1], '', () => cursor.getClientRects()[0] ?? c.getBoundingClientRect(), '', false, url);
+    return true;
+  }
+
+  function consultarLinkNoCursor(): boolean {
+    const s = getSelection(), no = s?.anchorNode;
+    const c = campo(no ?? null);
+    if (!s?.isCollapsed || !(no instanceof Text) || !c) return false;
+    const abertura = CITACAO_ABERTA.exec(no.data.slice(0, s.anchorOffset));
+    return !!abertura && /^https?:\/\//iu.test(abertura[2].trim())
+      && consultarCitacao(s, no, c, abertura, abertura[2].trim());
+  }
+
+  paginas.addEventListener('beforeinput', e => {
+    if (e.data === '}' && e.cancelable && !e.isComposing && consultarLinkNoCursor()) {
+      e.preventDefault();
+    }
+  }, true);
   paginas.addEventListener('input', e => {
     if ((e as InputEvent).isComposing) return;
+    const s = getSelection(), no = s?.anchorNode;
+    if (s?.isCollapsed && no instanceof Text && campo(no)) {
+      const vazio = /\\(?:citeonline|cite)\{\s*\}$/u.exec(no.data.slice(0, s.anchorOffset));
+      if (vazio) {
+        s.collapse(no, s.anchorOffset - 1);
+        sugerir();
+        return;
+      }
+    }
     if ((e as InputEvent).data === '}') formatar();
     sugerir();
   });
@@ -295,6 +382,12 @@ export function completarFolha(paginas: HTMLElement, area: HTMLElement, rotulos:
     if (!c || !s?.isCollapsed || !(no instanceof Text) || no.parentElement?.closest('[data-ref],[data-cite]')) return;
     const m = CITACAO_ABERTA.exec(no.data.slice(0, s.anchorOffset));
     const texto = e.clipboardData?.getData('text/plain') ?? '';
+    if (m && !m[2].trim() && /^https?:\/\//iu.test(texto.trim())
+        && consultarCitacao(s, no, c, m, texto.trim())) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
     if (!m || !/^\s*@/.test(texto)) return;
     const chaves = adicionarReferenciasDoBibtex(texto);
     if (!chaves) return;
@@ -334,6 +427,10 @@ export function completarFolha(paginas: HTMLElement, area: HTMLElement, rotulos:
   paginas.addEventListener('keydown', e => {
     if (e.isComposing || !campo(e.target as Node)) return;
     const consumir = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+    if (['}', 'Enter', 'Tab'].includes(e.key) && consultarLinkNoCursor()) {
+      consumir();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.code === 'Space') { consumir(); sugerir(true); return; }
     if (alvo && !e.shiftKey) {
       if (e.key === 'Escape') { consumir(); fechar(); return; }

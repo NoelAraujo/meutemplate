@@ -54,7 +54,7 @@ function lerValor(texto: string, inicio: number): ValorLido | null {
 }
 
 /** Lê @tipo{chave, campo={valor}, ...}; devolve null enquanto a entrada estiver incompleta. */
-export function analisarBibTeX(texto: string | null | undefined): EntradaBibTeX | null {
+export function analisarBibTeX(texto: string | null | undefined, aoLerCampo?: (nome: string, de: number, ate: number) => void): EntradaBibTeX | null {
   const fonte = String(texto ?? '').trim();
   const cabecalho = fonte.match(/^@([a-z]+)\s*([({])/i);
   if (!cabecalho) return null;
@@ -76,7 +76,14 @@ export function analisarBibTeX(texto: string | null | undefined): EntradaBibTeX 
     i += campo[0].length;
     const valor = lerValor(fonte, i);
     if (!valor) return null;
-    campos[campo[1].toLowerCase()] = valor.valor.trim();
+    const nome = campo[1].toLowerCase();
+    campos[nome] = valor.valor.trim();
+    if (aoLerCampo) {
+      while (/\s/u.test(fonte[i] ?? '')) i++;
+      const delimitado = fonte[i] === '{' || fonte[i] === '"';
+      const de = i + Number(delimitado);
+      aoLerCampo(nome, de, de + valor.valor.length);
+    }
     i = valor.proximo;
     while (/\s/.test(fonte[i] || '')) i++;
     if (fonte[i] === ',') i++;

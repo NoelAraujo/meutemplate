@@ -167,11 +167,14 @@ export function codigoParaFolha<T extends BlocoDaFolha>(
     else if (!anterior.has(bloco.id)) presos.get(ancora)!.push(bloco);
   }
   const saida: T[] = [...presos.get('')!];
-  for (const { fonte: _fonte, ...novo } of depois) {
+  for (const novo of depois) {
     const velho = anterior.get(novo.id);
     const naFolha = atual.get(novo.id);
-    if (!velho) saida.push(novo as unknown as T);
-    else if (naFolha) {
+    if (!velho) {
+      const copia: BlocoDaFolha & { fonte?: FonteLinha | null } = { ...novo };
+      delete copia.fonte;
+      saida.push(copia as T);
+    } else if (naFolha) {
       const dados = { ...naFolha.dados };
       let mudou = false;
       for (const campo of new Set([...Object.keys(velho.dados), ...Object.keys(novo.dados)])) {
@@ -179,6 +182,9 @@ export function codigoParaFolha<T extends BlocoDaFolha>(
         mudou = true;
         if (campo in novo.dados) dados[campo] = novo.dados[campo];
         else delete dados[campo];
+      }
+      if (novo.tipo === TIPO_BLOCO.REFERENCIA && velho.dados.bibtex !== novo.dados.bibtex && dados.textoManual) {
+        delete dados.textoManual;
       }
       saida.push(mudou ? { ...naFolha, dados } : naFolha);
     }

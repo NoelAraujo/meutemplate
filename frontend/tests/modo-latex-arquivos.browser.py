@@ -788,7 +788,42 @@ def cenario_sincronizar(navegador):
         contexto.close()
 
 
+def cenario_bib_folha(navegador):
+    contexto, pagina = abrir_pagina(navegador)
+    try:
+        pagina.evaluate("document.querySelector('#exemplo').click()")
+        esperar(pagina, lambda: 'Radares de curto alcance' in texto_da_folha(pagina), 'o exemplo não carregou', 30000)
+        alternar_modo(pagina, True)
+        abrir_arquivo(pagina, 'main.tex')
+        sync = pagina.locator('#sincronizar-empilhamento')
+        if sync.get_attribute('aria-checked') != 'true':
+            sync.evaluate('b => b.click()')
+        ref = pagina.locator('[data-campo=textoManual]').first
+        ref.click()
+        esperar(pagina, lambda: '*referencias.bib' in abas_da_tela(pagina),
+                'o clique na folha não abriu o .bib')
+        alvo = ref.get_attribute('data-id')
+        def ficha():
+            return next(b['dados'] for b in documento(pagina)['blocks'] if b['id'] == alvo)
+        chave = ficha()['chave']
+        editar_na_folha(pagina, alvo, 'textoManual', 'Caderno', 'Livro')
+        esperar(pagina, lambda: 'title = {Livro demonstrativo' in texto_do_editor(pagina), 'o título não chegou ao .bib')
+        editar_na_folha(pagina, alvo, 'textoManual', '2026', '2024')
+        esperar(pagina, lambda: 'year = {2024}' in texto_do_editor(pagina), 'o ano não chegou ao .bib')
+        assert ficha()['ano'] == '2024' and ficha()['chave'] == chave and not ficha().get('textoManual')
+        inicio = texto_do_editor(pagina).index('Livro demonstrativo')
+        por_cursor(pagina, inicio, inicio + len('Livro'))
+        pagina.keyboard.type('Guia', delay=25)
+        esperar(pagina, lambda: 'Guia demonstrativo' in texto_da_folha(pagina), 'o .bib não atualizou a folha')
+        assert 'Guia demonstrativo' in ficha()['bibtex'] and ficha()['ano'] == '2024'
+        conferir_sem_erros(pagina)
+        print('OK BibTeX: folha, bloco e código nos dois sentidos')
+    finally:
+        contexto.close()
+
+
 CENARIOS = {
+    'bib-folha': cenario_bib_folha,
     'sincronizar': cenario_sincronizar,
     'lugar': cenario_lugar,
     'nativo': cenario_nativo,

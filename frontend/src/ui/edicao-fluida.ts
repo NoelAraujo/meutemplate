@@ -453,13 +453,81 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
   document.addEventListener('artbook:documento-renderizado', atualizarAvisoInicial);
   botao?.addEventListener('click', atualizarAvisoInicial);
 
+  function campoMaisProximoNaFolha(papel: HTMLElement, x: number, y: number): { campo: HTMLElement; rect: DOMRect; fim: boolean } | null {
+    let melhor: { campo: HTMLElement; rect: DOMRect; dy: number; dx: number; fim: boolean } | null = null;
+    for (const el of papel.querySelectorAll<HTMLElement>('[data-campo][contenteditable="true"]')) {
+      const r = el.getBoundingClientRect();
+      if (r.height <= 0 || r.width <= 0) continue;
+      const dy = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+      const dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+      if (!melhor || dy < melhor.dy || (dy === melhor.dy && dx < melhor.dx)) {
+        const fim = y > r.bottom ? true : y < r.top ? false : x >= (r.left + r.right) / 2;
+        melhor = { campo: el, rect: r, dy, dx, fim };
+      }
+    }
+    return melhor ? { campo: melhor.campo, rect: melhor.rect, fim: melhor.fim } : null;
+  }
+
+  function posicionarCursorNaMargem(papel: HTMLElement, x: number, y: number): { no: Node; offset: number } | null {
+    const achado = campoMaisProximoNaFolha(papel, x, y);
+    if (!achado) return null;
+    const { campo, rect, fim } = achado;
+    campo.focus({ preventScroll: true });
+    // Se clicou na mesma faixa vertical do campo, projeta o X para a borda da linha exata.
+    if (y >= rect.top - 4 && y <= rect.bottom + 4) {
+      const cx = Math.min(Math.max(x, rect.left + 1), rect.right - 1);
+      const cy = Math.min(Math.max(y, rect.top + 2), rect.bottom - 2);
+      const ponto = pontoNaTela(cx, cy);
+      if (ponto && campo.contains(ponto.no)) {
+        const sel = getSelection();
+        if (sel) sel.collapse(ponto.no, ponto.offset);
+        return ponto;
+      }
+    }
+    const faixa = document.createRange();
+    faixa.selectNodeContents(campo);
+    faixa.collapse(!fim);
+    const sel = getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(faixa);
+    return { no: faixa.startContainer, offset: faixa.startOffset };
+  }
+
+  let ancoraDaMargem: { no: Node; offset: number; papel: HTMLElement } | null = null;
+  paginas.addEventListener('mousedown', (e) => {
+    ancoraDaMargem = null;
+    if (!ligada || e.button !== 0 || e.detail !== 1 || e.defaultPrevented) return;
+    const alvo = e.target instanceof Element ? e.target : null;
+    if (!alvo || alvo.closest('button, a, input, textarea, select, [contenteditable], [data-id], [role="button"], .pilha-capitulo-controle, .pilha-texto-controle')) return;
+    const papel = alvo.closest<HTMLElement>('.papel');
+    if (!papel) return;
+    const ponto = posicionarCursorNaMargem(papel, e.clientX, e.clientY);
+    if (!ponto) return;
+    e.preventDefault();
+    ancoraDaMargem = { ...ponto, papel };
+  });
+  document.addEventListener('mousemove', (e) => {
+    if (!ancoraDaMargem || !(e.buttons & 1)) return;
+    const achado = campoMaisProximoNaFolha(ancoraDaMargem.papel, e.clientX, e.clientY);
+    if (!achado) return;
+    const cx = Math.min(Math.max(e.clientX, achado.rect.left + 1), achado.rect.right - 1);
+    const cy = Math.min(Math.max(e.clientY, achado.rect.top + 2), achado.rect.bottom - 2);
+    const ponto = pontoNaTela(cx, cy);
+    if (!ponto || !achado.campo.contains(ponto.no)) return;
+    e.preventDefault();
+    getSelection()?.setBaseAndExtent(ancoraDaMargem.no, ancoraDaMargem.offset, ponto.no, ponto.offset);
+  }, true);
+  document.addEventListener('mouseup', () => { ancoraDaMargem = null; }, true);
+
   const area = paginas.closest<HTMLElement>('.area');
   (area ?? paginas).addEventListener('click', (e) => {
     if (!ligada || e.defaultPrevented || e.button !== 0 || e.detail > 1) return;
+    const selecaoAtual = getSelection();
+    if (selecaoAtual && !selecaoAtual.isCollapsed && paginas.contains(selecaoAtual.anchorNode)) return;
     const alvo = e.target instanceof Element ? e.target : null;
     if (!alvo || alvo.closest('button, a, input, textarea, select, [contenteditable], [data-id], [role="button"]')) return;
     if (!paginas.contains(alvo) && alvo !== area && alvo !== paginas.parentElement) return;
-    const papel = alvo.closest('.papel');
+    const papel = alvo.closest<HTMLElement>('.papel');
     const iniciar = papel && podeIniciarTexto();
     if (iniciar && !st.doc.blocks.length && papel.querySelector('#vazio:not([hidden])')) {
       operar(() => inicioDe(paragrafo(0, '')), null);
@@ -472,6 +540,8 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
       focar(inicioDe(primeiro.id));
       return;
     }
+    // Clicar no espaço em branco de uma folha com texto leva o cursor ao campo mais próximo (como Word/Docs).
+    if (papel && posicionarCursorNaMargem(papel, e.clientX, e.clientY)) return;
     // O navegador limpa o texto, mas a seleção do bloco sobrevive à repaginação.
     const selecao = getSelection();
     if (paginas.contains(selecao?.anchorNode ?? null)) selecao?.removeAllRanges();

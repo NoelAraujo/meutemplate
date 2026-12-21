@@ -1,3 +1,4 @@
+import { encontrarReferenciaExistente, entradaWeb, linkPublico, revisarLink } from './referencia-web.mts';
 import { esc } from '../esc.ts';
 import { doc } from '../state.ts';
 import { analisarBibTeX, dadosDaEntradaBibTeX, entradaABNTBibTeX, type EntradaBibTeX } from '../bibtex.mts';
@@ -7,7 +8,8 @@ interface Vista { titulo: string; voltar?: string; html: string; }
 const opcao = (nome: string, label: string, descricao = '') => `<button type="button" class="fly-opt" data-fly="view:${nome}"><span><strong>${esc(label)}</strong>${descricao ? `<small>${esc(descricao)}</small>` : ''}</span></button>`;
 const fim = (label: string) => `<div class="fly-result" role="status" aria-live="polite" hidden></div><div class="fly-actions"><button class="primary" type="submit">${label}</button></div></form>`;
 export function vistaReferencia(nome: string): Vista | null {
-  if (nome === 'referencia') return { titulo: 'Referência', html: opcao('ref-doi', 'Por DOI', 'Busca os dados pelo identificador') + opcao('ref-bibtex', 'Colar BibTeX', 'Uma ou mais entradas @article, @book…') + '<p class="fly-section">Preencher manualmente</p>' + TIPOS_REFERENCIA.map(t => opcao(`ref-tipo:${t.id}`, t.label)).join('') };
+  if (nome === 'referencia') return { titulo: 'Referência', html: opcao('ref-url', 'Por link', 'Importa os dados de uma página') + opcao('ref-doi', 'Por DOI', 'Busca os dados pelo identificador') + opcao('ref-bibtex', 'Colar BibTeX', 'Uma ou mais entradas @article, @book…') + '<p class="fly-section">Preencher manualmente</p>' + TIPOS_REFERENCIA.map(t => opcao(`ref-tipo:${t.id}`, t.label)).join('') };
+  if (nome === 'ref-url') return { titulo: 'Referência por link', voltar: 'referencia', html: '<form class="fly-form" data-form="ref-url"><label>Endereço da página<input name="url" type="url" required placeholder="https://"></label>' + fim('Buscar dados') };
   if (nome === 'ref-doi') return { titulo: 'Referência por DOI', voltar: 'referencia', html: '<form class="fly-form" data-form="ref-doi"><label>DOI<input name="doi" required placeholder="10.1590/S0100-67622010000100001"></label><p class="fly-hint">Aceita o DOI puro ou o link doi.org. Os dados são consultados na Crossref.</p>' + fim('Buscar') };
   if (nome === 'ref-bibtex') return { titulo: 'Colar BibTeX', voltar: 'referencia', html: '<form class="fly-form" data-form="ref-bibtex"><label>Entrada BibTeX<textarea name="bibtex" rows="7" required spellcheck="false" placeholder="@book{chave, author={Sobrenome, Nome}, title={Título}, year={2026}}"></textarea></label>' + fim('Adicionar') };
   if (!nome.startsWith('ref-tipo:')) return null;
@@ -16,7 +18,7 @@ export function vistaReferencia(nome: string): Vista | null {
   return { titulo: tipo.label, voltar: 'referencia', html: `<form class="fly-form" data-form="ref-tipo" data-ref-type="${tipo.id}"><label>Autor(es)${tipo.id === 'norma' ? '' : '*'}<input name="author"${tipo.id === 'norma' ? '' : ' required'} placeholder="SOBRENOME, Nome; SOBRENOME, Nome"></label>${camposDaReferencia(tipo).map(c => `<label>${esc(c.label)}${c.obrigatorio ? '*' : ''}<input name="${c.key}"${c.obrigatorio ? ' required' : ''}>${c.dica ? `<small>${esc(c.dica)}</small>` : ''}</label>`).join('')}<p class="fly-hint">* campo obrigatório. A chave de citação é criada automaticamente.</p>` + fim('Adicionar referência') };
 }
 
-function chaveUnica(base: string, usadas: Set<string>): string {
+export function chaveUnica(base: string, usadas: Set<string>): string {
   const limpa = base.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w:.-]/g, '') || 'referencia';
   let chave = limpa;
   for (let n = 2; usadas.has(chave); n++) chave = `${limpa}-${n}`;
@@ -27,7 +29,7 @@ export function serializar(entrada: EntradaBibTeX): string {
   return `@${entrada.tipo}{${entrada.chave},\n${Object.entries(entrada.campos).map(([k, v]) => `  ${k} = {${v}}`).join(',\n')}\n}`;
 }
 /** Split only at an entry boundary; nested braces, quotes and escapes stay intact. */
-export function entradasBibtex(src: string): EntradaBibTeX[] {
+export function entradasBibtex(src: string, aoLer?: (entrada: EntradaBibTeX, bruto: string) => void): EntradaBibTeX[] {
   const entradas: EntradaBibTeX[] = [];
   let pos = 0;
   while (pos < src.length) {
@@ -51,6 +53,7 @@ export function entradasBibtex(src: string): EntradaBibTeX[] {
     const bruto = src.slice(pos, i + 1);
     const entrada = analisarBibTeX(bruto);
     if (!entrada) throw new Error('Uma entrada BibTeX está incompleta ou inválida. Nenhuma referência foi adicionada.');
+    aoLer?.(entrada, bruto);
     entradas.push(entrada); pos = i + 1;
   }
   if (!entradas.length) throw new Error('Não encontrei nenhuma entrada BibTeX.');
@@ -58,13 +61,38 @@ export function entradasBibtex(src: string): EntradaBibTeX[] {
 }
 const resultados = new WeakMap<HTMLFormElement, {doi: string; entrada: EntradaBibTeX}>();
 function resultado(form: HTMLFormElement, html: string) { const el = form.querySelector<HTMLElement>('.fly-result'); if (el) { el.hidden = false; el.innerHTML = html; } }
-export async function enviarReferencia(form: HTMLFormElement, inserir: (dados: Record<string, unknown>) => void): Promise<boolean> {
+export async function enviarReferencia(form: HTMLFormElement, inserir: (dados: Record<string, unknown>) => void, citar?: (chave: string) => void): Promise<boolean> {
   if (!form.reportValidity()) return false;
   const valores = Object.fromEntries([...new FormData(form)].map(([k,v]) => [k, String(v).trim()]));
   const usadas = new Set(doc.blocks.filter(b => b.tipo === 'referencia').map(b => String(b.dados.chave || analisarBibTeX(String(b.dados.bibtex || ''))?.chave || '')));
-  const adicionar = (entrada: EntradaBibTeX, modo = 'bibtex') => { entrada = {...entrada, chave: chaveUnica(entrada.chave, usadas)}; inserir({bibtex: serializar(entrada), ...dadosDaEntradaBibTeX(entrada), modoReferencia: modo}); };
+  const adicionar = (entrada: EntradaBibTeX, modo = 'bibtex') => {
+    const existente = encontrarReferenciaExistente(doc.blocks, {
+      chave: entrada.chave,
+      url: entrada.campos.url,
+      doi: entrada.campos.doi,
+      titulo: entrada.campos.title,
+      ano: entrada.campos.year ?? entrada.campos.date,
+    });
+    if (existente) return existente;
+    entrada = {...entrada, chave: chaveUnica(entrada.chave, usadas)};
+    usadas.add(entrada.chave);
+    inserir({bibtex: serializar(entrada), ...dadosDaEntradaBibTeX(entrada), modoReferencia: modo});
+    return entrada.chave;
+  };
   const botao = form.querySelector<HTMLButtonElement>('button[type="submit"]');
   try {
+    if (form.dataset.form === 'ref-url') {
+      const url = linkPublico(valores.url);
+      resultado(form, '<p class="fly-hint">Consultando a página…</p>');
+      await revisarLink(form, url);
+      return false;
+    }
+    if (form.dataset.form === 'ref-url-revisar') {
+      linkPublico(valores.url);
+      const chave = adicionar(entradaWeb(form), 'site');
+      citar?.(chave);
+      return true;
+    }
     if (form.dataset.form === 'ref-bibtex') { const entradas = entradasBibtex(valores.bibtex || ''); entradas.forEach(e => adicionar(e)); return true; }
     if (form.dataset.form === 'ref-tipo') {
       const tipo = TIPOS_REFERENCIA.find(t => t.id === form.dataset.refType);

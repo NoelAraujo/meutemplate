@@ -11,6 +11,8 @@ export function clicarNoFim(paginas: HTMLElement, permitido: () => boolean) {
   paginas.addEventListener('click', (e) => {
     const alvo = e.target instanceof Element ? e.target : null;
     if (!alvo || e.button !== 0 || e.detail > 1 || !permitido()) return;
+    const selAtual = getSelection();
+    if (selAtual && !selAtual.isCollapsed) return;
     if (alvo.closest(`${CAMPO}, button, input, textarea, select, a, [data-tex], .figura-imagem-wrap`)) return;
     const bloco = alvo.closest<HTMLElement>('[data-id][data-nome]');
     if (!bloco) return;

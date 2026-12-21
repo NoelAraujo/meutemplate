@@ -302,13 +302,13 @@ function varrer(
             }
             const cite = RE_CITE_INI.exec(alvo);
             if (cite) {
-                despejar();
-                saida.push({
-                    cit: {
-                        chaves: cite[2].split(',').map((c) => c.trim()).filter(Boolean),
-                        online: cite[1] === 'citeonline',
-                    },
-                });
+                const chaves = cite[2].split(',').map((c) => c.trim()).filter(Boolean);
+                if (chaves.length && !/^https?:\/\//iu.test(cite[2].trim())) {
+                    despejar();
+                    saida.push({ cit: { chaves, online: cite[1] === 'citeonline' } });
+                } else {
+                    buffer += cite[0];
+                }
                 i += cite[0].length;
                 continue;
             }

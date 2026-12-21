@@ -83,6 +83,12 @@ test('TG preserva a fonte da nota e resolve a referência no rodapé', async () 
   assert.equal(textoSimples('*Background*'), 'Background');
 });
 
+test('uma citação vazia fica como texto editável', () => {
+  for (const fonte of ['\\cite{}', '\\citeonline{ }']) {
+    assert.equal(html(analisar(fonte).pedacos), fonte);
+  }
+});
+
 test('citação e referência renderizam como peças atômicas não editáveis', () => {
   const refs = new Map([['silva2024', { chave: 'silva2024', autor: 'Silva, Ana', ano: '2024' }]]);
   const rotulos = new Map([['fig:1', { nome: 'Figura', numero: '1', tipo: 'figura' }]]);

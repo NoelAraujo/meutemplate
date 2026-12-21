@@ -6,6 +6,7 @@
 import * as st from '../state.ts';
 import { dadosDaEntradaBibTeX } from '../bibtex.mts';
 import { entradasBibtex, serializar } from './foco-inserir-referencias.ts';
+import { encontrarReferenciaExistente } from './referencia-web.mts';
 
 const PARECE_BIBTEX = /^\s*@[a-z]+\s*[({]/iu;
 /** Antes do cursor: um comando de citação com a chave ainda aberta. */
@@ -27,6 +28,17 @@ export function adicionarReferenciasDoBibtex(texto: string): string[] | null {
   for (const entrada of entradas) {
     const dados = dadosDaEntradaBibTeX(entrada);
     if (!dados) continue;
+    const reaproveitada = encontrarReferenciaExistente(st.doc.blocks, {
+      chave: entrada.chave,
+      url: entrada.campos.url,
+      doi: entrada.campos.doi,
+      titulo: entrada.campos.title,
+      ano: entrada.campos.year ?? entrada.campos.date,
+    });
+    if (reaproveitada) {
+      chaves.push(reaproveitada);
+      continue;
+    }
     chaves.push(entrada.chave);
     if (existentes.has(entrada.chave)) continue;
     existentes.add(entrada.chave);

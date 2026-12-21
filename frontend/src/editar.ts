@@ -1,3 +1,5 @@
+import { editarReferencia } from './referencia-na-folha.mts';
+import type { EstiloCitacao } from './perfis/estilo-citacao.mts';
 import { fonteInline } from './fontes-inline.mts';
 // filepath: web/src/editar.js
 // ============================================================================
@@ -61,6 +63,7 @@ type OpcoesEditor = {
   redesenhar: () => void;
   notas: () => MapaNotas;
   aoSelecionar?: (id: string | undefined) => void;
+  avisar?: (texto: string) => void;
   aoEditar?: (id: string, campo: string | undefined, valor: string) => void;
   podeEditar?: () => boolean;
   aoIniciarComposicao?: (id: string, campo: string | undefined, valor: string, inicio: number, fim: number) => unknown;
@@ -394,7 +397,7 @@ export function restaurarCaret(paginas: HTMLElement, p: PontoCaret | null): bool
  * @param {() => void} opcoes.aoSelecionar chamado quando um bloco é clicado
  * @returns {{redesenharComCaret:Function}}
  */
-export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar, podeEditar,
+export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar, avisar, podeEditar,
                               aoIniciarComposicao, aoFinalizarComposicao, aoSelecao }: OpcoesEditor) {
   const mapeamentoRevisoes = criarMapeamentoRevisoes({ paginas, notas,
     lerCampo: (id, campo) => {
@@ -502,6 +505,20 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
 
     let valor = valorDoCampo(bloco, campo, suave);
     if (UMA_LINHA.has(nomeCampo(campo) ?? '')) valor = valor.replace(/\s*\n+\s*/g, ' ');
+    if (bloco.tipo === 'referencia' && campo === 'textoManual') {
+      const ficha = editarReferencia(bloco.dados, valor, Number(el.dataset.numeroRef) || 1,
+        (el.dataset.estiloRef ?? 'autor-data') as EstiloCitacao);
+      if (ficha) {
+        if (ficha !== 'igual') {
+          for (const [nome, dado] of Object.entries(ficha)) {
+            if (bloco.dados[nome] !== dado) st.updateDados(bloco.id, nome, dado);
+          }
+        }
+        if (bloco.dados.textoManual) st.updateDados(bloco.id, campo, '');
+        return;
+      }
+      if (!suave && ativo?.mudou) avisar?.('A alteração ficou só na folha. Para mudar vários campos ou a formatação, edite a entrada BibTeX no inspetor.');
+    }
     st.updateDados(bloco.id, campo, valor);
   }
 

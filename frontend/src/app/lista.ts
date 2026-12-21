@@ -245,7 +245,8 @@ const celula = (e.target as Element).closest<HTMLElement>('[data-celula-tipo]');
   const origem = e.target as Element;
   const figura = origem.closest<HTMLElement>('figure.figura, [data-celula-tipo="figura"]');
   if (figura && document.documentElement.hasAttribute('data-edicao-fluida')
-      && !origem.closest('button, input, textarea, select, a, [contenteditable], [data-tex]')) {
+      && !origem.closest('button, input, textarea, select, a, [contenteditable], [data-tex]')
+      && (window.getSelection()?.isCollapsed ?? true)) {
     // Um caret antigo não deve voltar ao parágrafo no próximo redesenho.
     window.getSelection()?.removeAllRanges();
     figura.tabIndex = -1;

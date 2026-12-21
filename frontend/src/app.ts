@@ -972,6 +972,7 @@ editarFigura(elPaginas, elArea, {
 estado.editor = criarEditor({
   paginas: elPaginas,
   redesenhar: () => renderizar(),
+  avisar: avisoRapido,
   aoEditar: () => agendarAutoSalvar(),
   notas: () => estado.tela.notas,
   aoSelecionar: lista.selecionarDoEditor,
