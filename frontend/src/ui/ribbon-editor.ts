@@ -3,7 +3,7 @@ import { mount, unmount } from 'svelte';
 import BuscaRibbon from '../../svelte/src/componentes/BuscaRibbon.svelte';
 import { obterComandosInsercao } from './comandos-insercao.ts';
 import { MENUS } from '../../svelte/src/menus/menus-da-barra.ts';
-import { comandoPrincipal, desenhoDoSimbolo, simboloDoComando, tonsDoComando, type ComandoRibbon } from './ribbon-icones.mts';
+import { comandoPrincipal, desenhoUnicoDoSimbolo, iconeColorido, simboloDoComando, tonsDoComando, type ComandoRibbon } from './ribbon-icones.mts';
 import { fonteInline, permiteFonteInline } from '../fontes-inline.mts';
 type Comando = ComandoRibbon & {
     rotulo: string;
@@ -39,7 +39,103 @@ type Grupo = {
 };
 const alvo = (seletor: string, rotulo: string): Comando => ({ seletor, rotulo });
 const inserir = (tipo: string, rotulo: string): Comando => ({ insercao: tipo, rotulo });
-const categoriasEditor = ['Arquivo', 'Início', 'Inserir', 'Layout', 'Revisão', 'Exibir', 'Aparência', 'IA'];
+const categoriasEditor = ['Arquivo', 'Início', 'Inserir', 'Referências', 'Layout', 'Ensino', 'Revisão', 'Exibir', 'Aparência', 'IA'];
+
+/** Roteamento explícito dos itens de inserção para suas abas e grupos no ribbon. */
+const DESTINO_INSERCAO: Record<string, { categoria: string; titulo: string }> = {
+    capitulo: { categoria: 'Inserir', titulo: 'Estrutura' },
+    pretextuais: { categoria: 'Inserir', titulo: 'Estrutura' },
+    apendice: { categoria: 'Inserir', titulo: 'Estrutura' },
+    anexo: { categoria: 'Inserir', titulo: 'Estrutura' },
+    secao: { categoria: 'Inserir', titulo: 'Texto' },
+    paragrafo: { categoria: 'Inserir', titulo: 'Texto' },
+    lista: { categoria: 'Inserir', titulo: 'Texto' },
+    citacao: { categoria: 'Inserir', titulo: 'Texto' },
+    equacao: { categoria: 'Inserir', titulo: 'Texto' },
+    'nota-lateral': { categoria: 'Inserir', titulo: 'Texto' },
+    figura: { categoria: 'Inserir', titulo: 'Ilustrações e dados' },
+    tabela: { categoria: 'Inserir', titulo: 'Ilustrações e dados' },
+    'linha-do-tempo': { categoria: 'Inserir', titulo: 'Ilustrações e dados' },
+    cronograma: { categoria: 'Inserir', titulo: 'Ilustrações e dados' },
+    codigo: { categoria: 'Inserir', titulo: 'Ilustrações e dados' },
+    prancha: { categoria: 'Inserir', titulo: 'Ilustrações e dados' },
+    cientifico: { categoria: 'Inserir', titulo: 'Recursos científicos' },
+    referencia: { categoria: 'Referências', titulo: 'Inserir' },
+    indice: { categoria: 'Referências', titulo: 'Inserir' },
+    'exercicio-proposto': { categoria: 'Ensino', titulo: 'Inserir' },
+    'exercicio-resolvido': { categoria: 'Ensino', titulo: 'Inserir' },
+    questao: { categoria: 'Ensino', titulo: 'Inserir' },
+    'espaco-resposta': { categoria: 'Ensino', titulo: 'Inserir' },
+    folha: { categoria: 'Ensino', titulo: 'Inserir' },
+};
+
+/** Roteamento explícito dos comandos de menu (id -> aba e grupo no ribbon). */
+const DESTINO_MENU: Record<string, { categoria: string; titulo: string; rotulo?: string }> = {
+    // Arquivo
+    'salvar-menu': { categoria: 'Arquivo', titulo: 'Projeto' },
+    'abrir-projetos': { categoria: 'Arquivo', titulo: 'Projeto' },
+    'importar-latex': { categoria: 'Arquivo', titulo: 'Projeto' },
+    imprimir: { categoria: 'Arquivo', titulo: 'Exportação' },
+    'exportar-latex': { categoria: 'Arquivo', titulo: 'Exportação' },
+    tex: { categoria: 'Arquivo', titulo: 'Exportação' },
+    bib: { categoria: 'Arquivo', titulo: 'Exportação' },
+    exemplo: { categoria: 'Arquivo', titulo: 'Exemplos e limpeza' },
+    'exemplo-atividades': { categoria: 'Arquivo', titulo: 'Exemplos e limpeza', rotulo: 'Exemplo de atividades' },
+    limpar: { categoria: 'Arquivo', titulo: 'Exemplos e limpeza' },
+    // Referências
+    'citacao-autor-data': { categoria: 'Referências', titulo: 'Estilo de citação', rotulo: 'Autor-data (ABNT)' },
+    'citacao-numerico': { categoria: 'Referências', titulo: 'Estilo de citação', rotulo: 'Numérico [1]' },
+    'revisar-citacoes': { categoria: 'Referências', titulo: 'Conferência' },
+    'rascunho-analise-automatica': { categoria: 'Referências', titulo: 'Conferência', rotulo: 'Parágrafo de análise ao inserir' },
+    // Layout
+    'abrir-templates': { categoria: 'Layout', titulo: 'Modelo' },
+    'css-do-projeto': { categoria: 'Layout', titulo: 'Modelo', rotulo: 'Editar CSS' },
+    revista: { categoria: 'Layout', titulo: 'Páginas' },
+    'empilhar-pretextuais': { categoria: 'Layout', titulo: 'Empilhar', rotulo: 'Pré-textuais' },
+    'empilhar-capitulos': { categoria: 'Layout', titulo: 'Empilhar', rotulo: 'Capítulos' },
+    'empilhar-pos-textuais': { categoria: 'Layout', titulo: 'Empilhar', rotulo: 'Pós-textuais' },
+    'sincronizar-empilhamento': { categoria: 'Layout', titulo: 'Empilhar', rotulo: 'Sincronizar' },
+    literal: { categoria: 'Layout', titulo: 'Modo LaTeX' },
+    'modo-latex': { categoria: 'Layout', titulo: 'Modo LaTeX' },
+    // Ensino
+    'material-professor': { categoria: 'Ensino', titulo: 'Versão' },
+    'material-aluno': { categoria: 'Ensino', titulo: 'Versão' },
+    'comparar-versoes': { categoria: 'Ensino', titulo: 'Versão' },
+    'material-somente-exercicios': { categoria: 'Ensino', titulo: 'Filtro' },
+    'material-somente-texto-principal': { categoria: 'Ensino', titulo: 'Filtro' },
+    'material-layout-uma-coluna': { categoria: 'Ensino', titulo: 'Folha de exercícios' },
+    'material-layout-duas-colunas': { categoria: 'Ensino', titulo: 'Folha de exercícios' },
+    'material-aluno-dica': { categoria: 'Ensino', titulo: 'Ocultar para o aluno', rotulo: 'Dicas' },
+    'material-aluno-resolucao': { categoria: 'Ensino', titulo: 'Ocultar para o aluno', rotulo: 'Resoluções' },
+    'material-aluno-orientacao': { categoria: 'Ensino', titulo: 'Ocultar para o aluno', rotulo: 'Orientações' },
+    'material-aluno-enunciado': { categoria: 'Ensino', titulo: 'Ocultar para o aluno', rotulo: 'Enunciados' },
+    // Revisão
+    'modo-editar': { categoria: 'Revisão', titulo: 'Edição' },
+    'modo-sugerir': { categoria: 'Revisão', titulo: 'Edição' },
+    'comentar-trecho': { categoria: 'Revisão', titulo: 'Edição' },
+    'proxima-revisao': { categoria: 'Revisão', titulo: 'Edição' },
+    colaborar: { categoria: 'Revisão', titulo: 'Colaboração' },
+    'adicionar-figura-colaborativa': { categoria: 'Revisão', titulo: 'Colaboração' },
+    'sair-colaboracao': { categoria: 'Revisão', titulo: 'Colaboração' },
+    // Exibir
+    'zoom-largura': { categoria: 'Exibir', titulo: 'Zoom' },
+    'zoom-pagina': { categoria: 'Exibir', titulo: 'Zoom' },
+    'reguas-pagina': { categoria: 'Exibir', titulo: 'Réguas e medidas' },
+    'reguas-margens': { categoria: 'Exibir', titulo: 'Réguas e medidas' },
+    'reguas-medir': { categoria: 'Exibir', titulo: 'Réguas e medidas' },
+    'reguas-unidade': { categoria: 'Exibir', titulo: 'Réguas e medidas' },
+    'etiqueta-ao-clicar': { categoria: 'Exibir', titulo: 'Etiquetas LaTeX', rotulo: 'Duplo clique' },
+    'etiqueta-ao-passar': { categoria: 'Exibir', titulo: 'Etiquetas LaTeX', rotulo: 'Ao passar o mouse' },
+    // Aparência (exclusiva: sem duplicar com Exibir)
+    tema: { categoria: 'Aparência', titulo: 'Visual' },
+    'edicao-fluida': { categoria: 'Aparência', titulo: 'Leitura' },
+    'blocos-sempre-abertos': { categoria: 'Aparência', titulo: 'Leitura', rotulo: 'Estrutura sempre aberta' },
+    // IA
+    'ia-copiar': { categoria: 'IA', titulo: 'Edição com a IA que você usa' },
+    'ia-colar': { categoria: 'IA', titulo: 'Edição com a IA que você usa' },
+    'ia-atualizar-arquivos': { categoria: 'IA', titulo: 'Arquivos do agente' },
+};
+
 function catalogo(): Grupo[] {
     const grupos: Grupo[] = [
         { categoria: 'Início', titulo: 'Área de transferência', comandos: [{ rotulo: 'Colar', clipboard: 'colar', principal: true }, { rotulo: 'Copiar', clipboard: 'copiar' }] },
@@ -55,35 +151,46 @@ function catalogo(): Grupo[] {
         { categoria: 'Início', titulo: 'Zoom', comandos: [alvo('#zoom-largura', 'Na largura'), alvo('#zoom-pagina', 'Página inteira')] },
         { categoria: 'Início', titulo: 'Painéis', comandos: [{ rotulo: 'Inspetor', painel: 'inspetor' }] },
         { categoria: 'Exibir', titulo: 'Painéis', comandos: [{ rotulo: 'Estrutura', painel: 'estrutura' }, { rotulo: 'Inspetor', painel: 'inspetor' }] },
-        { categoria: 'Aparência', titulo: 'Aparência', comandos: [{ rotulo: 'Cores e fundos', aparencia: true }, alvo('#tema', 'Tema escuro')] },
-        { categoria: 'Aparência', titulo: 'Leitura', comandos: [alvo('#edicao-fluida', 'Edição fluida'), alvo('#blocos-sempre-abertos', 'Estrutura aberta')] }
+        { categoria: 'Aparência', titulo: 'Visual', comandos: [{ rotulo: 'Cores e fundos', aparencia: true }] },
     ];
 
-    const porGrupo = new Map<string, Grupo>();
+    const porChave = new Map<string, Grupo>(grupos.map(g => [`${g.categoria}\0${g.titulo}`, g]));
+    const obterGrupo = (categoria: string, titulo: string): Grupo => {
+        const chave = `${categoria}\0${titulo}`;
+        let grupo = porChave.get(chave);
+        if (!grupo) {
+            grupo = { categoria, titulo, comandos: [] };
+            porChave.set(chave, grupo);
+            grupos.push(grupo);
+        }
+        return grupo;
+    };
+
     for (const item of obterComandosInsercao()?.listar() ?? []) {
-        let grupo = porGrupo.get(item.grupo);
-        if (!grupo) { grupo = { categoria: 'Inserir', titulo: item.grupo, comandos: [] }; porGrupo.set(item.grupo, grupo); grupos.push(grupo); }
-        grupo.comandos.push({ insercao: item.id, rotulo: item.rotulo, submenu: item.submenu });
+        const destino = DESTINO_INSERCAO[item.id] ?? { categoria: 'Inserir', titulo: item.grupo };
+        obterGrupo(destino.categoria, destino.titulo).comandos.push({
+            insercao: item.id, rotulo: item.rotulo, submenu: item.submenu,
+        });
     }
     for (const menu of MENUS) {
-        const categoria = ({ Documento: 'Layout', Exibição: 'Exibir', Colaboração: 'Revisão' } as Record<string, string>)[menu.rotulo] ?? menu.rotulo;
-        let grupo: Grupo = { categoria, titulo: menu.rotulo, comandos: [] };
-        const salvar = () => {
-            if (grupo.comandos.length)
-                grupos.push(grupo);
-        };
+        const categoriaPadrao = ({ Documento: 'Layout', Exibição: 'Exibir', Colaboração: 'Revisão' } as Record<string, string>)[menu.rotulo] ?? menu.rotulo;
+        let tituloSecao = menu.rotulo;
         for (const item of menu.itens) {
-            if (typeof item !== 'object')
-                continue;
+            if (typeof item !== 'object') continue;
             if ('secao' in item) {
-                salvar();
-                grupo = { categoria, titulo: item.secao.replace(/\s*·\s*$/, ''), comandos: [] };
+                tituloSecao = item.secao.replace(/\s*·\s*$/, '');
+            } else if ('id' in item) {
+                const destino = DESTINO_MENU[item.id];
+                const categoria = destino?.categoria ?? categoriaPadrao;
+                const titulo = destino?.titulo ?? tituloSecao;
+                const rotulo = destino?.rotulo ?? item.rotulo.replace(/…$/, '');
+                obterGrupo(categoria, titulo).comandos.push(alvo('#' + item.id, rotulo));
             }
-            else if ('id' in item)
-                grupo.comandos.push(alvo('#' + item.id, item.rotulo.replace(/…$/, '')));
         }
-        salvar();
     }
+    // Atalho útil de exportação .bib direto na aba Referências.
+    obterGrupo('Referências', 'Exportação').comandos.push(alvo('#bib', 'Bibliografia'));
+
     const ordem = categoriasEditor;
     return grupos.sort((a, b) => ordem.indexOf(a.categoria) - ordem.indexOf(b.categoria));
 }
@@ -161,6 +268,7 @@ export function montarRibbonEditor(): RibbonEditor {
         return achado;
     }
     let grupos = catalogo();
+    let seqIcone = 0;
     function desenharGrupos(): void {
     comandos.clear(); faixa.replaceChildren();
     for (const grupo of grupos) {
@@ -183,8 +291,11 @@ export function montarRibbonEditor(): RibbonEditor {
             const b = document.createElement('button');
             b.type = 'button';
             b.className = 'ribbon-ferramenta ' + (principal ? 'ribbon-ferramenta-principal' : 'ribbon-ferramenta-pequena');
+            const simbolo = simboloDoComando(c);
+            const colorido = iconeColorido(simbolo);
             const tons = tonsDoComando(c);
-            b.innerHTML = `<svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" style="--ribbon-icone-cor:${tons.claro};--ribbon-icone-cor-escuro:${tons.escuro}">${desenhoDoSimbolo(simboloDoComando(c))}</svg>`;
+            const sufixo = ++seqIcone;
+            b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" data-icone-colorido="${colorido ? 'sim' : 'nao'}" style="--ribbon-icone-cor:${tons.claro};--ribbon-icone-cor-escuro:${tons.escuro}">${desenhoUnicoDoSimbolo(simbolo, sufixo)}</svg>`;
             if (c.soIcone) {
                 b.setAttribute('aria-label', c.rotulo);
                 b.dataset.soIcone = 'sim';

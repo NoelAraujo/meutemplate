@@ -1369,6 +1369,27 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
       rolarAteBloco,
       guardarImagem: imagens.guardarImagem,
       avisoRapido,
+      aoInserirCuda: async () => {
+        if (noModoColaborativo() && !estado.salaColaborativa?.editavel) return;
+        await carregarPacoteCuda();
+        const def = blocks['diagrama-cuda'];
+        if (!def) return;
+        const destino = destinoDaPaleta({
+          paginas: elPaginas,
+          area: elArea,
+          blocos: st.doc.blocks,
+          selecao: st.selecao,
+        });
+        const novoId = st.insertBlockAt(destino.indice, 'diagrama-cuda', structuredClone(def.defaults ?? {}));
+        if (!novoId) return;
+        st.selecionar(novoId);
+        st.agendarSalvar();
+        agendarAutoSalvar();
+        renderizar({ inspetor: true });
+        const elemento = document.querySelector(`[data-id="${novoId}"]`);
+        if (elemento) rolarAteBloco(elemento, 'smooth');
+        avisoRapido('Diagrama CUDA inserido no documento');
+      },
     }).abrir;
     document.getElementById('css-do-projeto')?.addEventListener('click', () => {
       editarCssLatex(st.doc.metadadosAcademicos, (css) => {

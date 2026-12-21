@@ -27,7 +27,17 @@
 .app :is(#paleta.foco-inserir, .foco-inserir) button.insert-item strong{font-size:12px;font-weight:600}
 .app :is(#paleta.foco-inserir, .foco-inserir) button.insert-item small{font-size:10px;color:var(--fi-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .app :is(#paleta.foco-inserir, .foco-inserir) .insert-chevron{font-size:16px;color:var(--fi-muted)}
-.insert-flyout.foco-inserir-flyout{position:fixed;z-index:25;width:288px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 150px);overflow:auto;padding:8px;background:var(--fi-surface);border:1px solid var(--fi-border);border-radius:9px;box-shadow:0 10px 30px #00000024;color:var(--fi-text);font-size:12px}
+.insert-flyout.foco-inserir-flyout{position:fixed;z-index:120;width:288px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 150px);overflow:auto;padding:8px;background:var(--fi-surface);border:1px solid var(--fi-border);border-radius:9px;box-shadow:0 10px 30px #00000024;color:var(--fi-text);font-size:12px}
+.insert-flyout.foco-inserir-flyout[data-ribbon-menu="sim"]{padding:5px;border-radius:7px;box-shadow:0 6px 20px rgba(15,23,42,.14),0 1px 3px rgba(15,23,42,.08);animation:fly-menu-entrar 90ms ease-out}
+.insert-flyout.foco-inserir-flyout[data-ribbon-menu="sim"][data-menu-lista="sim"]{width:max-content;min-width:210px;max-width:min(296px,calc(100vw - 24px));padding:4px}
+.insert-flyout.foco-inserir-flyout[data-ribbon-menu="sim"] .fly-head{margin:0 0 4px;padding:1px 2px 5px 6px}
+.insert-flyout.foco-inserir-flyout[data-ribbon-menu="sim"] .fly-body{gap:1px}
+.insert-flyout.foco-inserir-flyout[data-ribbon-menu="sim"] .fly-opt{min-height:32px;padding:6px 10px;border:0;border-radius:5px;cursor:pointer;transition:background-color 80ms ease-out}
+.insert-flyout.foco-inserir-flyout[data-ribbon-menu="sim"] .fly-opt:hover{background:var(--fi-selected)}
+.insert-flyout.foco-inserir-flyout[data-ribbon-menu="sim"] .fly-opt strong{font-size:12.5px;font-weight:500}
+.insert-flyout.foco-inserir-flyout[data-ribbon-menu="sim"] .fly-opt small{font-size:11px}
+@keyframes fly-menu-entrar{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.insert-flyout.foco-inserir-flyout[data-ribbon-menu="sim"]{animation:none}}
 .insert-flyout.foco-inserir-flyout[hidden]{display:none}
 .insert-flyout.foco-inserir-flyout .fly-head{display:flex;align-items:center;gap:6px;margin:0 0 6px;padding:2px 2px 6px 6px;border-bottom:1px solid var(--fi-line)}
 .insert-flyout.foco-inserir-flyout .fly-head strong{flex:1;font-size:12px;font-weight:650}

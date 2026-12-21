@@ -49,10 +49,10 @@ export function configurarComandosInsercao(opcoes: OpcoesComandosInsercao): Coma
       submenu: item.sub || item.id === 'linha-do-tempo',
     })));
     if (pretextuais && opcoes.aoInserirPretextuais) {
-      itens.push({ id: 'pretextuais', grupo: 'Trabalho acadêmico', rotulo: 'Páginas pré-textuais', descricao: 'Capa, folhas iniciais, resumos, listas e sumário' });
+      itens.push({ id: 'pretextuais', grupo: 'Trabalho acadêmico', rotulo: 'Pré-textuais', descricao: 'Capa, folhas iniciais, resumos, listas e sumário' });
       if (esquemaPosTextual(perfil)?.marcador && opcoes.aoAdicionarPosTextual) {
-        itens.push({ id: 'apendice', grupo: 'Apêndices e anexos', rotulo: 'Novo apêndice', descricao: 'Material complementar de sua autoria' },
-          { id: 'anexo', grupo: 'Apêndices e anexos', rotulo: 'Novo anexo', descricao: 'Material complementar de outras fontes' });
+        itens.push({ id: 'apendice', grupo: 'Apêndices e anexos', rotulo: 'Apêndice', descricao: 'Material complementar de sua autoria' },
+          { id: 'anexo', grupo: 'Apêndices e anexos', rotulo: 'Anexo', descricao: 'Material complementar de outras fontes' });
       }
     }
     if (opcoes.aoInserirExercicio) {
@@ -61,18 +61,18 @@ export function configurarComandosInsercao(opcoes: OpcoesComandosInsercao): Coma
         ['resolvido', 'Exercício resolvido', 'Título numerado, enunciado e resolução'],
       ]) itens.push({ id: `exercicio-${tipo}`, grupo: 'Exercícios', rotulo, descricao });
     }
-    if (opcoes.aoAbrirNuvem) itens.push({ id: 'cientifico', grupo: 'Recursos científicos', rotulo: 'Recurso científico', descricao: 'Estatística, figuras, química e objetos 3D', submenu: true });
-    // Os níveis seguintes já estão no submenu de Seção; não duplicar no ribbon.
-    const presentes = new Set([...itens.map(item => item.id), 'subsecao', 'subsubsecao', 'subsubsubsecao']);
+    if (opcoes.aoAbrirNuvem) itens.push({ id: 'cientifico', grupo: 'Recursos científicos', rotulo: 'Recurso científico', descricao: 'Estatística, figuras, química, 3D e Diagrama CUDA', submenu: true });
+    // Os níveis seguintes já estão no submenu de Seção; Diagrama CUDA mora dentro de Recursos científicos.
+    const presentes = new Set([...itens.map(item => item.id), 'subsecao', 'subsubsecao', 'subsubsubsecao', 'diagrama-cuda']);
     for (const grupo of paletaPorCategoria(perfil)) {
       for (const tipo of grupo.tipos) {
-        if (presentes.has(tipo) || (pretextuais && tipo === 'nota-lateral')) continue;
+        // Fora do Artbook, "Figura com subfiguras" (prancha) já mora no submenu de Figura.
+        if (presentes.has(tipo) || (pretextuais && tipo === 'nota-lateral') || (tipo === 'prancha' && perfil !== 'artbook')) continue;
         const def = blocks[tipo];
         if (!def) continue;
-        const composta = tipo === 'prancha' && perfil !== 'artbook';
         itens.push({ id: tipo, grupo: grupo.nome,
-          rotulo: composta ? 'Figura com subfiguras' : def.label ?? tipo,
-          descricao: composta ? 'Imagens, equações, gráficos ou TikZ em partes' : TIPOS_CATALOGO.find(item => item.tipo === tipo)?.descricao ?? 'Inserir no trabalho' });
+          rotulo: def.label ?? tipo,
+          descricao: TIPOS_CATALOGO.find(item => item.tipo === tipo)?.descricao ?? 'Inserir no trabalho' });
       }
     }
     return itens;

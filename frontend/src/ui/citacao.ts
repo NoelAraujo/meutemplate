@@ -11,34 +11,54 @@
 // ============================================================================
 
 import * as st from '../state.ts';
-import { escolhaDeCitacao, perfilEscolheCitacao, type EscolhaDeCitacao } from '../perfis/estilo-citacao.mts';
+import {
+  chamadaEhNumerica,
+  escolhaDeCitacao,
+  estiloDeCitacao,
+  perfilEscolheCitacao,
+  type EscolhaDeCitacao,
+} from '../perfis/estilo-citacao.mts';
 
 export interface DepsDaCitacao {
   /** Redesenha a folha com o documento que está no estado. */
   renderizar(opcoes?: { inspetor?: boolean }): boolean | undefined;
 }
 
+const DICA_PADRAO: Record<EscolhaDeCitacao, string> = {
+  'autor-data': 'Sistema ABNT autor-data: a chamada mostra o sobrenome e o ano, e a lista fica em ordem alfabética',
+  numerico: 'Sistema numérico: a chamada mostra o número, e a lista é numerada na ordem de citação',
+};
+
 export function criarCitacaoDoDocumento(deps: DepsDaCitacao) {
-  const itens: Array<{ escolha: EscolhaDeCitacao; botao: HTMLElement | null; valor: HTMLElement | null }> = [
-    { escolha: 'autor-data', botao: document.getElementById('citacao-autor-data'), valor: document.getElementById('valor-citacao-autor-data') },
-    { escolha: 'numerico', botao: document.getElementById('citacao-numerico'), valor: document.getElementById('valor-citacao-numerico') },
+  const itens: Array<{ escolha: EscolhaDeCitacao; botao: HTMLButtonElement | null; valor: HTMLElement | null }> = [
+    { escolha: 'autor-data', botao: document.getElementById('citacao-autor-data') as HTMLButtonElement | null, valor: document.getElementById('valor-citacao-autor-data') },
+    { escolha: 'numerico', botao: document.getElementById('citacao-numerico') as HTMLButtonElement | null, valor: document.getElementById('valor-citacao-numerico') },
   ];
   const secao = document.getElementById('secao-citacao');
 
+  const perfilAtual = (): string => st.doc.estilo?.id ?? 'artbook';
   const atual = (): EscolhaDeCitacao => escolhaDeCitacao(st.doc.metadadosAcademicos);
-  const permitido = (): boolean => perfilEscolheCitacao(st.doc.estilo?.id ?? 'artbook');
+  const permitido = (): boolean => perfilEscolheCitacao(perfilAtual());
 
-  /** O menu reflete o projeto — e some inteiro num template institucional. */
+  /** O menu e o ribbon refletem o projeto; em templates institucionais ficam visíveis e travados com explicação. */
   function sincronizar(): void {
-    const visivel = permitido();
-    if (secao) secao.hidden = !visivel;
-    const escolha = atual();
+    const livre = permitido();
+    const estiloEfetivo = estiloDeCitacao(perfilAtual(), atual());
+    const escolhaEfetiva: EscolhaDeCitacao = chamadaEhNumerica(estiloEfetivo) ? 'numerico' : 'autor-data';
+    if (secao) secao.hidden = false;
+    const dicaFixa = escolhaEfetiva === 'numerico'
+      ? 'Sistema de citação fixado pelo modelo (numérico). Não pode ser alterado neste template.'
+      : 'Sistema de citação fixado pelo modelo (autor-data ABNT). Não pode ser alterado neste template.';
     for (const { escolha: esta, botao, valor } of itens) {
-      if (botao) botao.hidden = !visivel;
-      const marcado = esta === escolha;
+      if (botao) {
+        botao.hidden = false;
+        botao.disabled = !livre;
+        botao.title = livre ? DICA_PADRAO[esta] : dicaFixa;
+      }
+      const marcado = esta === escolhaEfetiva;
       botao?.setAttribute('aria-checked', String(marcado));
       botao?.setAttribute('aria-pressed', String(marcado));
-      if (valor) valor.textContent = marcado ? 'ativo' : '—';
+      if (valor) valor.textContent = marcado ? (livre ? 'ativo' : 'fixo') : '—';
     }
   }
 

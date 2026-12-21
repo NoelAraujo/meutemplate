@@ -105,7 +105,7 @@ def main():
         page.locator('#paleta').evaluate('(el) => el.remove()')
         page.locator('#recolher-painel-esq').evaluate('(el) => el.click()')
 
-        for nome in ['Arquivo', 'Início', 'Inserir', 'Layout', 'Revisão', 'Exibir', 'Aparência', 'IA']:
+        for nome in ['Arquivo', 'Início', 'Inserir', 'Referências', 'Layout', 'Ensino', 'Revisão', 'Exibir', 'Aparência', 'IA']:
             categoria(page, nome)
             assert page.locator('.ribbon-grupo.iluminado').count() > 0
 

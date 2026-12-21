@@ -65,7 +65,17 @@ export interface OpcoesDoGerador {
   avisoRapido?: (texto: string, duracao?: number) => void;
   /** Onde pendurar o botão de abrir. Padrão: `header.barra`. */
   ancora?: Element | null;
+  /** Insere o bloco nativo Diagrama CUDA (carrega o chunk sob demanda). */
+  aoInserirCuda?: () => Promise<void>;
 }
+
+const ID_CUDA_LOCAL = 'local.diagrama-cuda';
+const ITEM_CUDA_LOCAL: ItemCapacidade = {
+  id: ID_CUDA_LOCAL,
+  area: 'Computação e GPU',
+  titulo: 'Diagrama CUDA (grid, blocos e threads)',
+  campos: [],
+};
 
 /** O que a última consulta ao serviço produziu, pronto para inserir. */
 interface Consulta {
@@ -208,6 +218,7 @@ export function criarGeradorDeFiguras({
   rolarAteBloco,
   avisoRapido,
   ancora,
+  aoInserirCuda,
 }: OpcoesDoGerador): { abrir: () => void } {
   // Elemento por `querySelector` direto, sem o helper `$` de `app/dom.ts`: este
   // módulo é carregado durante o boot e cai em ciclo de import — o `$` chegaria
@@ -612,9 +623,47 @@ export function criarGeradorDeFiguras({
       for (const b of dialogo?.querySelectorAll<HTMLElement>('.cat-item') ?? []) {
         b.classList.toggle('ativo', b.dataset.item === item.id);
       }
+      const formato = el<HTMLElement>('.nuvem-formato');
+      const ehCudaLocal = item.id === ID_CUDA_LOCAL;
+      formato.hidden = ehCudaLocal;
       el<HTMLElement>('[data-titulo]').textContent = String(item.titulo || item.id);
-      el<HTMLElement>('[data-contagem]').textContent = `${item.area ? `${item.area} · ` : ''}${item.id}`;
+      el<HTMLElement>('[data-contagem]').textContent = ehCudaLocal
+        ? 'Computação e GPU · recurso nativo (funciona offline)'
+        : `${item.area ? `${item.area} · ` : ''}${item.id}`;
       el<HTMLElement>('[data-erros]').textContent = '';
+      el<HTMLElement>('[data-previa-estado]').textContent = '';
+      if (ehCudaLocal) {
+        controles = [];
+        el<HTMLElement>('[data-campos]').innerHTML =
+          '<p style="margin:0 0 10px;font-size:13px;line-height:1.5">'
+          + 'Insere um <strong>Diagrama CUDA</strong> editável direto na folha e no inspetor: '
+          + 'grid e blocos em 1D, 2D ou 3D, destaque de threads/blocos, validação de limites (<code>i &lt; N</code>) e exportação vetorial em PDF/LaTeX.</p>'
+          + '<p style="margin:0;font-size:12px;opacity:.75">Após inserir, clique no diagrama ou abra o Inspetor para ajustar dimensões, tamanho do problema e destaques.</p>';
+        el<HTMLElement>('[data-previa-documento]').innerHTML =
+          '<svg viewBox="0 0 320 120" role="img" aria-label="Prévia esquemática de um Diagrama CUDA" style="width:100%;max-width:320px;display:block;margin:8px auto">'
+          + '<text x="12" y="16" font-size="10" fill="#475569" font-family="ui-monospace,monospace">i = blockIdx.x × blockDim.x + threadIdx.x</text>'
+          + '<rect x="12" y="28" width="138" height="74" rx="5" fill="#f8fafc" stroke="#94a3b8"/>'
+          + '<text x="18" y="42" font-size="10" font-weight="600" fill="#334155">blockIdx=(0)</text>'
+          + '<rect x="18" y="48" width="38" height="44" rx="3" fill="#dbeafe" stroke="#2563eb"/>'
+          + '<text x="37" y="73" font-size="10" text-anchor="middle" fill="#1e3a8a">t0</text>'
+          + '<rect x="62" y="48" width="38" height="44" rx="3" fill="#eff6ff" stroke="#3b82f6"/>'
+          + '<text x="81" y="73" font-size="10" text-anchor="middle" fill="#1e3a8a">t1</text>'
+          + '<rect x="106" y="48" width="38" height="44" rx="3" fill="#eff6ff" stroke="#3b82f6"/>'
+          + '<text x="125" y="73" font-size="10" text-anchor="middle" fill="#1e3a8a">t2</text>'
+          + '<rect x="168" y="28" width="138" height="74" rx="5" fill="#f8fafc" stroke="#94a3b8"/>'
+          + '<text x="174" y="42" font-size="10" font-weight="600" fill="#334155">blockIdx=(1)</text>'
+          + '<rect x="174" y="48" width="38" height="44" rx="3" fill="#eff6ff" stroke="#3b82f6"/>'
+          + '<text x="193" y="73" font-size="10" text-anchor="middle" fill="#1e3a8a">t0</text>'
+          + '<rect x="218" y="48" width="38" height="44" rx="3" fill="#eff6ff" stroke="#3b82f6"/>'
+          + '<text x="237" y="73" font-size="10" text-anchor="middle" fill="#1e3a8a">t1</text>'
+          + '<rect x="262" y="48" width="38" height="44" rx="3" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="3 2"/>'
+          + '<text x="281" y="73" font-size="9" text-anchor="middle" fill="#64748b">fora</text>'
+          + '</svg>'
+          + '<div class="nuvem-legenda">Bloco nativo <strong>Diagrama CUDA</strong> — editável direto na folha.</div>';
+        el<HTMLElement>('[data-previa-bloco]').textContent = JSON.stringify({ T: 'diagrama-cuda', d: { dimGrid: '1D', dimBloco: '1D', gridX: '2', blocoX: '3', n: '5' } }, null, 2);
+        el<HTMLButtonElement>('[data-inserir]').disabled = false;
+        return;
+      }
       el<HTMLElement>('[data-previa-bloco]').textContent = '';
       el<HTMLElement>('[data-previa-documento]').innerHTML = '<div class="vazio">Gerando a prévia…</div>';
       el<HTMLButtonElement>('[data-inserir]').disabled = true;
@@ -1015,6 +1064,18 @@ export function criarGeradorDeFiguras({
     const seqInsercao = sequencia;
     erros.textContent = '';
     botaoInserir.disabled = true;
+    if (escolhido.id === ID_CUDA_LOCAL && aoInserirCuda) {
+      try {
+        await aoInserirCuda();
+        if (seqInsercao !== sequencia) return;
+        dialogo?.close();
+      } catch (erro) {
+        if (seqInsercao !== sequencia) return;
+        erros.textContent = `Erro ao inserir: ${erro instanceof Error ? erro.message : String(erro)}`;
+        botaoInserir.disabled = false;
+      }
+      return;
+    }
     try {
       // Sem consulta fresca (fechou e reabriu, mudou um campo), consulta agora:
       // inserir o resultado de uma consulta velha colocaria no documento um
@@ -1141,13 +1202,15 @@ export function criarGeradorDeFiguras({
     mostrarInicial();
     if (catalogo === null) {
       el<HTMLElement>('[data-corpo]').innerHTML = '<div class="vazio" style="padding:20px">Carregando recursos…</div>';
-      catalogo = await carregarCatalogo();
-      if (catalogo === null) {
+      const nuvem = await carregarCatalogo();
+      const locais = aoInserirCuda ? [ITEM_CUDA_LOCAL] : [];
+      if (nuvem === null && !locais.length) {
         el<HTMLElement>('[data-corpo]').innerHTML = '<div class="vazio" style="padding:20px">'
           + 'Recursos científicos indisponíveis nesta instalação (modo self-host).</div>';
         el<HTMLElement>('[data-contagem]').textContent = '';
         return;
       }
+      catalogo = [...locais, ...(nuvem ?? [])];
       comAlturaAnimada(() => desenharLista(''));
     }
     el<HTMLInputElement>('[data-busca]').focus();

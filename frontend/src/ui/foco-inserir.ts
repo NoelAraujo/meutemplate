@@ -92,7 +92,7 @@ function eventosDaLinhaDoTempo(entradas: Array<{ rotulo: string; data: string }>
 const views: Record<string, () => Vista> = {
  secao:()=>({title:'Seção',body:[1,2,3,4].map(n=>opt(`do:secao:${n}`,['Seção','Subseção','Subsubseção','Subsubsubseção'][n-1],['1.º nível · ex.: 1.3','2.º nível · ex.: 1.3.1','3.º nível · ex.: 1.3.1.1','4.º nível (5.º da NBR 6024)'][n-1])).join('')}),
  lista:()=>({title:'Lista',body:opt('do:lista:ul','Com marcadores','• item')+opt('do:lista:ol','Numerada','1. item')+opt('do:lista:a','Alfabética','a) item')}),
- figura:()=>({title:'Figura',body:opt('do:figura:arquivo','Do computador','PNG, JPEG, WebP ou SVG')+opt('view:figura-url','Por URL','Endereço de uma imagem na internet')+opt('view:figura-tikz','TikZ','Desenho escrito em LaTeX')+opt('view:figura-composta','Figura composta','Duas ou mais imagens com subfiguras (a), (b)…')}),
+ figura:()=>({title:'Figura',body:opt('do:figura:arquivo','Do computador','PNG, JPEG, WebP ou SVG')+opt('view:figura-url','Por URL','Endereço de uma imagem na internet')+opt('view:figura-tikz','TikZ','Desenho escrito em LaTeX')+opt('view:figura-composta','Figura com subfiguras','Duas ou mais imagens, equações ou gráficos em (a), (b)…')}),
  'figura-url':()=>({title:'Figura por URL',back:'figura',body:`<form class="fly-form" data-form="figura-url"><label>Endereço da imagem<input type="url" required placeholder="https://…/imagem.png"></label><div class="fly-actions"><button class="primary" type="submit">Inserir figura</button></div></form>`}),
  'figura-tikz':()=>({title:'Figura TikZ',back:'figura',body:`<form class="fly-form" data-form="figura-tikz"><label>Código TikZ<textarea rows="6" required spellcheck="false">\\begin{tikzpicture}\n  \\draw[thick] (0,0) -- (3,0) -- (1.5,2) -- cycle;\n  \\node at (1.5,0.7) {área};\n\\end{tikzpicture}</textarea></label><p class="fly-hint">O desenho será compilado e salvo como imagem no projeto.</p><div class="fly-actions"><button class="primary" type="submit">Inserir figura</button></div></form>`}),
  'figura-linha-do-tempo':()=>({title:'Criar linha do tempo',body:`<form class="fly-form fly-timeline-form" data-form="figura-linha-do-tempo"><p class="fly-hint">Adicione os eventos na ordem em que devem aparecer.</p><div class="fly-timeline-head" aria-hidden="true"><span>Evento</span><span>Data ou marco</span><span></span></div><div class="fly-timeline-rows" data-timeline-rows>${[['Início','2024'],['Protótipo','2025'],['Entrega','2026']].map(([evento,data],indice)=>`<div class="fly-timeline-row" data-evento-linha role="group" aria-label="Evento ${indice+1}"><input data-evento-nome required maxlength="60" aria-label="Nome do evento ${indice+1}" value="${evento}"><input data-evento-data maxlength="32" aria-label="Data ou marco do evento ${indice+1}" value="${data}"><button type="button" data-timeline-remover aria-label="Remover evento ${indice+1}" title="Remover evento"${indice<2?' disabled':''}>×</button></div>`).join('')}</div><div class="fly-timeline-actions"><button type="button" class="fly-secondary" data-timeline-add>+ Adicionar evento</button><button class="primary" type="submit">Inserir linha do tempo</button></div></form>`}),
@@ -119,6 +119,8 @@ export function criarInserirFoco({aoAdicionar,guardarImagem}: OpcoesInserirFoco)
   function fechar(focar=false) {
     versao++;
     flyout.hidden=true;
+    delete flyout.dataset.ribbonMenu;
+    delete flyout.dataset.menuLista;
     ancora?.setAttribute('aria-expanded','false');
     if (focar) ancora?.focus({preventScroll:true});
     ancora=null;pilha=[];
@@ -131,22 +133,36 @@ export function criarInserirFoco({aoAdicionar,guardarImagem}: OpcoesInserirFoco)
     const largura=flyout.offsetWidth;
     const noRibbon=!!ancora.closest('#ribbon-editor');
     const lado=noRibbon?r.left:(painel?.right??r.right)+8;
-    flyout.style.left=`${mobile?12:Math.max(12,Math.min(lado,innerWidth-largura-12))}px`;
-    flyout.style.top=`${Math.max(12,Math.min(noRibbon?r.bottom+8:mobile?r.top:r.top-8,innerHeight-flyout.offsetHeight-12))}px`;
+    const esquerda=mobile?12:Math.max(12,Math.min(lado,innerWidth-largura-12));
+    const topo=Math.max(12,Math.min(noRibbon?r.bottom+1:mobile?r.top:r.top-8,innerHeight-flyout.offsetHeight-12));
+    flyout.style.left=`${esquerda}px`;
+    flyout.style.top=`${topo}px`;
   }
+  const VISTAS_DE_MENU = new Set(['secao', 'lista', 'figura', 'referencia']);
   function abrir(nome:string,push=true) {
     const ref=vistaReferencia(nome);
     const vista=ref?{title:ref.titulo,body:ref.html,back:ref.voltar}:views[nome]?.();
     if(!vista) return;
     versao++;
     if(push) pilha.push(nome);
+    const noRibbon=!!ancora?.closest('#ribbon-editor');
+    const menuSimples=noRibbon && !vista.back && VISTAS_DE_MENU.has(nome);
+    flyout.dataset.ribbonMenu=noRibbon?'sim':'nao';
+    flyout.dataset.menuLista=menuSimples?'sim':'nao';
+    flyout.setAttribute('role',menuSimples?'menu':'dialog');
     flyout.setAttribute('aria-label',vista.title);
     flyout.classList.toggle('flyout-linha-do-tempo',nome==='figura-linha-do-tempo');
-    flyout.innerHTML=`<div class="fly-head">${vista.back?'<button type="button" class="fly-back" data-fly="back" aria-label="Voltar">‹</button>':''}<strong>${esc(vista.title)}</strong><button type="button" class="fly-close" data-fly="close" aria-label="Fechar">×</button></div><div class="fly-body">${vista.body}</div>`;
+    const cabecalho=menuSimples
+      ? ''
+      : `<div class="fly-head">${vista.back?'<button type="button" class="fly-back" data-fly="back" aria-label="Voltar">‹</button>':''}<strong>${esc(vista.title)}</strong><button type="button" class="fly-close" data-fly="close" aria-label="Fechar">×</button></div>`;
+    flyout.innerHTML=`${cabecalho}<div class="fly-body">${vista.body}</div>`;
     flyout.hidden=false;
     if(nome==='tabela')tipoTabela='tabela';
     posicionar();
-    flyout.querySelector<HTMLElement>('.fly-body input, .fly-body textarea, .fly-body button')?.focus({preventScroll:true});
+    // Em formulários foca o primeiro campo; em menus dropdown evita o anel azul forçado no clique do mouse.
+    const campo=flyout.querySelector<HTMLElement>('.fly-body input, .fly-body textarea');
+    if (campo) campo.focus({preventScroll:true});
+    else if (!noRibbon) flyout.querySelector<HTMLElement>('.fly-body button')?.focus({preventScroll:true});
   }
   function adicionar(tipo:string,dados:Record<string,unknown>={}) {
     const def=(blocks as Record<string, {defaults: Record<string, unknown>}>)[tipo];
@@ -234,7 +250,15 @@ export function criarInserirFoco({aoAdicionar,guardarImagem}: OpcoesInserirFoco)
   });
   flyout.addEventListener('keydown',e=>{
     const cell=e.target instanceof Element?e.target.closest<HTMLElement>('[data-r]'):null;
-    if(cell&&/^Arrow/.test(e.key)){e.preventDefault();const r=Number(cell.dataset.r)+(e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0),c=Number(cell.dataset.c)+(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0);flyout.querySelector<HTMLElement>(`[data-r="${Math.max(1,Math.min(8,r))}"][data-c="${Math.max(1,Math.min(8,c))}"]`)?.focus();}
+    if(cell&&/^Arrow/.test(e.key)){e.preventDefault();const r=Number(cell.dataset.r)+(e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0),c=Number(cell.dataset.c)+(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0);flyout.querySelector<HTMLElement>(`[data-r="${Math.max(1,Math.min(8,r))}"][data-c="${Math.max(1,Math.min(8,c))}"]`)?.focus();return;}
+    if((e.key==='ArrowDown'||e.key==='ArrowUp')&&flyout.dataset.menuLista==='sim'){
+      const opcoes=[...flyout.querySelectorAll<HTMLButtonElement>('.fly-opt')];
+      if(!opcoes.length)return;
+      e.preventDefault();
+      const atual=opcoes.indexOf(document.activeElement as HTMLButtonElement);
+      const prox=atual<0?(e.key==='ArrowDown'?0:opcoes.length-1):(atual+(e.key==='ArrowDown'?1:-1)+opcoes.length)%opcoes.length;
+      opcoes[prox]?.focus();
+    }
   });
   flyout.addEventListener('submit',e=>{
     e.preventDefault();const form=e.target;if(!(form instanceof HTMLFormElement))return;
