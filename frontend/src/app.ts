@@ -27,6 +27,7 @@ import { blocks } from './blocks/registry.ts';
 import { carregarPacoteCuda, configurarEditorCuda } from './blocks/cuda-loader.mts';
 import { normalizarPrancha } from './blocks/prancha.mts';
 import { modeloDaTabela } from './blocks/tabela.mts';
+import { frenteVersoAtivo } from './paginar/regras-capitulos.mts';
 import { paginar, limparCacheDeMedidas } from './paginar.ts';
 import { criarControleDeZoom } from './ui/zoom.ts';
 import { criarReguasDePagina } from './ui/reguas-pagina.ts';
@@ -731,6 +732,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
     // imagem carregar, e sem as dimensões um `<img>` mede 46px (a legenda)
     // enquanto a folha desenha 613px — a última figura da página saía cortada.
     const perfil = resolverPerfil(catalogoPadrao, st.doc.estilo) || catalogoPadrao[0];
+    if (!previa) document.documentElement.dataset.frenteVerso = frenteVersoAtivo(docDoDesenho) ? 'sim' : 'nao';
     resultado = medir('render.paginar', () => paginar(docDoDesenho, blocks, { composicao: perfil.composicao }));
     if (resultado?.avisos?.length) diagnosticarPerfil({
       modulo: 'composicao', etapa: 'avisos-paginacao', perfil: perfil.id,

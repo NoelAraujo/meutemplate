@@ -112,3 +112,15 @@ test('o GRAU do ITA sai do documento (a ita.cls exige tg/msc/dsc na opção)', (
   assert.deepEqual(opcoesDaClasse(pacoteDoPerfil('usp-ifsc'), { blocks: [] }),
     ['12pt', 'openright', 'twoside', 'a4paper', 'chapter=TITLE', 'brazil']);
 });
+
+test('TCC UNIP alterna twoside no \\documentclass conforme frenteVerso', () => {
+  const unip = pacoteDoPerfil('tcc-unip');
+  assert.deepEqual(opcoesDaClasse(unip, { blocks: [{ dados: { frenteVerso: true } }] }), ['12pt', 'a4paper', 'twoside']);
+  assert.deepEqual(opcoesDaClasse(unip, { blocks: [{ dados: { frenteVerso: false } }] }), ['12pt', 'a4paper']);
+  const texSoFrente = preambuloDo('tcc-unip', [{ tipo: 'pretextuais-unip', dados: { frenteVerso: false } }]);
+  assert.ok(texSoFrente.includes('\\documentclass[12pt,a4paper]{article}'), texSoFrente.split('\n')[1]);
+  assert.ok(!texSoFrente.includes('\\mtoFrenteVerso'));
+  const texFrenteVerso = preambuloDo('tcc-unip', [{ tipo: 'pretextuais-unip', dados: { frenteVerso: true } }]);
+  assert.ok(texFrenteVerso.includes('\\documentclass[12pt,a4paper,twoside]{article}'), texFrenteVerso.split('\n')[1]);
+  assert.ok(texFrenteVerso.includes('\\mtoFrenteVerso'));
+});

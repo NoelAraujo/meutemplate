@@ -129,14 +129,16 @@ export function opcoesDaClasse(
   pacote: PacoteDePerfil,
   doc: DocumentoComCampos | null | undefined,
 ): string[] {
+  const soFrente = (doc?.blocks || []).some((b) => b?.dados?.frenteVerso === false);
+  const base = soFrente ? pacote.opcoes.filter((opcao) => opcao !== 'twoside') : [...pacote.opcoes];
   const regra = pacote.opcoesDeGrau;
-  if (!regra) return [...pacote.opcoes];
+  if (!regra) return base;
   const valor = semAcento(campoDoDocumento(doc, regra.campo));
   const grau = valor.startsWith('tese') ? regra.tese
     : valor.startsWith('dissert') ? regra.dissertacao
       : '';
-  if (!grau) return [...pacote.opcoes];
+  if (!grau) return base;
   // A opção do grau SUBSTITUI a padrão — a classe só aceita um grau por vez.
   const doGrau = new Set([regra.tese, regra.dissertacao]);
-  return [grau, ...pacote.opcoes.filter((opcao) => !doGrau.has(opcao))];
+  return [grau, ...base.filter((opcao) => !doGrau.has(opcao))];
 }

@@ -497,9 +497,10 @@ export function criarInspetor({
         if (par !== input) par.value = input.value;
       }
     }
-    if (input?.type === 'checkbox') estado.checkpoint();
+    if (input?.type === 'checkbox' || campo.dataset.booleano !== undefined) estado.checkpoint();
     const valor = input?.type === 'checkbox' ? input.checked
-      : campo.type === 'number' || campo.type === 'range' ? Number(campo.value) : campo.value;
+      : campo.dataset.booleano !== undefined ? campo.value === 'sim'
+        : campo.type === 'number' || campo.type === 'range' ? Number(campo.value) : campo.value;
     registrarDiagnostico('inspetor', 'campo-alterado', {
       blocoId: b.id,
       tipo: b.tipo,

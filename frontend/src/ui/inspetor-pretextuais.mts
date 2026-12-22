@@ -153,7 +153,7 @@ export function htmlDosPretextuais(
   }
   if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP && perfilDocumento === 'tcc-unip') {
     const opcao = (chave: string, rotulo: string) => `<label class="rotulo-checkbox"><input type="checkbox" data-key="${chave}"${b.dados[chave] ? ' checked' : ''}> <span>${rotulo}</span></label>`;
-    const gruposUnip: string[] = ['unip-curso', 'unip-orientacao', 'unip-ficha', 'unip-pre-textuais', 'unip-listas', 'unip-pos-textuais'];
+    const gruposUnip: string[] = ['unip-curso', 'unip-impressao', 'unip-orientacao', 'unip-ficha', 'unip-pre-textuais', 'unip-listas', 'unip-pos-textuais'];
     const grupoUnip = (id: string, nome: string, conteudo: string) => `<details class="grupo-campos" data-grupo="${id}"${abertos.has(id) || (id === 'unip-curso' && !gruposUnip.some((g) => abertos.has(g))) ? ' open' : ''}><summary>${nome}</summary><div class="grupo-corpo">${conteudo}</div></details>`;
     html += '<div class="ajuda">Os campos de capa, rosto, aprovação e resumo são editados diretamente nas folhas. A ficha catalográfica é montada automaticamente; informe a área de concentração e os assuntos para completar a catalogação.</div>';
     const cursoAtual = String(b.dados.curso || '').trim();
@@ -189,6 +189,15 @@ export function htmlDosPretextuais(
       + `<input id="unip-titulo-graduacao" class="campo" type="text" data-key="tituloGraduacao" value="${esc(b.dados.tituloGraduacao || '')}" placeholder="Ex.: Engenheiro">`
       + '</div></div>'
       + '</div>');
+    const frenteVersoUnip = b.dados.frenteVerso !== false;
+    html += grupoUnip('unip-impressao', 'Impressão',
+      '<div class="campo">'
+      + '<label for="unip-impressao-select">Modelo de impressão</label>'
+      + '<select id="unip-impressao-select" class="campo" data-key="frenteVerso" data-booleano>'
+      + `<option value="sim"${frenteVersoUnip ? ' selected' : ''}>Frente e verso (margens espelhadas)</option>`
+      + `<option value="nao"${!frenteVersoUnip ? ' selected' : ''}>Só frente (margens fixas, número à direita)</option>`
+      + '</select>'
+      + '<p class="ajuda">Em frente e verso, páginas pares espelham margens e numeração e seções primárias abrem no anverso. Em só frente, todas as páginas mantêm 3 cm à esquerda, 2 cm à direita e número no canto superior direito, sem folhas em branco.</p></div>');
     const temCoorientadorUnip = temCoorientadorAtivo(b.dados);
     html += grupoUnip('unip-orientacao', 'Orientação',
       `<div class="unip-orientador-campos"><h4>Orientador(a)</h4>${controlesOrientador(b.dados, 'orientador')}</div>`
@@ -209,10 +218,7 @@ export function htmlDosPretextuais(
     const paginasOpcionais = '<div class="unip-opcoes-grade">'
       + opcao('temDedicatoria', 'Dedicatória') + opcao('temAgradecimentos', 'Agradecimentos') + opcao('temEpigrafe', 'Epígrafe')
       + opcao('temErrata', 'Errata')
-      + '</div>'
-      + '<div class="campo">' + opcao('frenteVerso', 'Frente e verso (anverso)')
-      + '<p class="ajuda">O manual da UNIP exige toda seção primária e os pré-textuais no anverso '
-      + '(a ficha catalográfica é a exceção, no verso). Desmarque só se for imprimir frente apenas.</p></div>';
+      + '</div>';
     html += grupoUnip('unip-pre-textuais', 'Páginas pré-textuais opcionais', paginasOpcionais);
     const listasOpcionais = '<div class="unip-opcoes-grade">'
       + opcao('temListaFiguras', 'Lista de ilustrações') + opcao('temListaTabelas', 'Lista de tabelas')

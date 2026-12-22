@@ -30,6 +30,7 @@ const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAI
 const ATRIBUTOS = [
   'data-perfil-documento', 'data-composicao', 'data-familia-template', 'data-fontes-inline',
   'data-folha-exercicios', 'data-pretextuais-empilhados', 'data-postextuais-empilhados', 'data-paginas-pares',
+  'data-frente-verso',
 ];
 const VARIAVEIS = ['--zoom', '--altura-livro', '--altura-revista'];
 

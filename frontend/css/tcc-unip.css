@@ -47,13 +47,14 @@ html[data-perfil-documento="tcc-unip"] {
   --rulegray: #000;
 }
 
-/* Espelhamento físico, independente da escolha de visualização lado a lado. */
+/* Espelhamento físico em frente e verso; em só frente (oneside), todas as
+ * páginas mantêm 30 mm à esquerda, 20 mm à direita e fólio à direita. */
 html[data-perfil-documento="tcc-unip"] .papel {
   --unip-esquerda: 30mm;
   --unip-direita: 20mm;
   flex-shrink: 0;
 }
-html[data-perfil-documento="tcc-unip"] .papel[data-paridade="par"] {
+html[data-perfil-documento="tcc-unip"]:not([data-frente-verso="nao"]) .papel[data-paridade="par"] {
   --unip-esquerda: 20mm;
   --unip-direita: 30mm;
 }
@@ -71,7 +72,7 @@ html[data-perfil-documento="tcc-unip"] .folio {
   text-align: right;
 }
 html[data-perfil-documento="tcc-unip"] .folio .numero { text-align: inherit; }
-html[data-perfil-documento="tcc-unip"] .papel[data-paridade="par"] .folio { text-align: left; }
+html[data-perfil-documento="tcc-unip"]:not([data-frente-verso="nao"]) .papel[data-paridade="par"] .folio { text-align: left; }
 html[data-perfil-documento="tcc-unip"] .folio .regua { display: none; }
 /* plain e empty ficam sem número; a decisão semântica vem do paginador. */
 html[data-perfil-documento="tcc-unip"] .papel:is([data-estilo-pagina="plain"], [data-estilo-pagina="empty"]) .folio {

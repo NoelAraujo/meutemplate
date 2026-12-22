@@ -788,6 +788,7 @@ export function criarReguasDePagina({
       'data-revista',
       'data-paginas-pares',
       'data-perfil-documento',
+      'data-frente-verso',
       'data-tema',
       'data-mobile-mode',
       'data-pretextuais-empilhados',
