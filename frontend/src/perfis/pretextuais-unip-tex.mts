@@ -23,6 +23,8 @@ import {
   autoresDe,
   blocoDireita,
   folhaDeAgradecimentos,
+  folhaDeDedicatoria,
+  folhaDeEpigrafe,
   folhaDeErrata,
   linhas,
   SEM_FOLIO,
@@ -167,21 +169,13 @@ function folhaDeAprovacao(dados: DadosPretextuaisUnip): string {
 function textosOpcionais(dados: DadosPretextuaisUnip): string {
   const partes: string[] = [];
   if (dados.temDedicatoria !== false && texto(dados.dedicatoria)) {
-    // Metade direita da mancha (80 mm), no pé — o `\vspace*{\fill}` dos dois
-    // lados centralizava a folha. 5 mm abaixo deixam o bloco a 25 mm da borda,
-    // como o CSS (`.unip-dedicatoria`, bottom 25 mm; a mancha já termina a 20 mm).
-    partes.push(SEM_FOLIO + '\\vspace*{\\fill}\n\\begin{flushright}\n'
-      + `\\begin{minipage}{80mm}\\raggedleft ${paraLaTeX(texto(dados.dedicatoria))}\\end{minipage}\\par\n`
-      + '\\end{flushright}\n\\vspace*{5mm}\\clearpage\n');
+    partes.push(folhaDeDedicatoria(dados));
   }
   if (dados.temAgradecimentos !== false && texto(dados.agradecimentos)) {
     partes.push(folhaDeAgradecimentos(dados));
   }
   if (dados.temEpigrafe !== false && texto(dados.epigrafe)) {
-    partes.push(SEM_FOLIO + '\\vspace*{\\fill}\n\\begin{flushright}\n'
-      + `\\begin{minipage}{80mm}\\raggedleft ${paraLaTeX(texto(dados.epigrafe))}`
-      + (texto(dados.autorEpigrafe) ? `\\\\[\\baselineskip]\\upshape ${paraLaTeX(texto(dados.autorEpigrafe))}` : '')
-      + '\\end{minipage}\\par\n\\end{flushright}\n\\vspace*{5mm}\\clearpage\n');
+    partes.push(folhaDeEpigrafe(dados));
   }
   return partes.join('');
 }

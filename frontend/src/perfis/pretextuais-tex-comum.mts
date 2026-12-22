@@ -71,11 +71,15 @@ export function folhaDeErrata(dados: DadosPretextuaisTex): string {
     + `${paraLaTeX(texto(dados.errata))}\\par\n\\clearpage\n`;
 }
 
-/** Dedicatoria: o mesmo bloco de 82 mm à direita na UNIP e na UNIFESP. */
+/**
+ * Dedicatória (ABNT NBR 14724): sem título, na parte inferior da folha e
+ * alinhada à direita (metade direita da mancha, 80 mm). Os 5 mm abaixo deixam
+ * o bloco a 25 mm da borda (a mancha já termina a 20 mm). Igual na UNIP e na UNIFESP.
+ */
 export function folhaDeDedicatoria(dados: DadosPretextuaisTex): string {
   return SEM_FOLIO + '\\vspace*{\\fill}\n\\begin{flushright}\n'
-    + `\\begin{minipage}{82mm}\\itshape ${paraLaTeX(texto(dados.dedicatoria))}\\end{minipage}\\par\n`
-    + '\\end{flushright}\n\\vspace*{\\fill}\n\\clearpage\n';
+    + `\\begin{minipage}{80mm}\\raggedleft ${paraLaTeX(texto(dados.dedicatoria))}\\end{minipage}\\par\n`
+    + '\\end{flushright}\n\\vspace*{5mm}\\clearpage\n';
 }
 
 /** Agradecimentos: título centralizado e o texto justificado (sem fólio). */
@@ -84,10 +88,10 @@ export function folhaDeAgradecimentos(dados: DadosPretextuaisTex): string {
     + `\\justifying ${paraLaTeX(texto(dados.agradecimentos))}\\par\n\\clearpage\n`;
 }
 
-/** Epígrafe: bloco de 82 mm à direita, com autor opcional em redondo. */
+/** Epígrafe (ABNT): no pé, à direita, como a dedicatória; autor opcional em redondo. */
 export function folhaDeEpigrafe(dados: DadosPretextuaisTex): string {
   return SEM_FOLIO + '\\vspace*{\\fill}\n\\begin{flushright}\n'
-    + `\\begin{minipage}{82mm}\\itshape ${paraLaTeX(texto(dados.epigrafe))}`
-    + (texto(dados.autorEpigrafe) ? `\\\\[2mm]\\upshape ${paraLaTeX(texto(dados.autorEpigrafe))}` : '')
-    + '\\end{minipage}\\par\n\\end{flushright}\n\\vspace*{\\fill}\n\\clearpage\n';
+    + `\\begin{minipage}{80mm}\\raggedleft ${paraLaTeX(texto(dados.epigrafe))}`
+    + (texto(dados.autorEpigrafe) ? `\\\\[\\baselineskip]\\upshape ${paraLaTeX(texto(dados.autorEpigrafe))}` : '')
+    + '\\end{minipage}\\par\n\\end{flushright}\n\\vspace*{5mm}\\clearpage\n';
 }

@@ -100,10 +100,9 @@ test('as folhas opcionais comuns saem byte a byte', () => {
     String.raw`\thispagestyle{empty}`,
     String.raw`\vspace*{\fill}`,
     String.raw`\begin{flushright}`,
-    String.raw`\begin{minipage}{82mm}\itshape Aos amigos.\end{minipage}\par`,
+    String.raw`\begin{minipage}{80mm}\raggedleft Aos amigos.\end{minipage}\par`,
     String.raw`\end{flushright}`,
-    String.raw`\vspace*{\fill}`,
-    String.raw`\clearpage`,
+    String.raw`\vspace*{5mm}\clearpage`,
     '',
   ].join('\n'));
   assert.equal(folhaDeAgradecimentos({ agradecimentos: 'Ao orientador.' }), [
@@ -118,20 +117,18 @@ test('as folhas opcionais comuns saem byte a byte', () => {
     String.raw`\thispagestyle{empty}`,
     String.raw`\vspace*{\fill}`,
     String.raw`\begin{flushright}`,
-    String.raw`\begin{minipage}{82mm}\itshape Se vi mais longe.\\[2mm]\upshape Newton\end{minipage}\par`,
+    String.raw`\begin{minipage}{80mm}\raggedleft Se vi mais longe.\\[\baselineskip]\upshape Newton\end{minipage}\par`,
     String.raw`\end{flushright}`,
-    String.raw`\vspace*{\fill}`,
-    String.raw`\clearpage`,
+    String.raw`\vspace*{5mm}\clearpage`,
     '',
   ].join('\n'));
   assert.equal(folhaDeEpigrafe({ epigrafe: 'X' }), [
     String.raw`\thispagestyle{empty}`,
     String.raw`\vspace*{\fill}`,
     String.raw`\begin{flushright}`,
-    String.raw`\begin{minipage}{82mm}\itshape X\end{minipage}\par`,
+    String.raw`\begin{minipage}{80mm}\raggedleft X\end{minipage}\par`,
     String.raw`\end{flushright}`,
-    String.raw`\vspace*{\fill}`,
-    String.raw`\clearpage`,
+    String.raw`\vspace*{5mm}\clearpage`,
     '',
   ].join('\n'));
 });
