@@ -47,9 +47,10 @@
 
 % Identificação de ilustração/tabela (`legenda-unip-identificacao` e
 % `legenda-unip-fonte` do tcc-unip.css): à esquerda, no x da ilustração,
-% "Figura 2 – título" acima e "Fonte: ..." abaixo.
-\renewcommand{\mtoLegendaFormato}{\raggedright\small}
-\renewcommand{\mtoFonteFormato}{\raggedright\small}
+% "Figura 2 – título" acima e "Fonte: ..." abaixo. Corpo 10 (guia §2.2): na
+% `article` 12pt, 10 pt é o \footnotesize (o \small dá 10,95 pt).
+\renewcommand{\mtoLegendaFormato}{\raggedright\footnotesize}
+\renewcommand{\mtoFonteFormato}{\raggedright\footnotesize}
 \renewcommand{\mtoLegendaSeparador}{~--~}
 
 % Corpo e entrelinha medidos: 11,9552 pt / 21,6687 pt (`tcc-unip.css` l.24-25).

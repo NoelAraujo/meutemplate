@@ -128,13 +128,17 @@ html[data-perfil-documento="tcc-unip"] .citacao .autor {
   text-align: right;
 }
 
-/* O guia pede identificação da ilustração acima e fonte abaixo, ambas em
- * tamanho 10 e espaço simples. O DOCX diverge ao mostrar a identificação
- * abaixo; aqui prevalece a instrução escrita do manual. */
+/* O guia (Guia de Normalização UNIP §2.6, p.13) pede identificação da
+ * ilustração acima e fonte abaixo, ambas em tamanho 10 e espaço simples,
+ * "respeitando as margens da ilustração": no exemplo dele as duas linhas
+ * começam no MESMO x, à esquerda, dentro da largura da imagem. A
+ * `.figura-moldura` já tem a largura da imagem; aqui só se alinha à esquerda,
+ * como o `meutemplate-unip.sty` (\raggedright). O DOCX diverge ao mostrar a
+ * identificação abaixo; prevalece a instrução escrita do manual. */
 html[data-perfil-documento="tcc-unip"] .legenda {
   font: var(--nota)/var(--nota-ent) var(--mancha-font);
   color: #000;
-  text-align: center;
+  text-align: left;
 }
 html[data-perfil-documento="tcc-unip"] .legenda .rotulo {
   font: inherit;
@@ -156,12 +160,12 @@ html[data-perfil-documento="tcc-unip"] .legenda .unip-fonte {
 html[data-perfil-documento="tcc-unip"] .legenda-unip-identificacao {
   display: block;
   margin: 0 0 2pt;
-  text-align: center;
+  text-align: left;
 }
 html[data-perfil-documento="tcc-unip"] .legenda-unip-fonte {
   display: block;
   margin: 2pt 0 0;
-  text-align: center;
+  text-align: left;
 }
 html[data-perfil-documento="tcc-unip"] .legenda-unip-fonte .credito:empty::before {
   content: 'Informe a fonte consultada (obrigatório)';
