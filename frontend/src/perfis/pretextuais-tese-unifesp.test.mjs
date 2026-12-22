@@ -179,3 +179,17 @@ test('a lista de abreviaturas, siglas e símbolos é viva, só leitura e sem "(o
   const todas = paginas.map((p) => p.paginaEspecial.html).join('');
   assert.doesNotMatch(todas, /opcional/i);
 });
+
+test('itálico em markdown vira <em> nos textos corridos (resumo, abstract, agradecimentos)', () => {
+  const dados = { resumoObjetivo: 'Avaliar o *software* X', abstractMethods: 'Used *R*', agradecimentos: 'Ao *grupo*', temAgradecimentos: true };
+  const html = (id) => gerar(dados).find((p) => p.id === id).paginaEspecial.html;
+  assert.match(html('resumo'), /<em>software<\/em>/);
+  assert.match(html('abstract'), /<em>R<\/em>/);
+  assert.match(html('agradecimentos'), /<em>grupo<\/em>/);
+});
+
+test('sem navegador o resumo fica numa folha só, sem atributos de parte', () => {
+  const ids = gerar({ resumoObjetivo: 'x'.repeat(5000) }).map((p) => p.id);
+  assert.equal(ids.filter((i) => i.startsWith('resumo')).length, 1);
+  assert.equal(/data-parte-pretextual/.test(gerar({}).find((p) => p.id === 'resumo').paginaEspecial.html), false);
+});

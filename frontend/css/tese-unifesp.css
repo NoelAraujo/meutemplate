@@ -667,3 +667,7 @@ html[data-perfil-documento="tese-unifesp"] .unifesp-declaracao-ia .par { text-in
   html[data-perfil-documento="tese-unifesp"] .paginas .papel:last-child { break-after: auto; }
 }
 }
+
+/* Parágrafo cortado pela folha: a última linha dele é justificada. */
+html[data-perfil-documento="tese-unifesp"] .unifesp-resumo .par-continua,
+html[data-perfil-documento="tese-unifesp"] .unifesp-texto-pretextual .par-continua { text-align-last: justify; }

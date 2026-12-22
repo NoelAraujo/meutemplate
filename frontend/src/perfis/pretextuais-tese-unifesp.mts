@@ -26,6 +26,7 @@ import type { RenderizarEntrada } from './entrada-de-lista.mts';
 import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, htmlCodigoLista as htmlCodigoListaComum, itemSumario as itemSumarioComum, texto } from './pretextuais-comum.mts';
 import { listaDeSiglasViva, listaDeSimbolosViva } from '../analise/siglas-revisao.mts';
 import { htmlMatematica } from '../matematica.ts';
+import { atributosDaParte, classeDaParte, dividirTextoIta } from './texto-em-folhas-ita.mts';
 
 export interface OpcoesTeseUnifesp {
   id?: string;
@@ -40,6 +41,7 @@ export interface OpcoesTeseUnifesp {
 export interface OpcoesEditavelUnifesp {
   unica?: boolean;
   tag?: string;
+  atributos?: string;
 }
 
 function editavel(
@@ -47,9 +49,58 @@ function editavel(
   campo: string,
   valor: unknown,
   placeholder = '',
-  { unica = false, tag = 'span' }: OpcoesEditavelUnifesp = {},
+  { unica = false, tag = 'span', atributos = '' }: OpcoesEditavelUnifesp = {},
 ): string {
-  return editavelComum(id, campo, valor, placeholder, { unica, tag });
+  return editavelComum(id, campo, valor, placeholder, {
+    unica, tag, atributos, aceitaItalico: true, camposComItalico: CAMPOS_COM_ITALICO,
+  });
+}
+
+/** Textos corridos: `*x*` vira itálico (o `\textit` da importação). */
+const CAMPOS_COM_ITALICO = new Set([
+  'resumoObjetivo', 'resumoMetodos', 'resumoResultados', 'resumoConclusao',
+  'abstractObjective', 'abstractMethods', 'abstractResults', 'abstractConclusion',
+  'agradecimentos', 'dedicatoria', 'declaracaoIA', 'declaracaoIANegativa',
+]);
+
+interface CampoCorrido { campo: string; valor: unknown; placeholder: string; rotulo?: string }
+
+/**
+ * Folhas de texto corrido: os campos saem em sequência e, quando não cabem na
+ * mancha (margem inferior de 20 mm), o campo que transborda continua numa folha
+ * nova. As partes levam `data-parte-pretextual` para o editor juntá-las ao
+ * gravar. O `fecho` (palavras-chave) acompanha a última parte do último campo.
+ */
+function folhasCorridas(id: unknown, { idBase, cabecalho, classes, campos, envolver, fecho = '', classeP = 'par' }: {
+  idBase: string; cabecalho: string; classes: string; campos: CampoCorrido[];
+  envolver: (corpo: string) => string; fecho?: string; classeP?: string;
+}): PaginaIta[] {
+  type Parte = { texto: string; separador: string };
+  const paragrafo = (c: CampoCorrido, parte: Parte, i: number, total: number, ultima: boolean): string => {
+    const cls = [classeP, classeDaParte(parte.texto, ultima)].filter(Boolean).join(' ');
+    const rotulo = i === 0 && c.rotulo ? `<b>${c.rotulo}:</b> ` : '';
+    return `<p class="${cls}">${rotulo}${editavel(id, c.campo, parte.texto, c.placeholder, { atributos: atributosDaParte(i, total, parte.separador) })}</p>`;
+  };
+  const folhas: string[] = [];
+  let atual = ''; // parágrafos já postos na folha em construção
+  campos.forEach((c, k) => {
+    const ultimoCampo = k === campos.length - 1;
+    const medir = (prefixo: string) => (parte: Parte, i: number, ultima: boolean) => ({
+      html: (folhas.length + i === 0 ? cabecalho : '') + envolver(
+        (i === 0 ? prefixo : '') + paragrafo(c, parte, i, i + (ultima ? 1 : 2), ultima) + (ultima && ultimoCampo ? fecho : '')),
+      classes: (folhas.length + i ? `${classes} continuacao` : classes),
+    });
+    const prefixo = atual;
+    const partes = dividirTextoIta({ texto: String(c.valor ?? ''), montar: medir(prefixo), margemInferiorMm: 20 });
+    partes.forEach((parte, i) => {
+      const ultima = i === partes.length - 1;
+      const p = paragrafo(c, parte, i, partes.length, ultima);
+      if (!ultima) { folhas.push((i === 0 ? prefixo : '') + p); atual = ''; } else atual = (i === 0 ? prefixo : '') + p;
+    });
+  });
+  folhas.push(atual + fecho);
+  return folhas.map((corpo, i) => pagina(i ? `${idBase}-${i + 1}` : idBase,
+    (i ? '' : cabecalho) + envolver(corpo), i ? `${classes} continuacao` : classes));
 }
 
 /**
@@ -132,21 +183,25 @@ const SECOES_RESUMO = [
   { campo: 'resumoConclusao', en: 'abstractConclusion', rotulo: 'Conclusões', rotuloEn: 'Conclusions' },
 ];
 
-function resumoEstruturado(id: unknown, dados: DadosIta, ingles: boolean, titulo: string): string {
-  const corpo = SECOES_RESUMO.map(({ campo, en, rotulo, rotuloEn }) => {
-    const chave = ingles ? en : campo;
+function resumoEstruturado(id: unknown, dados: DadosIta, ingles: boolean, titulo: string): PaginaIta[] {
+  const campos = SECOES_RESUMO.map(({ campo, en, rotulo, rotuloEn }) => {
     const nome = ingles ? rotuloEn : rotulo;
-    return `<p class="par"><b>${nome}:</b> ${editavel(id, chave, dados[chave], `${nome} do resumo`, { tag: 'span' })}</p>`;
-  }).join('');
+    return { campo: ingles ? en : campo, valor: dados[ingles ? en : campo], placeholder: `${nome} do resumo`, rotulo: nome };
+  });
   const campoChave = ingles ? 'keywords' : 'palavrasChave';
   const rotuloChave = ingles ? 'Keywords' : 'Palavras-chave';
-  return `<header class="capitulo capitulo-pos-textual"><span class="tit">${esc(titulo)}</span></header>`
-    + `<div class="unifesp-resumo">${corpo}`
-    + `<p class="par unifesp-palavras-chave"><b>${rotuloChave}:</b> ${editavel(id, campoChave, dados[campoChave], 'palavra-chave 1; palavra-chave 2', { unica: true })}</p></div>`;
+  return folhasCorridas(id, {
+    idBase: ingles ? 'abstract' : 'resumo',
+    cabecalho: `<header class="capitulo capitulo-pos-textual"><span class="tit">${esc(titulo)}</span></header>`,
+    classes: 'unifesp-resumo-pagina',
+    campos,
+    envolver: (corpo) => `<div class="unifesp-resumo">${corpo}</div>`,
+    fecho: `<p class="par unifesp-palavras-chave"><b>${rotuloChave}:</b> ${editavel(id, campoChave, dados[campoChave], 'palavra-chave 1; palavra-chave 2', { unica: true })}</p>`,
+  });
 }
 
 /** A declaração de uso de IA generativa, obrigatória (norma 4.1.10). */
-function declaracaoIA(id: unknown, dados: DadosIta): string {
+function declaracaoIA(id: unknown, dados: DadosIta): PaginaIta[] {
   const positiva = texto(dados.declaracaoIA)
     || 'Durante a elaboração deste trabalho, o(s) autor(es) utilizou(aram) a ferramenta '
     + '[nome e versão, ex.: ChatGPT-4o, OpenAI] com a finalidade de [tarefa, ex.: revisão de '
@@ -154,11 +209,16 @@ function declaracaoIA(id: unknown, dados: DadosIta): string {
     + 'revisou(aram) e editou(aram) o conteúdo conforme necessário e assume(m) integral '
     + 'responsabilidade pelo conteúdo do trabalho.';
   const negativa = 'Os autores declaram que não utilizaram ferramentas de IAG na elaboração deste trabalho.';
-  return `<header class="capitulo capitulo-pos-textual"><span class="tit">Declaração sobre o uso de Inteligência Artificial Generativa</span></header>`
-    + `<div class="unifesp-texto-pretextual">`
-    + `<p class="par">${editavel(id, 'declaracaoIA', positiva, 'Declaração de uso de IAG', { tag: 'span' })}</p>`
-    + `<p class="par">${editavel(id, 'declaracaoIANegativa', negativa, 'Declaração negativa', { tag: 'span' })}</p>`
-    + '</div>';
+  return folhasCorridas(id, {
+    idBase: 'declaracao-ia',
+    cabecalho: `<header class="capitulo capitulo-pos-textual"><span class="tit">Declaração sobre o uso de Inteligência Artificial Generativa</span></header>`,
+    classes: 'unifesp-declaracao-ia',
+    campos: [
+      { campo: 'declaracaoIA', valor: positiva, placeholder: 'Declaração de uso de IAG' },
+      { campo: 'declaracaoIANegativa', valor: negativa, placeholder: 'Declaração negativa' },
+    ],
+    envolver: (corpo) => `<div class="unifesp-texto-pretextual">${corpo}</div>`,
+  });
 }
 
 
@@ -319,15 +379,18 @@ export function gerarPaginasPretextuaisTeseUnifesp({
       'unifesp-dedicatoria'));
   }
   if (dados.temAgradecimentos === true) {
-    paginas.push(pagina('agradecimentos',
-      `<header class="capitulo capitulo-pos-textual"><span class="tit">Agradecimentos</span></header>`
-      + `<div class="unifesp-texto-pretextual"><p class="par">${editavel(id, 'agradecimentos', dados.agradecimentos, 'Agradecimentos — cite a fonte de fomento e o número do processo, quando houver.', { tag: 'span' })}</p></div>`,
-      'unifesp-agradecimentos'));
+    paginas.push(...folhasCorridas(id, {
+      idBase: 'agradecimentos',
+      cabecalho: `<header class="capitulo capitulo-pos-textual"><span class="tit">Agradecimentos</span></header>`,
+      classes: 'unifesp-agradecimentos',
+      campos: [{ campo: 'agradecimentos', valor: dados.agradecimentos, placeholder: 'Agradecimentos — cite a fonte de fomento e o número do processo, quando houver.' }],
+      envolver: (corpo) => `<div class="unifesp-texto-pretextual">${corpo}</div>`,
+    }));
   }
   // A declaração de IAG é OBRIGATÓRIA (4.1.10), mas o autor pode não ter usado
   // IAG — por isso a folha sai por padrão e traz as duas declarações.
   if (dados.temDeclaracaoIA !== false) {
-    paginas.push(pagina('declaracao-ia', declaracaoIA(id, dados), 'unifesp-declaracao-ia'));
+    paginas.push(...declaracaoIA(id, dados));
   }
   if (dados.temEpigrafe === true) {
     // "entre aspas, com indicação de autoria, na metade inferior da página e
@@ -339,8 +402,8 @@ export function gerarPaginasPretextuaisTeseUnifesp({
   }
 
   // --- 4.1.12 e 4.1.13: resumo e abstract ESTRUTURADOS ----------------------
-  paginas.push(pagina('resumo', resumoEstruturado(id, dados, false, 'Resumo'), 'unifesp-resumo-pagina'));
-  paginas.push(pagina('abstract', resumoEstruturado(id, dados, true, 'Abstract'), 'unifesp-resumo-pagina'));
+  paginas.push(...resumoEstruturado(id, dados, false, 'Resumo'));
+  paginas.push(...resumoEstruturado(id, dados, true, 'Abstract'));
 
   // --- 4.1.14 Sumário -------------------------------------------------------
   const entradasSumario = blocks
