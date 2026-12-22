@@ -256,11 +256,22 @@ html[data-perfil-documento="tcc-unip"] .unip-pontilhado {
   border-bottom: 1px dotted currentColor;
 }
 html[data-perfil-documento="tcc-unip"] .unip-lista-pagina { flex: 0 0 auto; }
-/* As ENTRADAS das listas de figuras/tabelas começam 1,5 em depois da mancha e as
- * do sumário não: o `configurações.tex` zera o `\cftsecindent` (todos os níveis
- * do sumário) e deixa o recuo padrão do `\@dottedtocline` para figura e tabela.
- * Medido no `main.pdf` compilado: lista em 36,33 mm, sumário em 30,00 mm. */
-html[data-perfil-documento="tcc-unip"] .unip-lista-recuada { padding-left: 1.5em; }
+/* Listas de ilustrações e de tabelas como o Guia de Normalização UNIP
+ * (3.2.1.10–11, p.26): "Figura 1 – Título" a partir da margem, a 2ª linha sob o
+ * título, SEM pontilhado e com a página na última linha da entrada. O
+ * pontilhado continua no sumário (p.28). A coluna do indicativo cabe
+ * "Quadro 10 –" e cresce se precisar. */
+html[data-perfil-documento="tcc-unip"] .unip-lista-ilustracoes .unip-lista-numero {
+  flex: 0 0 auto;
+  min-width: 5.6em;
+  padding-right: .3em;
+  box-sizing: border-box;
+}
+html[data-perfil-documento="tcc-unip"] .unip-lista-ilustracoes .unip-pontilhado { border-bottom: 0; }
+html[data-perfil-documento="tcc-unip"] .unip-lista-ilustracoes .unip-lista-pagina {
+  align-self: last baseline;
+  padding-left: 1em;
+}
 
 /* Mesmo HTML acadêmico para equações; números usam a fonte institucional. */
 html[data-perfil-documento="tcc-unip"] .mat-num {

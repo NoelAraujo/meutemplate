@@ -83,6 +83,32 @@
   \renewcommand{\chapterhead}[2]{\cleardoublepage\mtoTituloPrimario{##2}}%
   \renewcommand{\mtoQuebraPos}{\cleardoublepage}}
 
+% Listas de ilustrações e de tabelas como o Guia de Normalização UNIP
+% (3.2.1.10-11, p.26) e a folha (`.unip-lista-ilustracoes` do tcc-unip.css):
+% "Figura 1 – Título" a partir da margem, 2ª linha sob o título, sem pontilhado,
+% página à direita. Títulos sem indicativo centralizados (guia §2.3). O sumário
+% mantém o pontilhado (p.28).
+\RequirePackage{tocloft}
+\renewcommand{\cftloftitlefont}{\hfill\normalsize\bfseries}
+\renewcommand{\cftafterloftitle}{\hfill}
+\renewcommand{\cftlottitlefont}{\hfill\normalsize\bfseries}
+\renewcommand{\cftafterlottitle}{\hfill}
+\renewcommand{\cfttoctitlefont}{\hfill\normalsize\bfseries}
+\renewcommand{\cftaftertoctitle}{\hfill}
+\setlength{\cftfigindent}{0pt}
+\setlength{\cfttabindent}{0pt}
+\renewcommand{\cftfigpresnum}{Figura~}
+\renewcommand{\cftfigaftersnum}{~--}
+\renewcommand{\cfttabpresnum}{Tabela~}
+\renewcommand{\cfttabaftersnum}{~--}
+\renewcommand{\cftfigdotsep}{\cftnodots}
+\renewcommand{\cfttabdotsep}{\cftnodots}
+% A coluna do indicativo cabe "Tabela 10 –" no corpo do texto (como o
+% `min-width` da folha); medida depois que a fonte do documento está escolhida.
+\AtBeginDocument{%
+  \settowidth{\cftfignumwidth}{\cftfigpresnum 10\cftfigaftersnum\quad}%
+  \settowidth{\cfttabnumwidth}{\cfttabpresnum 10\cfttabaftersnum\quad}}
+
 % Títulos das listas e do sumário como a folha os escreve.
 \addto\captionsbrazil{%
   \renewcommand{\listfigurename}{LISTA DE ILUSTRAÇÕES}%

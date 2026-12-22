@@ -464,21 +464,22 @@ export function gerarPaginasPretextuaisUnip({ id = '', blocks = [], dados = {}, 
   const tabelas: EntradaListaUnip[] = [];
   for (const bloco of blocks) {
     const legenda = texto(bloco.dados?.legenda);
-    // O indicativo ("Figura 1.") vai para a COLUNA própria, e a legenda para o
-    // texto: é o que o template compila (p.7: "Figura 1." em 36,33 mm e o título
-    // em 57,41 mm) e o que o `.unip-lista-numero` estiliza com 5 em.
+    // O indicativo ("Figura 1 –") vai para a COLUNA própria e a legenda para o
+    // texto, como no exemplo do Guia de Normalização UNIP (3.2.1.10, p.26):
+    // "Gráfico 1 – Título", a 2ª linha sob o título. O template LaTeX antigo
+    // escrevia "Figura 1." — o manual prevalece.
     const semRotulo = (valor: unknown, rotulo: string): string => String(valor || '').replace(new RegExp(`^${rotulo}\\s*`, 'u'), '');
-    if (bloco.tipo === 'figura' && legenda) figuras.push({ numero: `Figura ${semRotulo(numeros.get(bloco.id), 'Figura')}.`, texto: legenda, ref: bloco.id });
+    if (bloco.tipo === 'figura' && legenda) figuras.push({ numero: `Figura ${semRotulo(numeros.get(bloco.id), 'Figura')} –`, texto: legenda, ref: bloco.id });
     if ((bloco.tipo === 'tabela' || bloco.tipo === 'cronograma') && legenda) {
       const nome = bloco.dados?.tipoTabela === 'quadro' ? 'Quadro' : 'Tabela';
-      tabelas.push({ numero: `${nome} ${semRotulo(numeros.get(bloco.id), nome)}.`, texto: legenda, ref: bloco.id });
+      tabelas.push({ numero: `${nome} ${semRotulo(numeros.get(bloco.id), nome)} –`, texto: legenda, ref: bloco.id });
     }
   }
-  // `unip-lista-recuada`: as entradas das listas começam 1,5 em depois da mancha
-  // (o `\@dottedtocline` do artigo), e as do sumário não — o `configurações.tex`
-  // zera só o `\cftsecindent`.
-  if (dados.temListaFiguras) paginas.push(...paginasLista('lista-de-ilustracoes', 'LISTA DE ILUSTRAÇÕES', figuras, 'unip-lista unip-lista-recuada'));
-  if (dados.temListaTabelas) paginas.push(...paginasLista('lista-de-tabelas', 'LISTA DE TABELAS', tabelas, 'unip-lista unip-lista-recuada'));
+  // `unip-lista-ilustracoes`: no guia (p.26) as entradas começam na margem,
+  // sem pontilhado, e a página fica na última linha da entrada. O sumário
+  // (p.28) é que leva pontilhado.
+  if (dados.temListaFiguras) paginas.push(...paginasLista('lista-de-ilustracoes', 'LISTA DE ILUSTRAÇÕES', figuras, 'unip-lista unip-lista-ilustracoes'));
+  if (dados.temListaTabelas) paginas.push(...paginasLista('lista-de-tabelas', 'LISTA DE TABELAS', tabelas, 'unip-lista unip-lista-ilustracoes'));
   for (const [chave, titulo] of [
     ['abreviaturas', 'LISTA DE ABREVIATURAS'],
     ['siglas', 'LISTA DE SIGLAS'],

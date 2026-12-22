@@ -53,14 +53,16 @@ test('as listas e o sumário da UNIP saem com as classes medidas no template', (
 
   // O título da lista é o `\cftloftitlefont`: negrito e centrado.
   assert.match(html('lista-de-ilustracoes'), /<h1 class="unip-lista-titulo">LISTA DE ILUSTRAÇÕES<\/h1>/);
-  // As ENTRADAS das listas começam 1,5 em depois da mancha (o `\@dottedtocline`);
-  // as do sumário, não — o `configurações.tex` zera só o `\cftsecindent`.
-  assert.match(html('lista-de-ilustracoes'), /<ul class="unip-lista unip-lista-recuada">/);
+  // Listas de ilustrações/tabelas como o guia (p.26): na margem, sem pontilhado
+  // (o CSS de `unip-lista-ilustracoes`); o sumário (p.28) tem o seu.
+  assert.match(html('lista-de-ilustracoes'), /<ul class="unip-lista unip-lista-ilustracoes">/);
+  assert.match(html('lista-de-tabelas'), /<ul class="unip-lista unip-lista-ilustracoes">/);
   assert.match(html('sumario'), /<ul class="unip-lista unip-lista-sumario">/);
-  // O indicativo vai para a COLUNA, separado do texto — na lista ("Figura 1.") e
-  // no sumário ("1").
+  // O indicativo vai para a COLUNA, separado do texto — na lista ("Figura 1 –",
+  // com travessão, como o guia) e no sumário ("1").
   assert.match(html('lista-de-ilustracoes'),
-    /<span class="unip-lista-numero">Figura 1\.<\/span><span class="unip-lista-texto">Pikachu na Turquia<\/span>/);
+    /<span class="unip-lista-numero">Figura 1 –<\/span><span class="unip-lista-texto">Pikachu na Turquia<\/span>/);
+  assert.match(html('lista-de-tabelas'), /<span class="unip-lista-numero">Tabela 1 –<\/span>/);
   assert.match(html('sumario'),
     /<span class="unip-lista-numero">1<\/span><span class="unip-lista-texto">Introdução<\/span>/);
   // O pontilhado e o gancho da página, nas duas.
