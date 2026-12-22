@@ -483,6 +483,9 @@ html[data-perfil-documento="usp-ifsc-en"] .usp-titulo-pagina {
 }
 html[data-perfil-documento="usp-ifsc"] .usp-texto,
 html[data-perfil-documento="usp-ifsc-en"] .usp-texto { text-indent: 0; margin: 0; text-align: justify; }
+/* Texto partido entre folhas: a última linha antes do corte fica justificada. */
+html[data-perfil-documento="usp-ifsc"] .usp-texto.par-continua,
+html[data-perfil-documento="usp-ifsc-en"] .usp-texto.par-continua { text-align-last: justify; }
 /* A folha de resumo abre com a REFERÊNCIA do trabalho (medido: logo abaixo do
  * título, antes do texto do resumo). */
 html[data-perfil-documento="usp-ifsc"] .usp-referencia,

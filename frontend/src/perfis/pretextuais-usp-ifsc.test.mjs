@@ -283,3 +283,15 @@ test('um capítulo com marcador abre o apêndice B, e os blocos apontam para o g
   assert.equal(paginas[1].grupo, 'capB');
   assert.equal(paginas[1].blocoId, 'capB');
 });
+
+test('resumo e agradecimentos renderizam *itálico*; sem navegador ficam numa folha só', () => {
+  const dados = { ...DADOS, temAgradecimentos: true, resumo: 'Um *software* novo.', agradecimentos: 'Obrigado ao *grupo*.', dedicatoria: 'Para *todos*', temDedicatoria: true };
+  const paginas = gerarPaginasPretextuaisUspIfsc({ id: 'b1', dados, blocks: [], numeros: new Map(), ingles: false });
+  const html = (id) => paginas.filter((p) => p.id === id || p.id.startsWith(`${id}-`)).map((p) => p.html).join('');
+  assert.equal(paginas.filter((p) => p.id.startsWith('resumo')).length, 1);
+  assert.match(html('resumo'), /<(i|em)\b[^>]*>software<\/(i|em)>/);
+  assert.doesNotMatch(html('resumo'), /\*software\*/);
+  assert.match(html('agradecimentos'), /<(i|em)\b[^>]*>grupo<\/(i|em)>/);
+  assert.match(html('dedicatoria'), /<(i|em)\b[^>]*>todos<\/(i|em)>/);
+  assert.doesNotMatch(html('resumo'), /data-parte-pretextual/);
+});

@@ -38,6 +38,7 @@ import { entradasListasIta, listaOpcionalAtiva, normalizarAutores } from './pret
 import { listaDeSiglasViva, listaDeSimbolosViva } from '../analise/siglas-revisao.mts';
 import { htmlMatematica } from '../matematica.ts';
 import type { BlocoIta, PaginaIta } from './pretextuais-ita.mts';
+import { atributosDaParte, classeDaParte, dividirTextoIta } from './texto-em-folhas-ita.mts';
 import { dividirListaIta } from './pretextuais-ita-listas.mts';
 import type { RenderizarEntrada } from './entrada-de-lista.mts';
 import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, htmlCodigoLista, itemSumario as itemSumarioComum, texto } from './pretextuais-comum.mts';
@@ -58,7 +59,12 @@ interface OpcoesEditavel {
   /** Campo de uma linha só (nome, ano, cidade): não aceita quebra. */
   unica?: boolean;
   tag?: string;
+  /** Atributos do campo partido em folhas (`atributosDaParte`). */
+  atributos?: string;
 }
+
+/** Campos de texto corrido que aceitam `*itálico*`. */
+const CAMPOS_COM_ITALICO = new Set(['resumo', 'abstract', 'agradecimentos', 'dedicatoria']);
 
 /**
  * Um campo editável NA PRÓPRIA FOLHA — o mesmo contrato dos outros perfis: o
@@ -68,9 +74,11 @@ interface OpcoesEditavel {
  * dizia "edite diretamente nas folhas" sem haver folha editável.
  */
 function editavel(
-  id: unknown, campo: string, valor: unknown, placeholder = '', { unica = false, tag = 'span' }: OpcoesEditavel = {},
+  id: unknown, campo: string, valor: unknown, placeholder = '', { unica = false, tag = 'span', atributos = '' }: OpcoesEditavel = {},
 ): string {
-  return editavelComum(id, campo, valor, placeholder, { unica, tag });
+  return editavelComum(id, campo, valor, placeholder, {
+    unica, tag, atributos, aceitaItalico: true, camposComItalico: CAMPOS_COM_ITALICO,
+  });
 }
 
 /**
@@ -327,16 +335,37 @@ export function gerarPaginasPretextuaisUspIfsc({
     + '</div>',
     'pagina-pretextual usp-aprovacao', { paridadeAlvo: 'impar' }));
 
+  // Texto corrido que não cabe numa folha continua em outra (medido no papel; sem
+  // navegador fica uma folha só). O título e a referência só abrem a primeira; o
+  // fecho (palavras-chave) só fecha a última.
+  const folhasDeTexto = (
+    campo: string, valor: unknown, dica: string, titulo: string, classe: string,
+    abertura = '', fecho = '',
+  ): PaginaIta[] => {
+    const montar = ({ texto: trecho, separador }: { texto: string; separador: string }, i: number, ultima: boolean, total = i + (ultima ? 1 : 2)) => ({
+      html: (i ? '' : `<h1 class="usp-titulo-pagina">${titulo}</h1>${abertura}`)
+        + `<div class="par usp-texto ${classeDaParte(trecho, ultima)}">${editavel(id, campo, trecho, dica, { atributos: atributosDaParte(i, total, separador) })}</div>`
+        + (ultima ? fecho : ''),
+      classes: `pagina-pretextual ${classe}${i ? ' continuacao' : ''}`,
+    });
+    const partes = dividirTextoIta({
+      texto: texto(valor), montar, margemInferiorMm: 20, seletor: '.usp-texto, .usp-palavras-chave',
+    });
+    return partes.map((parte, i) => {
+      const { html, classes } = montar(parte, i, i === partes.length - 1, partes.length);
+      return pagina(i ? `${campo}-${i + 1}` : campo, html, classes, i ? {} : { paridadeAlvo: 'impar' });
+    });
+  };
+
   if (dados.temDedicatoria === true) {
     paginas.push(pagina('dedicatoria',
       `<div class="par usp-dedicatoria">${editavel(id, 'dedicatoria', dados.dedicatoria, 'Dedicatória')}</div>`,
       'pagina-pretextual usp-dedicatoria', { paridadeAlvo: 'impar' }));
   }
   if (dados.temAgradecimentos === true) {
-    paginas.push(pagina('agradecimentos',
-      `<h1 class="usp-titulo-pagina">${R.agradecimentos}</h1>`
-      + `<div class="par usp-texto">${editavel(id, 'agradecimentos', dados.agradecimentos, 'Agradecimentos — cite a fonte de fomento e o número do processo, quando houver.')}</div>`,
-      'pagina-pretextual usp-agradecimentos', { paridadeAlvo: 'impar' }));
+    paginas.push(...folhasDeTexto('agradecimentos', dados.agradecimentos,
+      'Agradecimentos — cite a fonte de fomento e o número do processo, quando houver.',
+      R.agradecimentos, 'usp-agradecimentos'));
   }
   if (dados.temEpigrafe === true) {
     paginas.push(pagina('epigrafe',
@@ -361,21 +390,21 @@ export function gerarPaginasPretextuaisUspIfsc({
       + `${esc(texto(dados.fichaPaginas) || '00')} p. ${esc(tipo)} (${esc(tituloObtido)}) - `
       + `${esc(unidade)}, ${esc(universidade)}, ${esc(local)}, ${esc(ano)}.`;
   };
-  const folhaResumo = (chave: 'resumo' | 'abstract') => pagina(chave,
-    `<h1 class="usp-titulo-pagina">${R[chave]}</h1>`
-    + `<div class="par usp-referencia">${chave === 'resumo'
-      ? referencia(tipoTrabalho, texto(dados.titulo) || titulo)
-      : referencia(tipoTrabalhoIngles, texto(dados.tituloIngles) || titulo)}</div>`
-    + `<div class="par usp-texto">${editavel(id, chave, dados[chave], chave === 'resumo'
+  const folhaResumo = (chave: 'resumo' | 'abstract'): PaginaIta[] => {
+    const campoPalavras = chave === 'resumo' ? 'palavrasChave' : 'keywords';
+    return folhasDeTexto(chave, dados[chave], chave === 'resumo'
       ? 'Resumo do trabalho: objetivo, método, resultados e conclusões.'
-      : 'Abstract: objective, method, results and conclusions.')}</div>`
-    + `<div class="par usp-palavras-chave">${R.palavrasChave}: ${editavel(id, chave === 'resumo' ? 'palavrasChave' : 'keywords', dados[chave === 'resumo' ? 'palavrasChave' : 'keywords'], chave === 'resumo'
+      : 'Abstract: objective, method, results and conclusions.', R[chave], `usp-${chave}`,
+    `<div class="par usp-referencia">${chave === 'resumo'
+      ? referencia(tipoTrabalho, texto(dados.titulo) || titulo)
+      : referencia(tipoTrabalhoIngles, texto(dados.tituloIngles) || titulo)}</div>`,
+    `<div class="par usp-palavras-chave">${R.palavrasChave}: ${editavel(id, campoPalavras, dados[campoPalavras], chave === 'resumo'
       ? 'palavra-chave 1. palavra-chave 2.'
-      : 'keyword 1. keyword 2.')}</div>`,
-    `pagina-pretextual usp-${chave}`, { paridadeAlvo: 'impar' });
+      : 'keyword 1. keyword 2.')}</div>`);
+  };
   // Em INGLÊS o abstract precede o resumo (o modelo avisa em maiúsculas).
-  if (ingles) { paginas.push(folhaResumo('abstract'), folhaResumo('resumo')); }
-  else { paginas.push(folhaResumo('resumo'), folhaResumo('abstract')); }
+  if (ingles) { paginas.push(...folhaResumo('abstract'), ...folhaResumo('resumo')); }
+  else { paginas.push(...folhaResumo('resumo'), ...folhaResumo('abstract')); }
 
   // --- listas -------------------------------------------------------------
   // `entradasListasIta` lê as siglas do campo `siglas` (o nome do ITA); o bloco
