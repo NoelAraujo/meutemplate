@@ -82,10 +82,12 @@ test('o exemplo de atividades não tem erro de schema em nenhuma linha', () => {
 test('o exemplo de atividades tem item próprio no menu Documento e ícone no ribbon', () => {
   const documento = MENUS.find(({ id }) => id === 'menu-documento');
   assert.ok(documento);
-  const item = documento.itens.find((entrada) => typeof entrada === 'object' && entrada.id === 'exemplo-atividades');
+  // Os exemplos moram no submenu "Exemplos" do menu Documento.
+  const entradas = documento.itens.flatMap((entrada) => (typeof entrada === 'object' && Array.isArray(entrada.itens) ? entrada.itens : [entrada]));
+  const item = entradas.find((entrada) => typeof entrada === 'object' && entrada.id === 'exemplo-atividades');
   assert.ok(item, 'falta o item de exemplo de atividades no menu Documento');
-  assert.equal(item.rotulo, 'Carregar Exemplo de atividades');
+  assert.equal(item.rotulo, 'Exemplo de atividades');
   assert.ok(ALVOS_MAPEADOS.includes('#exemplo-atividades'));
   // O exemplo TG ITA continua no menu.
-  assert.ok(documento.itens.some((entrada) => typeof entrada === 'object' && entrada.id === 'exemplo'));
+  assert.ok(entradas.some((entrada) => typeof entrada === 'object' && entrada.id === 'exemplo'));
 });
