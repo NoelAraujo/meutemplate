@@ -263,6 +263,8 @@ html[data-perfil-documento="tese-ita"] :is(.par, .par-literal) + :is(.par, .par-
   margin-top: var(--ita-parskip);
 }
 html[data-perfil-documento="tese-ita"] .par-literal { text-indent: 0; }
+/* Parágrafo partido pela folha (resumo/abstract longos): a última linha antes do corte é justificada. */
+html[data-perfil-documento="tese-ita"] .par-continua { text-align-last: justify; }
 /* book.cls itemize: \leftmargin 2,5em com o marcador em \textbullet. MEDIDO
  * em tese.pdf p.14: o marcador começa a 6,2 mm da margem. */
 /* O marcador do itemize cai a 6,2 mm da margem (medido em tese.pdf p.14):
