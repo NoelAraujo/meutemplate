@@ -37,6 +37,16 @@
  :root[data-bancada="sim"] .app>.trilho-foco{border:1px solid var(--editor-border);border-radius:var(--editor-raio-cards) 0 0 var(--editor-raio-cards)}
  :root[data-bancada="sim"][data-painel-esq="recolhido"] .app>.trilho-foco{border-radius:var(--editor-raio-cards);border-right:1px solid var(--editor-border)}
  :root[data-bancada="sim"] .app>.painel-esq{border:1px solid var(--editor-border);border-left:0;border-radius:0 var(--editor-raio-cards) var(--editor-raio-cards) 0}
+ /* A barra de rolagem termina antes da curva: o trilho recua o raio (que é configurável) em cima e
+    embaixo. Só dá com ::-webkit-scrollbar (Chromium/Safari), que exige soltar scrollbar-width/-color;
+    no Firefox fica a barra fina padrão. */
+ @supports selector(::-webkit-scrollbar){
+  :root[data-bancada="sim"] .app>.painel-esq{scrollbar-width:auto;scrollbar-color:auto}
+  :root[data-bancada="sim"] .app>.painel-esq::-webkit-scrollbar{width:10px}
+  :root[data-bancada="sim"] .app>.painel-esq::-webkit-scrollbar-track{background:transparent;margin-block:var(--editor-raio-cards)}
+  :root[data-bancada="sim"] .app>.painel-esq::-webkit-scrollbar-thumb{background:var(--ui-linha-forte,#c8ced6);background-clip:padding-box;border:3px solid transparent;border-radius:999px}
+  :root[data-bancada="sim"] .app>.painel-esq::-webkit-scrollbar-thumb:hover{background-color:var(--editor-muted,#8a93a0)}
+ }
  :root[data-bancada="sim"] .app>.area{padding-top:16px}
  :root[data-bancada="sim"] .app{transition:grid-template-columns var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),grid-template-rows var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease)}
  :root[data-bancada="sim"] .app>.trilho-foco{grid-area:1 / 1 / span 2}
