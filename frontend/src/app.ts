@@ -56,6 +56,7 @@ import type { DocumentoSerializavel } from './projeto.mts';
 import type { BlocoEstado } from './state.ts';
 import { inicializarMidia } from './ui/midia.ts';
 import { instalarColarExterno } from './ui/colar-externo.mts';
+import { instalarRevelarPaginaOpcional } from './ui/revelar-pagina-opcional.mts';
 import { criarGeradorDeFiguras } from './ui/figura-gerador-painel.ts';
 import { ORIGEM_LOCAL, meta as metaCola } from './cola/doc.ts';
 import { definirModoColaborativo, noModoColaborativo } from './cola/modo.ts';
@@ -1382,6 +1383,7 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
     });
     // Colar tabela (Excel/Sheets/CSV) e imagem direto na folha (O2.6)
     instalarColarExterno({ paginas: elPaginas, st, renderizar, guardarImagem: imagens.guardarImagem, avisoRapido });
+    instalarRevelarPaginaOpcional(elPaginas);
     // Gerador de figuras de nuvem: busca no catálogo, chama a capacidade e
     // insere o resultado como bloco Figura. Em self-host o backend fecha
     // `/api/cloud/v1/*` e o painel só avisa — o editor segue completo.
