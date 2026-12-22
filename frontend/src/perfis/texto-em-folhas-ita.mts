@@ -10,8 +10,6 @@
 // Sem navegador (testes, exportação) nada é medido: fica tudo numa folha.
 // ============================================================================
 
-/** Margem inferior das folhas do ITA, em px. */
-const MARGEM_INFERIOR = 20 * 96 / 25.4;
 /** Sobra mínima na folha seguinte: evita levar só uma ou duas palavras. */
 const SOBRA_MINIMA = 80;
 
@@ -58,17 +56,22 @@ export interface ParteDoTexto { texto: string; separador: string }
  * Divide um texto longo em folhas. `montar` devolve o HTML da folha com aquele
  * trecho; `ultima` diz se ela leva o fecho (as palavras-chave).
  */
-export function dividirTextoIta({ texto, montar }: {
+export function dividirTextoIta({ texto, montar, margemInferiorMm = 20, seletor = 'p' }: {
   texto: string;
   montar: (parte: ParteDoTexto, indice: number, ultima: boolean) => { html: string; classes: string };
+  /** Margem inferior do papel do perfil (o ITA e a ABNT usam 20 mm). */
+  margemInferiorMm?: number;
+  /** O que precisa caber acima da margem (parágrafos, por padrão). */
+  seletor?: string;
 }): ParteDoTexto[] {
+  const margemInferior = margemInferiorMm * 96 / 25.4;
   const inteiro = [{ texto, separador: '' }];
   if (typeof globalThis.document?.body?.append !== 'function') return inteiro;
   const folha = montar(inteiro[0], 0, true);
-  return lembrar(`${folha.classes}|${folha.html}`, () => comPapel(
+  return lembrar(`${margemInferiorMm}|${seletor}|${folha.classes}|${folha.html}`, () => comPapel(
     (article, papel) => {
-      const fim = papel.getBoundingClientRect().bottom - MARGEM_INFERIOR + .5;
-      return [...article.querySelectorAll('p')].every((p) => p.getBoundingClientRect().bottom <= fim);
+      const fim = papel.getBoundingClientRect().bottom - margemInferior + .5;
+      return [...article.querySelectorAll(seletor)].every((el) => el.getBoundingClientRect().bottom <= fim);
     },
     (cabe) => {
       const serve = (parte: ParteDoTexto, indice: number, ultima: boolean): boolean => {
