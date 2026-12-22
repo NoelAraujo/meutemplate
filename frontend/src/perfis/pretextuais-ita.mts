@@ -155,6 +155,14 @@ export function margensDosIndicativos(itens: Array<{ tipo?: string; numero: stri
 function arredondar(valor: number): number {
   return Math.round(valor * 100) / 100;
 }
+/** Descrição de sigla/símbolo/errata: `$…$` vira matemática renderizada (como o código ao lado). */
+function htmlDescricaoLista(valor: unknown): string {
+  try {
+    return htmlCodigoListaComum(valor, 'simbolos', htmlMatematica);
+  } catch {
+    return esc(valor);
+  }
+}
 function htmlCodigoLista(valor: unknown, campo: string): string {
   try {
     return htmlCodigoListaComum(valor, campo, htmlMatematica);
@@ -182,7 +190,7 @@ function linhasDaTabelaLista(id: unknown, campo: string, conteudo: unknown, dado
   if (!linhasConteudo.length) linhasConteudo.push(['', '']);
   const linhas = linhasConteudo.map(([codigo, descricao], indice) => (
     `<tr><td data-id="${esc(id)}" data-campo="${campo}.${indice}.codigo" aria-label="${nome} ${indice + 1}" contenteditable="true" spellcheck="false">${htmlCodigoLista(codigo, campo)}</td>`
-      + `<td data-id="${esc(id)}" data-campo="${campo}.${indice}.descricao" aria-label="Descrição do ${nome} ${indice + 1}" contenteditable="true" spellcheck="false">${esc(descricao)}</td></tr>`
+      + `<td data-id="${esc(id)}" data-campo="${campo}.${indice}.descricao" aria-label="Descrição do ${nome} ${indice + 1}" contenteditable="true" spellcheck="false">${htmlDescricaoLista(descricao)}</td></tr>`
   ));
   const larguraSimbolos = Math.min(50, Math.max(8, Number(dados.larguraColunaSimbolosMm) || 12.5));
   const fonteSiglas = Math.min(20, Math.max(8, Number(dados.tamanhoFonteSiglasPt) || 12));

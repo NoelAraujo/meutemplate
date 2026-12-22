@@ -217,6 +217,14 @@ function paginasLista(
   ));
 }
 
+/** Descrição de sigla/símbolo/errata: `$…$` vira matemática renderizada (como o código ao lado). */
+function htmlDescricaoLista(valor: unknown): string {
+  try {
+    return htmlCodigoListaComum(valor, 'simbolos', htmlMatematica);
+  } catch {
+    return esc(valor);
+  }
+}
 function htmlCodigoLista(valor: unknown, campo: string): string {
   return htmlCodigoListaComum(valor, campo, htmlMatematica);
 }
@@ -231,7 +239,7 @@ function linhasDaTabelaListaUnip(id: string, campo: string, conteudo: unknown): 
   if (!itens.length) itens.push(['', '']);
   const linhas = itens.map(([codigo, descricao], indice) => `<tr>`
     + `<td data-id="${esc(id)}" data-campo="${campo}.${indice}.codigo" aria-label="${nome} ${indice + 1}" contenteditable="true" spellcheck="false">${htmlCodigoLista(codigo, campo)}</td>`
-    + `<td data-id="${esc(id)}" data-campo="${campo}.${indice}.descricao" aria-label="Descrição de ${nome} ${indice + 1}" contenteditable="true" spellcheck="false">${esc(descricao)}</td>`
+    + `<td data-id="${esc(id)}" data-campo="${campo}.${indice}.descricao" aria-label="Descrição de ${nome} ${indice + 1}" contenteditable="true" spellcheck="false">${htmlDescricaoLista(descricao)}</td>`
     + '</tr>');
   return {
     nome, linhas, classeTabela: `tabela-lista-unip ${campo}`,
