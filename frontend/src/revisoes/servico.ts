@@ -3,8 +3,12 @@ import { Y } from '../../vendor/cola/cola.mjs';
 import { textoDe, ORIGEM_LOCAL } from '../cola/doc.ts';
 import type { BlocoEstado } from '../state.ts';
 import type { ColaDoc } from '../../vendor/cola/cola.mjs';
-import { criarRevisao, reancorarRevisao, aplicarRevisao } from './modelo.mts';
-import type { Revisao, AutorRevisao, EntradaRevisao, RespostaRevisao } from './modelo.mts';
+import { criarRevisao, criarRevisaoBloco, reancorarRevisao, aplicarRevisao, anexarAudio, removerAudio, definirPrioridade } from './modelo.mts';
+import type { Revisao, AutorRevisao, EntradaRevisao, RespostaRevisao, PrioridadeRevisao, AnexoAudio } from './modelo.mts';
+import { aplicarCarimboBloco, aplicarCarimboTrecho, type Carimbo, CARIMBOS_PADRAO } from './carimbos.mts';
+import { aprovarCapitulo as criarSelo, estadosPorCapitulo, type EstadoAprovacao } from './aprovacao.mts';
+import { criarRodada, proximoNumeroRodada, type AlvoRodada, type Rodada } from './rodada.mts';
+import { CHAVE_SELO, PREFIXO_RODADA, ehCapitulo, hashesPorCapitulo, lerRodadasDoDoc, lerSelos } from './capitulo.mts';
 
 const PREFIXO = '_revisao_';
 const PREFIXO_RESPOSTA = '_revisaoResposta_';
@@ -51,6 +55,7 @@ export function criarServicoRevisoes(deps: DepsServicoRevisoes = {}) {
       && (valor as RespostaRevisao).revisaoId === id)
     .map(([, valor]) => valor as RespostaRevisao)).sort((a, b) => a.criadaEm.localeCompare(b.criadaEm) || a.id.localeCompare(b.id));
   function localizar(revisao: RegistroRevisao) {
+    if (revisao.alvo === 'bloco') return st.blocoPorId(revisao.blocoId) ? { inicio: 0, fim: 0 } : null;
     const bloco = st.blocoPorId(revisao.blocoId);
     if (!bloco) return null;
     const fonte = lerCampoRevisao(bloco, revisao.campo);
@@ -69,6 +74,7 @@ export function criarServicoRevisoes(deps: DepsServicoRevisoes = {}) {
   }
   const listar = () => registros().map((revisao) => {
     const intervalo = localizar(revisao);
+    if (revisao.alvo === 'bloco') return { ...revisao, ...(intervalo ?? {}), conflito: !intervalo, intervalo, respostas: respostas(revisao.id) };
     const bloco = st.blocoPorId(revisao.blocoId);
     const texto = bloco ? lerCampoRevisao(bloco, revisao.campo) : '';
     const conflito = !intervalo || texto.slice(intervalo.inicio, intervalo.fim) !== revisao.original;
@@ -119,6 +125,67 @@ export function criarServicoRevisoes(deps: DepsServicoRevisoes = {}) {
     if (doc && texto && entrada.tipo !== 'comentario') revisao.atualizacaoAceite = prepararAceite(doc, revisao, entrada.inicio, entrada.fim) ?? undefined;
     transacao(() => gravar(bloco.id, PREFIXO + revisao.id, revisao));
     return revisao;
+  }
+  /** Comentário no bloco inteiro (figura, tabela, equação, referência). */
+  function criarBloco(entrada: { blocoId: string; mensagem?: string; prioridade?: PrioridadeRevisao; carimbo?: string; audio?: AnexoAudio }) {
+    if (!permitido() || !st.blocoPorId(entrada.blocoId)) return null;
+    let revisao: Revisao = criarRevisaoBloco({ blocoId: entrada.blocoId, autor: autor(), mensagem: entrada.mensagem, prioridade: entrada.prioridade, carimbo: entrada.carimbo });
+    if (entrada.audio) revisao = anexarAudio(revisao, entrada.audio);
+    transacao(() => gravar(entrada.blocoId, PREFIXO + revisao.id, revisao));
+    return revisao;
+  }
+  /** Carimbo de 1 clique: no trecho (se informado) ou no bloco inteiro. */
+  function carimbar(id: string, alvo: { blocoId: string; campo?: string; inicio?: number; fim?: number }, lista: readonly Carimbo[] = CARIMBOS_PADRAO) {
+    if (!permitido()) return null;
+    const bloco = st.blocoPorId(alvo.blocoId);
+    if (!bloco) return null;
+    if (alvo.campo && alvo.inicio !== undefined && alvo.fim !== undefined && alvo.fim > alvo.inicio) {
+      const texto = lerCampoRevisao(bloco, alvo.campo);
+      const r = { ...aplicarCarimboTrecho(id, { blocoId: bloco.id, campo: alvo.campo, texto, inicio: alvo.inicio, fim: alvo.fim, autor: autor() }, lista), textoBase: texto } as RegistroRevisao;
+      transacao(() => gravar(bloco.id, PREFIXO + r.id, r));
+      return r;
+    }
+    const r = aplicarCarimboBloco(id, { blocoId: bloco.id, autor: autor() }, lista);
+    transacao(() => gravar(bloco.id, PREFIXO + r.id, r));
+    return r;
+  }
+  function atualizarRegistro(id: string, fn: (r: Revisao) => Revisao) {
+    if (!permitido()) return false;
+    const r = registros().find(x => x.id === id);
+    if (!r || !st.blocoPorId(r.blocoId)) return false;
+    /* eslint-disable-next-line @typescript-eslint/no-unused-vars */
+    const { status: _s, ...bruto } = r;
+    transacao(() => gravar(r.blocoId, PREFIXO + id, { ...fn(r as Revisao), status: (bruto as RegistroRevisao).status }));
+    return true;
+  }
+  const priorizar = (id: string, prioridade: PrioridadeRevisao) => atualizarRegistro(id, r => definirPrioridade(r, prioridade));
+  const anexarAudioA = (id: string, audio: AnexoAudio) => { try { return atualizarRegistro(id, r => anexarAudio(r, audio)); } catch { return false; } };
+  const removerAudioDe = (id: string) => atualizarRegistro(id, removerAudio);
+  // --- Capítulos aprovados e rodadas: gravados nos blocos (`_revisaoSelo`, `_revisaoRodada_*`). ---
+  const blocosDoc = () => st.doc.blocks as unknown as Parameters<typeof lerSelos>[0];
+  function estadosCapitulos(): Record<string, EstadoAprovacao> { return estadosPorCapitulo(lerSelos(blocosDoc()), hashesPorCapitulo(blocosDoc())); }
+  function aprovarCapitulo(capituloId: string) {
+    if (!permitido()) return false;
+    const bloco = st.blocoPorId(capituloId), hash = hashesPorCapitulo(blocosDoc())[capituloId];
+    if (!bloco || !ehCapitulo(bloco) || !hash) return false;
+    const selo = criarSelo(capituloId, hash, autor().nome);
+    transacao(() => gravar(capituloId, CHAVE_SELO, { hash: selo.hash, aprovadoPor: selo.aprovadoPor, aprovadoEm: selo.aprovadoEm }));
+    return true;
+  }
+  function removerAprovacao(capituloId: string) {
+    const bloco = st.blocoPorId(capituloId);
+    if (!permitido() || !bloco || !bloco.dados[CHAVE_SELO]) return false;
+    transacao(() => gravar(capituloId, CHAVE_SELO, null));
+    return true;
+  }
+  const rodadas = (): Rodada[] => lerRodadasDoDoc(blocosDoc());
+  /** Registra a próxima rodada (recado do aluno + foco) no primeiro bloco do documento. */
+  function registrarRodada(e: { recado?: string; alvos?: readonly AlvoRodada[] }) {
+    const primeiro = st.doc.blocks[0];
+    if (!permitido() || !primeiro) return null;
+    const r = criarRodada({ numero: proximoNumeroRodada(rodadas()), autor: autor(), recado: e.recado, alvos: e.alvos });
+    transacao(() => gravar(primeiro.id, PREFIXO_RODADA + r.id, r));
+    return r;
   }
   /** Todos os pares recebem os MESMOS structs Yjs, não inserções equivalentes. */
   function prepararAceite(doc: ColaDoc, revisao: RegistroRevisao, inicio: number, fim: number): number[] | null {
@@ -206,7 +273,8 @@ export function criarServicoRevisoes(deps: DepsServicoRevisoes = {}) {
     return resposta;
   }
   const parar = st.observarDados(() => { if (!escrevendo) sincronizar(); });
-  return { criar, decidir, responder, listar, localizar, sincronizar,
+  return { criar, criarBloco, carimbar, definirPrioridade: priorizar, anexarAudio: anexarAudioA, removerAudio: removerAudioDe,
+    aprovarCapitulo, removerAprovacao, estadosCapitulos, selos: () => lerSelos(blocosDoc()), rodadas, registrarRodada, decidir, responder, listar, localizar, sincronizar,
     observar(callback: () => void) { callbacks.add(callback); return () => callbacks.delete(callback); },
     destruir() { parar(); callbacks.clear(); },
   };

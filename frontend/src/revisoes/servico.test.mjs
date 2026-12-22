@@ -144,3 +144,33 @@ test('revisão local ao entrar em sala é preparada uma vez pelo peer autorizado
   assert.equal(textoDe(b, 'b1').toString(), 'A!C');
   preparador.destruir(); a.destroy(); b.destroy();
 });
+
+test('bloco inteiro, carimbo, prioridade, áudio, selo de capítulo e rodada persistem nos blocos', () => {
+  const doc = criarDoc();
+  inserirBloco(doc, { id: 'c1', tipo: 'capitulo', dados: { texto: 'Cap' } });
+  inserirBloco(doc, { id: 'f1', tipo: 'figura', dados: { legenda: 'x' } });
+  const { servico, estado, hidratar } = par(doc);
+  hidratar();
+  const r = servico.criarBloco({ blocoId: 'f1', mensagem: 'Sem fonte', prioridade: 'obrigatorio' });
+  assert.equal(r.alvo, 'bloco');
+  let l = servico.listar().find(x => x.id === r.id);
+  assert.equal(l.conflito, false); assert.equal(l.prioridade, 'obrigatorio');
+  assert.ok(servico.definirPrioridade(r.id, 'sugestao'));
+  assert.equal(servico.listar().find(x => x.id === r.id).prioridade, 'sugestao');
+  assert.ok(servico.anexarAudio(r.id, { url: 'data:audio/webm;base64,AAAA', mime: 'audio/webm', duracaoSeg: 3 }));
+  assert.equal(servico.listar().find(x => x.id === r.id).audio.duracaoSeg, 3);
+  assert.ok(servico.removerAudio(r.id));
+  const c = servico.carimbar('fonte', { blocoId: 'f1' });
+  assert.equal(c.carimbo, 'fonte');
+  assert.equal(servico.estadosCapitulos().c1, 'nao-aprovado');
+  assert.ok(servico.aprovarCapitulo('c1'));
+  assert.equal(servico.estadosCapitulos().c1, 'aprovado');
+  estado.updateDados('f1', 'legenda', 'y');
+  assert.equal(servico.estadosCapitulos().c1, 'editado-apos-aprovacao');
+  assert.ok(servico.removerAprovacao('c1'));
+  assert.equal(servico.estadosCapitulos().c1, 'nao-aprovado');
+  const rod = servico.registrarRodada({ recado: 'Veja o cap 1', alvos: [{ tipo: 'capitulo', id: 'c1' }] });
+  assert.equal(rod.numero, 1);
+  assert.equal(servico.registrarRodada({ recado: 'de novo' }).numero, 2);
+  assert.equal(servico.rodadas().length, 2);
+});

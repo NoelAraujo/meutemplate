@@ -3,6 +3,9 @@ export type TipoRevisao = 'adicao' | 'remocao' | 'substituicao' | 'comentario';
 export type StatusRevisao = 'pendente' | 'aceita' | 'recusada' | 'resolvida';
 export interface AutorRevisao { id: string; nome: string }
 export interface RespostaRevisao { id: string; revisaoId: string; autor: AutorRevisao; mensagem: string; criadaEm: string }
+export type PrioridadeRevisao = 'obrigatorio' | 'sugestao';
+export type AlvoRevisao = 'trecho' | 'bloco';
+export interface AnexoAudio { url: string; mime: string; duracaoSeg: number }
 export interface Revisao {
   id: string; blocoId: string; campo: string; inicio: number; fim: number;
   tipo: TipoRevisao; status: StatusRevisao; original: string; novo: string;
@@ -11,6 +14,13 @@ export interface Revisao {
   conflito?: boolean; motivoConflito?: string; respostas?: RespostaRevisao[];
   ancorasRelativas?: { inicio: number[]; fim: number[] };
   atualizacaoAceite?: number[];
+  /** Ausente = 'trecho' (documentos antigos). 'bloco' = comentário no bloco inteiro (inicio=fim=0, campo=''). */
+  alvo?: AlvoRevisao;
+  /** Ausente = 'sugestao' (ver prioridadeDe). */
+  prioridade?: PrioridadeRevisao;
+  /** Ex.: id do carimbo que originou o comentário. */
+  carimbo?: string;
+  audio?: AnexoAudio;
 }
 export interface EntradaRevisao {
   blocoId: string; campo: string; texto: string; inicio: number; fim: number;
@@ -44,6 +54,30 @@ export function criarRevisao(entrada: EntradaRevisao): Revisao {
     autor: { ...entrada.autor }, criadaEm: new Date().toISOString(), mensagem: entrada.mensagem ?? '',
     ...contexto(entrada.texto, entrada.inicio, entrada.fim) };
 }
+export const DURACAO_MAX_AUDIO = 40;
+export const TAMANHO_MAX_AUDIO_URL = 1_500_000;
+export function prioridadeDe(r: Pick<Revisao, 'prioridade'>): PrioridadeRevisao { return r.prioridade === 'obrigatorio' ? 'obrigatorio' : 'sugestao'; }
+export function alvoDe(r: Pick<Revisao, 'alvo'>): AlvoRevisao { return r.alvo === 'bloco' ? 'bloco' : 'trecho'; }
+export interface EntradaRevisaoBloco { blocoId: string; autor: AutorRevisao; mensagem?: string; prioridade?: PrioridadeRevisao; carimbo?: string }
+/** Comentário ancorado no bloco inteiro (figura, tabela, equação, referência). Nunca entra em conflito de texto. */
+export function criarRevisaoBloco(e: EntradaRevisaoBloco): Revisao {
+  return { id: idNovo(), blocoId: e.blocoId, campo: '', inicio: 0, fim: 0, tipo: 'comentario', status: 'pendente',
+    original: '', novo: '', autor: { ...e.autor }, criadaEm: new Date().toISOString(), mensagem: e.mensagem ?? '',
+    contextoAntes: '', contextoDepois: '', alvo: 'bloco', prioridade: e.prioridade ?? 'sugestao', ...(e.carimbo ? { carimbo: e.carimbo } : {}) };
+}
+export function definirPrioridade(r: Revisao, prioridade: PrioridadeRevisao): Revisao { return { ...r, prioridade }; }
+export function validarAudio(a: unknown): a is AnexoAudio {
+  if (!a || typeof a !== 'object') return false;
+  const { url, mime, duracaoSeg } = a as AnexoAudio;
+  return typeof url === 'string' && url.length > 0 && url.length <= TAMANHO_MAX_AUDIO_URL && /^(data:audio\/|blob:|https?:\/\/|\/)/.test(url)
+    && typeof mime === 'string' && mime.startsWith('audio/') && Number.isFinite(duracaoSeg) && duracaoSeg > 0 && duracaoSeg <= DURACAO_MAX_AUDIO;
+}
+export function anexarAudio(r: Revisao, audio: AnexoAudio): Revisao {
+  if (!validarAudio(audio)) throw new RangeError(`Áudio inválido (máximo ${DURACAO_MAX_AUDIO}s).`);
+  return { ...r, audio: { ...audio } };
+}
+/* eslint-disable-next-line @typescript-eslint/no-unused-vars */
+export function removerAudio(r: Revisao): Revisao { const { audio: _a, ...resto } = r; return resto; }
 function conflitante(revisao: Revisao, motivo: string): Revisao {
   return { ...revisao, conflito: true, motivoConflito: motivo };
 }
@@ -53,6 +87,7 @@ function posicionada(revisao: Revisao, texto: string, inicio: number): Revisao {
   return { ...revisao, inicio, fim, ...contexto(texto, inicio, fim), conflito: false, motivoConflito: undefined };
 }
 export function reancorarRevisao(revisao: Revisao, anterior: string, atual: string): Revisao {
+  if (revisao.alvo === 'bloco') return revisao;
   if (revisao.conflito) return revisao;
   if (!intervaloValido(anterior, revisao.inicio, revisao.fim) || anterior.slice(revisao.inicio, revisao.fim) !== revisao.original)
     return conflitante(revisao, 'O trecho original já foi alterado.');
@@ -82,6 +117,7 @@ export function reancorarRevisao(revisao: Revisao, anterior: string, atual: stri
     conflitante(revisao, candidatos.length > 1 ? 'O trecho possui mais de uma correspondência.' : 'O trecho ou seu contexto foi alterado.');
 }
 export function aplicarRevisao(revisao: Revisao, texto: string): { ok: boolean; texto?: string; motivo?: string } {
+  if (revisao.alvo === 'bloco') return revisao.status === 'pendente' ? { ok: true, texto } : { ok: false, motivo: 'A revisão já foi encerrada.' };
   if (revisao.conflito) return { ok: false, motivo: revisao.motivoConflito ?? 'Revisão em conflito.' };
   if (revisao.status !== 'pendente') return { ok: false, motivo: 'A revisão já foi encerrada.' };
   if (!intervaloValido(texto, revisao.inicio, revisao.fim) || texto.slice(revisao.inicio, revisao.fim) !== revisao.original)

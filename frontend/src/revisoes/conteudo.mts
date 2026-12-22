@@ -1,6 +1,6 @@
 /** Metadados de revisão são histórico/discussão, nunca conteúdo publicável. */
 export function ehMetadadoRevisao(chave: string): boolean {
-  return ['_revisao_', '_revisaoResposta_', '_revisaoAceita_', '_revisaoRecusada_', '_revisaoResolvida_'].some(prefixo => chave.startsWith(prefixo));
+  return ['_revisao_', '_revisaoResposta_', '_revisaoAceita_', '_revisaoRecusada_', '_revisaoResolvida_', '_revisaoSelo', '_revisaoRodada_'].some(prefixo => chave.startsWith(prefixo));
 }
 export function textosSemRevisoes(dados: unknown): string[] {
   const textos: string[] = [];

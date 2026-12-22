@@ -1,7 +1,8 @@
 import type { criarServicoRevisoes } from '../revisoes/servico.ts';
+import { coresDosAutores } from '../revisoes/autores.mts';
 /** Revisões ancoradas na fonte: a proposta só altera o documento quando aceita. */
 export type ContextoFonte = { el: HTMLElement; blocoId: string; campo: string; inicio: number; fim: number; texto: string };
-export type RevisaoTexto = { id: string; blocoId: string; campo: string; inicio: number; fim: number; tipo: string; novo?: string; mensagem?: string; autor?: string; respostas?: Array<{ autor?: string; mensagem?: string; texto?: string }>; status?: string; estado?: string; conflito?: boolean; motivoConflito?: string };
+export type RevisaoTexto = { cor?: string; id: string; blocoId: string; campo: string; inicio: number; fim: number; tipo: string; novo?: string; mensagem?: string; autor?: string; respostas?: Array<{ autor?: string; mensagem?: string; texto?: string }>; status?: string; estado?: string; conflito?: boolean; motivoConflito?: string };
 export type ServicoSugerirUI = {
   listar: () => RevisaoTexto[];
   criar: (dados: { blocoId: string; campo: string; inicio: number; fim: number; tipo: string; novo?: string; mensagem?: string; autor?: string }) => unknown;
@@ -25,7 +26,7 @@ export function criarModoSugerir({ paginas, ancoraBarra, servico: servicoReal, r
   const tiposFonte = { add: 'adicao', remove: 'remocao', replace: 'substituicao', comment: 'comentario' } as const;
   const tiposUI: Record<string, string> = { adicao: 'add', remocao: 'remove', substituicao: 'replace', comentario: 'comment' };
   const servico: ServicoSugerirUI = {
-    listar: () => servicoReal.listar().map(r => ({ ...r, tipo: tiposUI[r.tipo] ?? r.tipo, autor: r.autor.nome, respostas: r.respostas.map(x => ({ autor: x.autor.nome, mensagem: x.mensagem })) })),
+    listar: () => { const mapa = coresDosAutores(servicoReal.listar().map(r => r.autor)); return servicoReal.listar().map(r => ({ ...r, cor: mapa.get(r.autor.id || r.autor.nome), tipo: tiposUI[r.tipo] ?? r.tipo, autor: r.autor.nome, respostas: r.respostas.map(x => ({ autor: x.autor.nome, mensagem: x.mensagem })) })); },
     criar: dados => servicoReal.criar({ blocoId: dados.blocoId, campo: dados.campo, inicio: dados.inicio, fim: dados.fim, novo: dados.novo, mensagem: dados.mensagem, tipo: tiposFonte[dados.tipo as keyof typeof tiposFonte] }),
     aceitar: id => servicoReal.decidir(id, 'aceitar'), recusar: id => servicoReal.decidir(id, 'recusar'), resolver: id => servicoReal.decidir(id, 'resolver'),
     responder: (id, mensagem) => servicoReal.responder(id, mensagem), observar: cb => servicoReal.observar(cb),
@@ -76,7 +77,7 @@ export function criarModoSugerir({ paginas, ancoraBarra, servico: servicoReal, r
   }
   let avisoTimer: ReturnType<typeof setTimeout> | undefined;
   const anunciar = (texto: string) => { clearTimeout(avisoTimer); anuncio.textContent = texto; avisoTimer = setTimeout(() => { anuncio.textContent = ''; }, 6500); };
-  const pendentes = () => servico.listar().filter(r => !r.status || r.status === 'pending' || r.status === 'pendente').filter(r => !r.estado || r.estado === 'pending' || r.estado === 'pendente');
+  const pendentes = () => servico.listar().filter(r => (r as { alvo?: string }).alvo !== 'bloco').filter(r => !r.status || r.status === 'pending' || r.status === 'pendente').filter(r => !r.estado || r.estado === 'pending' || r.estado === 'pendente');
   const escutar = (alvo: EventTarget, evento: string, fn: EventListener, captura = false) => alvo.addEventListener(evento, fn, { signal, capture: captura });
   function executar(fn: () => unknown): boolean { try { return fn() !== false; } catch (erro) { anunciar(erro instanceof Error ? erro.message : 'Não foi possível concluir a revisão.'); return false; } }
   // Campos de rótulo, código, LaTeX cru, URL e células não aceitam sugestão.
@@ -171,8 +172,10 @@ export function criarModoSugerir({ paginas, ancoraBarra, servico: servicoReal, r
     marcas.forEach(el => el.replaceWith(...el.childNodes));
     paginas.normalize();
   }
+  const corPorId = new Map<string, string>();
   function marca(id: string, tipo: string) {
     const el = document.createElement('span'); el.className = `rv-mark ${tipo}${id === selecionada ? ' rv-active' : ''}`;
+    const cor = corPorId.get(id); if (cor) el.style.setProperty('--rv-autor', cor);
     el.dataset.revisaoId = id; el.setAttribute('role', 'button'); el.tabIndex = 0;
     el.setAttribute('aria-label', `${nomes[tipo] ?? 'Revisão'}: abrir revisão`); return el;
   }
@@ -183,6 +186,7 @@ export function criarModoSugerir({ paginas, ancoraBarra, servico: servicoReal, r
       const s = getSelection(), salvo = s?.rangeCount && paginas.contains(s.anchorNode) ? contexto() : null;
       limparMarcas();
       const registros = pendentes();
+      corPorId.clear(); for (const r of registros) if (r.cor) corPorId.set(r.id, r.cor);
       barra.querySelector('.count-badge')!.textContent = String(registros.length);
       (barra.querySelector('.review-next') as HTMLButtonElement).disabled = registros.length === 0;
       const contagemMenu = document.getElementById('valor-proxima-revisao'); if (contagemMenu) contagemMenu.textContent = String(registros.length);

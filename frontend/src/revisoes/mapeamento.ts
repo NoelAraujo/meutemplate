@@ -110,7 +110,9 @@ export function criarMapeamentoRevisoes({ paginas, lerCampo, notas }: Opcoes) {
     const fim = r.collapsed ? inicio : indice(mapa, r.endContainer, r.endOffset, true);
     return inicio === null || fim === null || fim < inicio ? null : { el, blocoId, campo, inicio, fim, texto: mapa.fonte };
   }
-  function ranges(blocoId: string, campo: string, inicio: number, fim: number): Range[] {
+  function ranges(blocoId: string, campo: string, inicio: number, fim: number, alvo?: 'trecho' | 'bloco'): Range[] {
+    // Comentário de bloco inteiro não tem trecho para ancorar.
+    if (alvo === 'bloco' || campo === '') return [];
     const mapa = mapear(blocoId, campo);
     if (!mapa?.valido) return [];
     if (inicio === fim) {

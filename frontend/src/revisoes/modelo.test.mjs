@@ -73,3 +73,58 @@ test('votos separados determinam estado com aceite dominante e sem alterar regis
   assert.equal(listarRevisoes([{id:'b1',dados}])[0].status,'aceita');
   assert.equal(r.status,'pendente');
 });
+import { criarRevisaoBloco, prioridadeDe, alvoDe, anexarAudio, validarAudio, removerAudio } from './modelo.mts';
+import { corDoAutor, coresDosAutores, PALETA_REVISORES } from './autores.mts';
+import { CARIMBOS_PADRAO, aplicarCarimboBloco, aplicarCarimboTrecho } from './carimbos.mts';
+import { hashConteudo, aprovarCapitulo, estadoAprovacao, estadosPorCapitulo } from './aprovacao.mts';
+import { criarRodada, lerRodadas, blocoEmFoco, proximoNumeroRodada } from './rodada.mts';
+test('comentário em bloco inteiro: lista, aplica e reancora sem conflito', () => {
+  const r = criarRevisaoBloco({ blocoId: 'fig1', autor, mensagem: 'Ilegível', prioridade: 'obrigatorio' });
+  assert.equal(alvoDe(r), 'bloco'); assert.equal(prioridadeDe(r), 'obrigatorio');
+  assert.equal(reancorarRevisao(r, 'a', 'b').conflito, undefined);
+  assert.deepEqual(aplicarRevisao(r, ''), { ok: true, texto: '' });
+  const lista = listarRevisoes([{ id: 'fig1', dados: { _revisao_x: r } }]);
+  assert.equal(lista.length, 1); assert.equal(lista[0].alvo, 'bloco');
+});
+test('documento antigo sem campos novos tem defaults', () => {
+  const r = criar('abc', 0, 3, 'comentario');
+  assert.equal(alvoDe(r), 'trecho'); assert.equal(prioridadeDe(r), 'sugestao'); assert.equal(r.audio, undefined);
+  assert.deepEqual(lerRodadas(undefined), []);
+  assert.equal(estadoAprovacao(undefined, 'x'), 'nao-aprovado');
+});
+test('cor do autor é estável e dentro da paleta; autores distintos não colidem', () => {
+  assert.equal(corDoAutor(autor), corDoAutor({ id: 'ANA', nome: 'outro' }));
+  assert.ok(PALETA_REVISORES.includes(corDoAutor(autor)));
+  const m = coresDosAutores([{ id: 'a', nome: 'A' }, { id: 'b', nome: 'B' }, { id: 'c', nome: 'C' }]);
+  assert.equal(new Set(m.values()).size, 3);
+});
+test('carimbos criam comentário pronto', () => {
+  assert.ok(CARIMBOS_PADRAO.some(c => c.rotulo === 'Falta citação'));
+  const b = aplicarCarimboBloco('sem-unidade', { blocoId: 't1', autor });
+  assert.equal(b.mensagem, 'Faltou informar a unidade de medida.'); assert.equal(b.prioridade, 'obrigatorio'); assert.equal(b.alvo, 'bloco');
+  const t = aplicarCarimboTrecho('fonte', { blocoId: 'b1', campo: 'texto', texto: 'Dado importante', inicio: 0, fim: 4, autor });
+  assert.equal(t.original, 'Dado'); assert.equal(t.tipo, 'comentario'); assert.equal(t.carimbo, 'fonte');
+  assert.throws(() => aplicarCarimboBloco('nao-existe', { blocoId: 'x', autor }));
+});
+test('selo de aprovação: aprovado → editado após aprovação', () => {
+  const h1 = hashConteudo({ a: 'texto', _revisao_x: 1 }), selo = aprovarCapitulo('cap1', h1, 'prof');
+  assert.equal(hashConteudo({ _revisao_x: 2, a: 'texto' }), h1);
+  assert.equal(estadoAprovacao(selo, h1), 'aprovado');
+  const h2 = hashConteudo({ a: 'texto!' });
+  assert.equal(estadoAprovacao(selo, h2), 'editado-apos-aprovacao');
+  assert.deepEqual(estadosPorCapitulo([selo], { cap1: h2, cap2: h1 }), { cap1: 'editado-apos-aprovacao', cap2: 'nao-aprovado' });
+});
+test('rodada: recado e foco', () => {
+  const r = criarRodada({ numero: 2, autor, recado: ' revisem ', alvos: [{ tipo: 'capitulo', id: 'c1' }, { tipo: 'capitulo', id: 'c1' }, { tipo: 'bloco', id: 'b9' }] });
+  assert.equal(r.recado, 'revisem'); assert.equal(r.alvos.length, 2);
+  assert.ok(blocoEmFoco(r, 'x', 'c1')); assert.ok(blocoEmFoco(r, 'b9')); assert.ok(!blocoEmFoco(r, 'x', 'c2'));
+  assert.ok(blocoEmFoco(undefined, 'x')); assert.equal(proximoNumeroRodada([r]), 3);
+  assert.equal(lerRodadas([r, { lixo: 1 }]).length, 1);
+});
+test('áudio anexo: ≤40s e URL de áudio', () => {
+  const r = criar('abc', 0, 3, 'comentario'), a = { url: 'data:audio/webm;base64,AAAA', mime: 'audio/webm', duracaoSeg: 25 };
+  assert.equal(anexarAudio(r, a).audio.duracaoSeg, 25);
+  assert.equal(removerAudio(anexarAudio(r, a)).audio, undefined);
+  assert.throws(() => anexarAudio(r, { ...a, duracaoSeg: 41 }));
+  assert.equal(validarAudio({ ...a, url: 'javascript:x' }), false);
+});

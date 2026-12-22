@@ -1,0 +1,38 @@
+@layer componentes {
+/* Modo orientador (ui/modo-orientador.mts). Os seletores ocultos vêm de SELETORES_OCULTOS; aqui ficam a barra e o equivalente estático. */
+body[data-modo-orientador="sim"] #paleta,
+body[data-modo-orientador="sim"] #inspetor,
+body[data-modo-orientador="sim"] #painel-referencias,
+body[data-modo-orientador="sim"] #mat-painel,
+body[data-modo-orientador="sim"] .painel-dir,
+body[data-modo-orientador="sim"] .trilho:not(.trilho-esq),
+body[data-modo-orientador="sim"] .reguas-camada,
+body[data-modo-orientador="sim"] .regua-h,
+body[data-modo-orientador="sim"] .regua-v,
+body[data-modo-orientador="sim"] #ribbon-editor,
+body[data-modo-orientador="sim"] .codigo-latex,
+body[data-modo-orientador="sim"] [data-latex-codigo],
+body[data-modo-orientador="sim"] [data-aba="latex"],
+body[data-modo-orientador="sim"] [data-config-template],
+body[data-modo-orientador="sim"] .config-template { display: none; }
+
+.barra-orientador {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  padding: 8px 16px; background: var(--ui-painel); color: var(--ui-suave);
+  border-bottom: 1px solid var(--ui-linha); font: 12px/1.4 system-ui, sans-serif;
+}
+.barra-orientador-recado {
+  flex: 1 0 100%; margin: 0; padding: 6px 10px; border-left: 3px solid #d9a800;
+  background: rgba(255, 214, 0, .18); color: inherit; border-radius: 3px;
+}
+.barra-orientador-carimbos { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 auto; }
+.barra-orientador button {
+  font: inherit; padding: 4px 10px; border: 1px solid var(--ui-linha); border-radius: 999px;
+  background: transparent; color: inherit; cursor: pointer;
+}
+.barra-orientador button:hover { background: rgba(127, 127, 127, .15); }
+.barra-orientador button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.barra-orientador-carimbo.prioridade-obrigatorio { border-color: #c0392b; }
+.barra-orientador-acoes { display: flex; gap: 8px; margin-inline-start: auto; }
+.barra-orientador-devolver { font-weight: 600; border-color: currentColor; }
+}
