@@ -6,6 +6,7 @@ import { normalizarAutores } from './pretextuais-ita.mts';
 import { formatarNomeReferencia } from './pretextuais-ita-folhas.mts';
 import { defaultsDoTipo } from '../blocks/catalogo.mts';
 import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, htmlCodigoLista as htmlCodigoListaComum, texto } from './pretextuais-comum.mts';
+import { atributosDaParte, classeDaParte, dividirTextoIta } from './texto-em-folhas-ita.mts';
 import { dividirLinhasTabela } from './pretextuais-tabela-paginas.mts';
 import { listaDeSiglasViva, listaDeSimbolosViva, larguraColunaSimbolosMm } from '../analise/siglas-revisao.mts';
 
@@ -91,9 +92,14 @@ interface OpcoesPosTextuaisUnip {
   incluirDesativados?: boolean;
 }
 
-function editavel(id: string, campo: string, valor: unknown, dica: string, tag = 'span'): string {
+const CAMPOS_COM_ITALICO = new Set(['resumo', 'abstract', 'agradecimentos', 'dedicatoria']);
+
+function editavel(id: string, campo: string, valor: unknown, dica: string, tag = 'span', atributos = ''): string {
   return editavelComum(id, campo, valor, dica, {
     tag,
+    atributos,
+    aceitaItalico: true,
+    camposComItalico: CAMPOS_COM_ITALICO,
     dicaNoTitulo: false,
     placeholderAntesDoPendente: true,
   });
@@ -431,17 +437,28 @@ export function gerarPaginasPretextuaisUnip({ id = '', blocks = [], dados = {}, 
 
   if (dados.temDedicatoria) paginas.push(pagina('dedicatoria', id,
     `<p class="unip-dedicatoria">${ed('dedicatoria', 'Dedicatória')}</p>`, 'unip-dedicatoria'));
-  if (dados.temAgradecimentos) paginas.push(pagina('agradecimentos', id,
-    `<h1>AGRADECIMENTOS</h1><div class="unip-texto-pretextual">${ed('agradecimentos', 'Agradecimentos', 'div')}</div>`, 'unip-agradecimentos'));
+  /** Uma folha de texto corrido, ou várias quando ele não cabe acima da margem inferior (20 mm). */
+  const folhasDeTexto = (campo: string, dica: string, titulo: string, fecho: string, classes: string, idBase = campo): PaginaPretextualUnip[] => {
+    const montar = ({ texto: trecho, separador }: { texto: string; separador: string }, i: number, ultima: boolean, total = i + (ultima ? 1 : 2)) => ({
+      html: `${i ? '' : `<h1>${titulo}</h1>`}<div class="unip-texto-pretextual ${classeDaParte(trecho, ultima)}">${editavel(id, campo, trecho, dica, 'div', atributosDaParte(i, total, separador))}</div>${ultima ? fecho : ''}`,
+      classes: i ? `${classes} continuacao` : classes,
+    });
+    const partes = dividirTextoIta({ texto: String(dados[campo] ?? ''), montar, margemInferiorMm: 20, seletor: '.unip-texto-pretextual, .unip-palavras-chave' });
+    return partes.map((parte, i) => {
+      const { html, classes: cls } = montar(parte, i, i === partes.length - 1, partes.length);
+      return pagina(i ? `${idBase}-${i + 1}` : idBase, id, html, cls);
+    });
+  };
+  if (dados.temAgradecimentos) paginas.push(...folhasDeTexto('agradecimentos', 'Agradecimentos', 'AGRADECIMENTOS', '', 'unip-agradecimentos'));
   if (dados.temEpigrafe) paginas.push(pagina('epigrafe', id,
     `<blockquote>${ed('epigrafe', 'Epígrafe', 'div')}<cite>${ed('autorEpigrafe', 'Autor')}</cite></blockquote>`, 'unip-epigrafe'));
 
-  paginas.push(pagina('resumo', id,
-    `<h1>RESUMO</h1><div class="unip-texto-pretextual">${ed('resumo', 'Resumo em parágrafo único, de 150 a 500 palavras.', 'div')}</div>`
-    + `<p class="unip-palavras-chave"><strong>Palavras-chave:</strong> ${campoPalavrasChave(id, 'palavrasChave', dados.palavrasChave, 'Palavra-chave 1; palavra-chave 2; palavra-chave 3.')}</p>`, 'unip-resumo'));
-  paginas.push(pagina('abstract', id,
-    `<h1>ABSTRACT</h1><div class="unip-texto-pretextual">${ed('abstract', 'Abstract em parágrafo único.', 'div')}</div>`
-    + `<p class="unip-palavras-chave"><strong>Keywords:</strong> ${campoPalavrasChave(id, 'keywords', dados.keywords, 'Keyword 1; keyword 2; keyword 3.')}</p>`, 'unip-resumo'));
+  paginas.push(
+    ...folhasDeTexto('resumo', 'Resumo em parágrafo único, de 150 a 500 palavras.', 'RESUMO',
+      `<p class="unip-palavras-chave"><strong>Palavras-chave:</strong> ${campoPalavrasChave(id, 'palavrasChave', dados.palavrasChave, 'Palavra-chave 1; palavra-chave 2; palavra-chave 3.')}</p>`, 'unip-resumo'),
+    ...folhasDeTexto('abstract', 'Abstract em parágrafo único.', 'ABSTRACT',
+      `<p class="unip-palavras-chave"><strong>Keywords:</strong> ${campoPalavrasChave(id, 'keywords', dados.keywords, 'Keyword 1; keyword 2; keyword 3.')}</p>`, 'unip-resumo'),
+  );
 
   const figuras: EntradaListaUnip[] = [];
   const tabelas: EntradaListaUnip[] = [];

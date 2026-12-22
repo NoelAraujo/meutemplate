@@ -431,6 +431,10 @@ html[data-perfil-documento="tcc-unip"] .unip-banca small { display: block; text-
 html[data-perfil-documento="tcc-unip"] .unip-banca small { font-size: var(--pequeno); }
 html[data-perfil-documento="tcc-unip"] .unip-texto-pretextual { text-align: justify; }
 html[data-perfil-documento="tcc-unip"] .unip-texto-pretextual .pretextual-editavel { display: block; text-indent: var(--unip-indent); }
+/* Texto partido entre folhas (resumo, abstract, agradecimentos): a última linha antes do
+   corte fica justificada, e a continuação na folha seguinte não recua a primeira linha. */
+html[data-perfil-documento="tcc-unip"] .unip-texto-pretextual.par-continua { text-align-last: justify; }
+html[data-perfil-documento="tcc-unip"] .pagina-pretextual.continuacao .unip-texto-pretextual .pretextual-editavel { text-indent: 0; }
 html[data-perfil-documento="tcc-unip"] .unip-palavras-chave { margin-top: 1em; text-indent: 0; }
 html[data-perfil-documento="tcc-unip"] .unip-palavras-chave strong { font-weight: 700; }
 html[data-perfil-documento="tcc-unip"] .unip-palavras-chave .pretextual-editavel {

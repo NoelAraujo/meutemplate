@@ -109,3 +109,15 @@ test('siglas e símbolos são vivos e só leitura, sem "(opcional)"', () => {
   const simbolos = paginas.find((p) => p.id === 'lista-de-simbolos').paginaEspecial.html;
   assert.doesNotMatch(simbolos, /contenteditable|opcional/);
 });
+
+test('resumo e abstract renderizam *itálico* e levam as palavras-chave na folha', () => {
+  const paginas = gerarPaginasPretextuaisUnip({
+    blocks: [], dados: { resumo: 'Um *software* novo.', abstract: 'A *layout* test.', palavrasChave: 'a; b' },
+  });
+  const resumo = paginas.find((p) => p.id === 'resumo').paginaEspecial.html;
+  assert.match(resumo, /<em>software<\/em>/);
+  assert.doesNotMatch(resumo, /\*software\*/);
+  assert.match(resumo, /Palavras-chave/);
+  assert.doesNotMatch(resumo, /data-parte-pretextual/);
+  assert.match(paginas.find((p) => p.id === 'abstract').paginaEspecial.html, /<em>layout<\/em>/);
+});
