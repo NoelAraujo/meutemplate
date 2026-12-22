@@ -68,6 +68,7 @@ import {
 } from './inspetor-pretextuais.mts';
 export { htmlDoCatalogoDeCursos, opcoesDoCatalogo } from './inspetor-pretextuais.mts';
 import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSintaxe } from './inspetor-stats.mts';
+import { htmlRedacaoMetricas, ligarRedacaoMetricas } from './redacao-metricas.ts';
 import { criarCartaoDeImagem } from './inspetor-imagem.ts';
 import { htmlDasLacunas, removerLacuna, trocarLacuna } from './inspetor-lacunas.mts';
 import { acaoDoEvento, aoMudarEquacao } from './figura-controles.mts';
@@ -310,6 +311,7 @@ export function criarInspetor({
     if (b.tipo === TIPO_BLOCO.PARAGRAFO || b.tipo === TIPO_BLOCO.CITACAO) {
       html += htmlEstatisticas(calcularEstatisticasTexto(b.dados.texto));
     }
+    html += htmlRedacaoMetricas(b);
     if (b.tipo === TIPO_BLOCO.REFERENCIA) {
       return html + htmlDaReferencia(b, def, { cartaoDeImagem });
     }
@@ -607,6 +609,7 @@ export function criarInspetor({
     return true;
   }
   elInspetor.addEventListener('click', (e: Event) => { aoEditarLacuna(e); });
+  ligarRedacaoMetricas({ elInspetor, paginas, redesenhar });
   elInspetor.addEventListener('change', (e: Event) => {
     const alvo = e.target instanceof Element ? e.target : null;
     if (alvo?.closest('[data-lacuna-indice]') && alvo.matches('input[type=checkbox], input[type=number]')) aoEditarLacuna(e);
