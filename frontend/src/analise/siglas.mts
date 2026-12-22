@@ -87,6 +87,20 @@ const CONECTIVOS = new Set([
 /** Textos entre parênteses que nunca são expansão ("(ver Figura 2)", "(detalhado na Seção 3)"). */
 const RE_REFERENCIA = /^(?:ver|veja|cf|vide|detalhad|descrit|apresentad|discutid|se[cç][aã]o|figura|tabela|quadro|cap[ií]tulo|equa[cç][aã]o|apêndice|anexo|p[aá]g|fig|tab|eq|item|e\.g|i\.e|ex)/iu;
 
+/** Blocos cujo texto entra na análise de siglas (prosa; fora pré-textuais, capa, código, BibTeX…). */
+export function blocoComProsa(b: BlocoAnalise): boolean {
+  return !(/^(pretextuais|capa)/.test(b.tipo) || BLOCOS_SEM_PROSA.test(b.tipo));
+}
+/** Campos de prosa do bloco, com o texto BRUTO (com marcação), na ordem em que a análise os lê. */
+export function camposDeProsa(b: BlocoAnalise): { campo: string; valor: string }[] {
+  if (!b.dados) return [];
+  if (b.tipo === 'capitulo' || /^(sub)*secao$/.test(b.tipo)) return [{ campo: 'titulo', valor: String(b.dados.titulo ?? '') }];
+  return CAMPOS.map((campo) => {
+    const v = b.dados![campo];
+    return { campo, valor: Array.isArray(v) ? v.join('\n') : String(v ?? '') };
+  }).filter((c) => textoPlano(c.valor));
+}
+
 function textosDoBloco(b: BlocoAnalise): string[] {
   if (!b.dados) return [];
   if (b.tipo === 'capitulo' || /^(sub)*secao$/.test(b.tipo)) return [textoPlano(b.dados.titulo)];
