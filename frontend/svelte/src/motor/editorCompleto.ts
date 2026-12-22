@@ -16,6 +16,7 @@ import '../../../css/foco-controles.css';
 import '../../../css/foco-inserir.css';
 import '../../../css/modo-sugerir.css';
 import '../../../css/fluxo-revisao.css';
+import '../../../css/imagens-reparo.css';
 import '../../../src/ui/modo-orientador.css';
 import '../../../src/ui/redacao-metricas.css';
 import '../../../css/ribbon-editor.css';

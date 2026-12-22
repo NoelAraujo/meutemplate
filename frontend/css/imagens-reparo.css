@@ -1,0 +1,25 @@
+/* Ação de reparo no aviso de imagem ausente: o aviso só aparece com `.ausente`. */
+.aviso-imagem-ausente .detalhe-alerta {
+  display: block;
+  margin-top: 2px;
+  font-size: 9pt;
+  opacity: 0.85;
+}
+.aviso-imagem-ausente .reparar-imagens {
+  margin-top: 4px;
+  padding: 3px 10px;
+  font: inherit;
+  font-size: 9pt;
+  cursor: pointer;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+}
+.aviso-imagem-ausente .reparar-imagens:hover,
+.aviso-imagem-ausente .reparar-imagens:focus-visible {
+  background: rgb(0 0 0 / 8%);
+}
+@media print {
+  .aviso-imagem-ausente .reparar-imagens { display: none; }
+}

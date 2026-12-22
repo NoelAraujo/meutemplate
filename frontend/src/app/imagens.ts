@@ -15,7 +15,7 @@ import { estado } from './estado.ts';
 import { status } from './diagnostico.ts';
 import * as st from '../state.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
-import { idProjetoAberto, urlImagemProjetoLocal, urlImagemProjetoLocalEmCache } from '../ui/persistencia.mts';
+import { descartarUrlImagemLocal, idProjetoAberto, repararImagensDoProjeto, urlImagemProjetoLocal, urlImagemProjetoLocalEmCache } from '../ui/persistencia.mts';
 import { registrarDiagnostico } from '../diagnostico.mts';
 import { LIMITE_FIGURA_BYTES } from '../cola/figuras.ts';
 import { CONFIGURACAO_WEBP_FIGURA, comprimirFiguraWebp } from '../cola/compressao-figura.ts';
@@ -130,6 +130,17 @@ function aplicarUrlLocal(imagemElemento: HTMLImageElement, src: string, url: str
     }
   };
   imagemElemento.addEventListener('load', aoCarregar, { once: true });
+  // URL em cache pode apontar para um File que já não existe: descarta e tenta UMA vez.
+  if (imagemElemento.dataset.imagemRetentada !== src) {
+    imagemElemento.addEventListener('error', () => {
+      if (imagemElemento.dataset.imagemRetentada === src || imagemElemento.getAttribute('src') !== url) return;
+      imagemElemento.dataset.imagemRetentada = src;
+      descartarUrlImagemLocal(src);
+      void urlImagemProjetoLocal(src).then((nova) => {
+        if (nova && imagemElemento.isConnected) aplicarUrlLocal(imagemElemento, src, nova);
+      }).catch(() => {});
+    }, { once: true });
+  }
   limparAusente(imagemElemento);
   imagemElemento.src = url;
   if (imagemElemento.complete && imagemElemento.naturalWidth > 0) aoCarregar();
@@ -206,6 +217,13 @@ function observarImagens() {
 // A restauração do projeto e da permissão da pasta pode terminar depois da
 // primeira renderização. Nesse caso, refaz a busca sem depender de um clique
 // que provoque outra renderização.
+document.addEventListener('click', (e) => {
+  const alvo = e.target instanceof Element ? e.target.closest('[data-reparar-imagens]') : null;
+  if (!alvo) return;
+  e.preventDefault();
+  void repararImagensDoProjeto();
+});
+
 window.addEventListener('artbook:projeto-pronto-imagens', () => {
   queueMicrotask(observarImagens);
 });

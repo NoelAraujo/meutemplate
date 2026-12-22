@@ -303,6 +303,92 @@ test('sincronizarImagens traz para <id>/imagens/ só as que faltam, e conta as q
   assert.equal(raiz.texto('tcc', 'imagens', 'ja-tem.png'), 'antiga');
 });
 
+// Pasta falsa que conta as escritas nas imagens e pode truncar a gravação.
+async function armazemComImagens(opcoes = {}, truncar = false) {
+  const raiz = new PastaFalsa('raiz');
+  const armazem = criarArmazemPasta(raiz, opcoes);
+  await armazem.criar('tcc', ndjson());
+  const imagens = await (await raiz.getDirectoryHandle('tcc')).getDirectoryHandle('imagens', { create: true });
+  const contagem = { escritas: 0 };
+  const original = imagens.getFileHandle.bind(imagens);
+  imagens.getFileHandle = async (nome, o) => {
+    const arq = await original(nome, o);
+    if (!arq.__envolvido) {
+      arq.__envolvido = true;
+      const cw = arq.createWritable.bind(arq);
+      arq.createWritable = async () => {
+        contagem.escritas++;
+        const w = await cw();
+        if (!truncar) return w;
+        return { write: (d) => w.write(d.slice(0, Math.max(0, d.size - 1))), close: () => w.close() };
+      };
+    }
+    return arq;
+  };
+  return { raiz, armazem, imagens, contagem };
+}
+
+test('gravarImagem: vazio e tamanho diferente são reescritos; igual é mantido; forcar reescreve', async () => {
+  const { raiz, armazem, contagem } = await armazemComImagens();
+  await raiz.escreverTexto('tcc/imagens/a.png', '');
+  await armazem.gravarImagem('tcc', 'a.png', new Blob(['abc']));
+  assert.equal(raiz.texto('tcc', 'imagens', 'a.png'), 'abc');
+  assert.equal(contagem.escritas, 1);
+
+  await armazem.gravarImagem('tcc', 'a.png', new Blob(['abc']));
+  assert.equal(contagem.escritas, 1);
+
+  await armazem.gravarImagem('tcc', 'a.png', new Blob(['abcdef']));
+  assert.equal(raiz.texto('tcc', 'imagens', 'a.png'), 'abcdef');
+  assert.equal(contagem.escritas, 2);
+
+  await armazem.gravarImagem('tcc', 'a.png', new Blob(['abcdef']), { forcar: true });
+  assert.equal(contagem.escritas, 3);
+});
+
+test('gravarImagem: falha se a releitura mostra gravação truncada', async () => {
+  const { armazem } = await armazemComImagens({}, true);
+  await rejeita(armazem.gravarImagem('tcc', 'b.png', new Blob(['abcd'])), 500);
+});
+
+test('auditarImagens classifica ok/ausentes/vazias, sem duplicatas, e tolera a falta da pasta imagens', async () => {
+  const raiz = new PastaFalsa('raiz');
+  const armazem = criarArmazemPasta(raiz);
+  const texto = ndjson(
+    '{"i":"f1","T":"f","d":{"imagem":"imagens/ok.png","legenda":"imagens/ok.png"}}',
+    '{"i":"f2","T":"f","d":{"imagem":"imagens/vazia.png","legenda":""}}',
+    '{"i":"f3","T":"f","d":{"imagem":"imagens/falta.png","legenda":""}}',
+  );
+  await armazem.criar('tcc', texto);
+  assert.deepEqual(await armazem.auditarImagens('tcc', texto), {
+    ok: [], ausentes: ['ok.png', 'vazia.png', 'falta.png'], vazias: [],
+  });
+  await raiz.escreverTexto('tcc/imagens/ok.png', 'x');
+  await raiz.escreverTexto('tcc/imagens/vazia.png', '');
+  assert.deepEqual(await armazem.auditarImagens('tcc', texto), {
+    ok: ['ok.png'], ausentes: ['falta.png'], vazias: ['vazia.png'],
+  });
+  assert.equal(raiz.texto('tcc', 'imagens', 'vazia.png'), '');
+});
+
+test('sincronizarImagens repara arquivo vazio via buscarImagem', async () => {
+  const { raiz, armazem } = await armazemComImagens({ buscarImagem: async (n) => new Blob([`v ${n}`]) });
+  await raiz.escreverTexto('tcc/imagens/z.png', '');
+  const r = await armazem.sincronizarImagens('tcc', ndjson('{"i":"f","T":"f","d":{"imagem":"imagens/z.png"}}'));
+  assert.deepEqual(r, { trazidas: ['z.png'], faltando: [] });
+  assert.equal(raiz.texto('tcc', 'imagens', 'z.png'), 'v z.png');
+});
+
+test('lerImagem: null se ausente ou vazia, Blob se tem conteúdo', async () => {
+  const { raiz, armazem } = await armazemComImagens();
+  assert.equal(await armazem.lerImagem('tcc', 'nada.png'), null);
+  await raiz.escreverTexto('tcc/imagens/v.png', '');
+  assert.equal(await armazem.lerImagem('tcc', 'v.png'), null);
+  await raiz.escreverTexto('tcc/imagens/c.png', 'oi');
+  const b = await armazem.lerImagem('tcc', 'c.png');
+  assert.equal(await b.text(), 'oi');
+});
+
 test('a pasta de UM projeto vira a única entrada: abre e salva nela, sem criar nada ao redor', async () => {
   const pasta = new PastaFalsa('meu-trabalho');
   await pasta.escreverTexto(ARQUIVO_PROJETO, ndjson(PARAGRAFO));

@@ -211,7 +211,9 @@ export function htmlDaDobra(b: BlocoComum, ctx: ContextoBloco, lado: string): st
       + '" alt="" onerror="this.closest(\'.prancha-dobra\')?.classList.add(\'ausente\')">'
       + '<div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> '
       + '<span class="texto-alerta">Imagem não encontrada</span>'
-      + '<code class="caminho-alerta">' + esc(imagem) + '</code></div></div>'
+      + '<code class="caminho-alerta">' + esc(imagem) + '</code> '
+      + '<span class="detalhe-alerta">Não está guardada neste navegador.</span> '
+      + '<button type="button" class="reparar-imagens" data-reparar-imagens>Reparar imagens</button></div></div>'
     : '<div class="sem-imagem">(figura)</div>';
   const celula = linha
     ? '<div class="prancha-celula prancha-figura" data-id="' + b.id + '" data-nome="Figura"'

@@ -49,7 +49,7 @@ export const figura: DefinicaoBloco = {
     const estiloImagem = cortada
       ? ` style="width:${(100 / visivelX).toFixed(4)}%;left:${(-cortada.e / visivelX * 100).toFixed(4)}%;top:${(-cortada.c / visivelY * 100).toFixed(4)}%"` : '';
     const dentro = img
-      ? `<div class="figura-imagem-wrap${cortada ? ' figura-recortada' : largura < 1 ? ' figura-escalada' : ''}"${estiloCaixa}><img src="${esc(img)}" alt="${esc(textoSimples(b.dados?.legenda || ''))}"${estiloImagem}${attrMedidas(b.dados ?? {})} onerror="this.closest('.figura-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> <span class="texto-alerta">Imagem não encontrada</span><code class="caminho-alerta">${esc(img)}</code></div></div>`
+      ? `<div class="figura-imagem-wrap${cortada ? ' figura-recortada' : largura < 1 ? ' figura-escalada' : ''}"${estiloCaixa}><img src="${esc(img)}" alt="${esc(textoSimples(b.dados?.legenda || ''))}"${estiloImagem}${attrMedidas(b.dados ?? {})} onerror="this.closest('.figura-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> <span class="texto-alerta">Imagem não encontrada</span><code class="caminho-alerta">${esc(img)}</code> <span class="detalhe-alerta">Não está guardada neste navegador.</span> <button type="button" class="reparar-imagens" data-reparar-imagens>Reparar imagens</button></div></div>`
       : `<div class="sem-imagem">(figura)<button type="button" class="figura-escolher-imagem" data-figura-upload="${esc(b.id)}">Escolher imagem</button></div>`;
     const legenda = paragrafos(b.dados?.legenda, ctx.literal)
       .map((p) => comMarcas({ texto: p, ctx, bloco: b, campo: 'legenda' }))

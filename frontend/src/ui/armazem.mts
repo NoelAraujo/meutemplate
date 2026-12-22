@@ -191,6 +191,27 @@ async function escrever(pasta: PastaLocal, nome: string, dados: Blob | BufferSou
   await saida.close();
 }
 
+/** Tamanho do arquivo `nome` na pasta, ou null se não existe. */
+async function tamanhoDe(pasta: PastaLocal, nome: string): Promise<number | null> {
+  try {
+    return (await (await pasta.getFileHandle(nome)).getFile()).size;
+  } catch (e) {
+    if (nomeDoErro(e) === 'NotFoundError') return null;
+    throw e;
+  }
+}
+
+/** Grava e RELÊ: a gravação só vale se o tamanho lido bate com o enviado. */
+async function escreverConferindo(pasta: PastaLocal, nome: string, dados: Blob): Promise<void> {
+  await escrever(pasta, nome, dados);
+  const lido = await tamanhoDe(pasta, nome);
+  if (lido !== dados.size) {
+    throw new ErroArmazem(
+      `A imagem “${nome}” não foi gravada por inteiro (esperado ${dados.size} bytes, lido ${lido ?? 0}). `
+      + 'Pode faltar espaço no disco ou o navegador interrompeu a gravação; tente importar de novo.', 500);
+  }
+}
+
 async function copiarPasta(origem: PastaLocal, destino: PastaLocal): Promise<void> {
   for await (const item of origem.values()) {
     if (item.kind === 'file') await escrever(destino, item.name, await item.getFile());
@@ -248,8 +269,19 @@ export function raizDeProjetos(escolhida: PastaLocal): PastaLocal {
 export function criarArmazemPasta(escolhida: PastaLocal, opcoes: OpcoesPasta = {}): Armazem & {
   /** Traz para `<id>/imagens/` as imagens citadas que ainda não estão lá. */
   sincronizarImagens(id: string, texto: string): Promise<{ trazidas: string[]; faltando: string[] }>;
-  /** Grava `<id>/imagens/<nome>` se ainda não existe (o nome é o hash: nunca sobrescreve). */
-  gravarImagem(id: string, nome: string, dados: Blob): Promise<void>;
+  /**
+   * Grava `<id>/imagens/<nome>`. Se o arquivo já existe com o mesmo tamanho (e não é vazio),
+   * nada é feito; vazio ou de outro tamanho (gravação interrompida) é reescrito, e `forcar`
+   * reescreve sempre. Depois de gravar relê o arquivo e lança ErroArmazem (500) se o tamanho divergir.
+   */
+  gravarImagem(id: string, nome: string, dados: Blob, opcoes?: { forcar?: boolean }): Promise<void>;
+  /**
+   * Confere, sem escrever nada, as imagens citadas no texto: `ok` (existe e não é vazia),
+   * `ausentes` (não existe, inclusive sem a pasta `imagens`) e `vazias` (tamanho 0).
+   */
+  auditarImagens(id: string, texto: string): Promise<{ ok: string[]; ausentes: string[]; vazias: string[] }>;
+  /** Lê `<id>/imagens/<nome>`; null se ausente ou vazia. */
+  lerImagem(id: string, nome: string): Promise<Blob | null>;
   /** Gera as instruções nos projetos que já existem na pasta escolhida. */
   prepararInstrucoes(): Promise<void>;
 } {
@@ -281,16 +313,11 @@ export function criarArmazemPasta(escolhida: PastaLocal, opcoes: OpcoesPasta = {
     if (!nomes.length || !opcoes.buscarImagem) return { trazidas, faltando };
     const imagens = await (await pastaDe(id)).getDirectoryHandle(PASTA_IMAGENS, { create: true });
     for (const nome of nomes) {
-      // O nome é o hash do conteúdo: se o arquivo existe, é a mesma imagem.
-      try {
-        await imagens.getFileHandle(nome);
-        continue;
-      } catch (e) {
-        if (nomeDoErro(e) !== 'NotFoundError') throw e;
-      }
+      // Existente e não vazio conta como presente; vazio (gravação interrompida) é tratado como ausente.
+      if ((await tamanhoDe(imagens, nome)) ) continue;
       const dados = await opcoes.buscarImagem(nome).catch(() => null);
       if (!dados) { faltando.push(nome); continue; }
-      await escrever(imagens, nome, dados);
+      await escreverConferindo(imagens, nome, dados);
       trazidas.push(nome);
     }
     return { trazidas, faltando };
@@ -300,17 +327,42 @@ export function criarArmazemPasta(escolhida: PastaLocal, opcoes: OpcoesPasta = {
     tipo: 'pasta',
     nome: raiz.name,
     sincronizarImagens,
-    async gravarImagem(id, nome, dados) {
+    async auditarImagens(id, texto) {
+      const r = { ok: [] as string[], ausentes: [] as string[], vazias: [] as string[] };
+      const nomes = imagensCitadas(texto);
+      if (!nomes.length) return r;
+      const pasta = await pastaDe(id);
+      let imagens: PastaLocal | null = null;
+      try {
+        imagens = await pasta.getDirectoryHandle(PASTA_IMAGENS);
+      } catch (e) {
+        if (nomeDoErro(e) !== 'NotFoundError' && nomeDoErro(e) !== 'TypeMismatchError') throw traduzir(e, `“${id}/${PASTA_IMAGENS}”`);
+      }
+      for (const nome of nomes) {
+        const tam = imagens ? await tamanhoDe(imagens, nome).catch(() => null) : null;
+        if (tam === null) r.ausentes.push(nome);
+        else if (tam === 0) r.vazias.push(nome);
+        else r.ok.push(nome);
+      }
+      return r;
+    },
+    async lerImagem(id, nome) {
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(nome)) return null;
+      try {
+        const imagens = await (await pastaDe(id)).getDirectoryHandle(PASTA_IMAGENS);
+        const arquivo = await (await imagens.getFileHandle(nome)).getFile();
+        return arquivo.size ? arquivo : null;
+      } catch (e) {
+        if (nomeDoErro(e) === 'NotFoundError' || nomeDoErro(e) === 'TypeMismatchError') return null;
+        throw traduzir(e, `“${id}/${PASTA_IMAGENS}/${nome}”`);
+      }
+    },
+    async gravarImagem(id, nome, dados, opcoes) {
       if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(nome)) throw new ErroArmazem('Nome de imagem inválido', 400);
       try {
         const imagens = await (await pastaDe(id)).getDirectoryHandle(PASTA_IMAGENS, { create: true });
-        try {
-          await imagens.getFileHandle(nome);
-          return;
-        } catch (e) {
-          if (nomeDoErro(e) !== 'NotFoundError') throw e;
-        }
-        await escrever(imagens, nome, dados);
+        if (!opcoes?.forcar && dados.size > 0 && (await tamanhoDe(imagens, nome)) === dados.size) return;
+        await escreverConferindo(imagens, nome, dados);
       } catch (e) {
         throw traduzir(e, `“${id}/${PASTA_IMAGENS}/${nome}”`);
       }

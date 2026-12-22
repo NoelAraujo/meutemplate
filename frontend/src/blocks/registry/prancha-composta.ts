@@ -66,7 +66,7 @@ export function fatiasDaPranchaComposta(bloco: BlocoComum, ctx: ContextoBloco): 
         ? htmlMatematica(latexEquacao, { exibicao: true, bloco: false, numero: '', atributos: ` data-id="${esc(bloco.id)}" data-campo="${esc(caminhoLinha(linha, 'figura', 'equacaoLatex'))}"` })
         : '<span class="sem-imagem">(escreva uma equação no inspetor)</span>'}</div>`
       : imagem
-      ? `<div class="figura-imagem-wrap" style="max-width:${larguraDaFigura(dados) * 100}%"><img src="${esc(imagem)}" alt="${esc(textoSimples(dados.legendaFigura || ''))}"${attrMedidas(dados)} onerror="this.closest('.figura-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente">Imagem não encontrada <code>${esc(imagem)}</code></div></div>`
+      ? `<div class="figura-imagem-wrap" style="max-width:${larguraDaFigura(dados) * 100}%"><img src="${esc(imagem)}" alt="${esc(textoSimples(dados.legendaFigura || ''))}"${attrMedidas(dados)} onerror="this.closest('.figura-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente">Imagem não encontrada <code>${esc(imagem)}</code> <span class="detalhe-alerta">Não está guardada neste navegador.</span> <button type="button" class="reparar-imagens" data-reparar-imagens>Reparar imagens</button></div></div>`
       : tipo === 'tikz'
         ? `<div class="sem-imagem">${esc(textoSemImagemTikz(String(bloco.id), String(linha.id), String(dados.tikz || '')))}</div>`
         : '<div class="sem-imagem">(figura)</div>';

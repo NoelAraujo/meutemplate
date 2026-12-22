@@ -50,6 +50,8 @@ import { blocosDosArquivos, temArquivosOriginais, zipDoProjeto } from '../latex/
 import { semMetadadosDeImportacaoLatex } from '../latex/sumario.mts';
 import { chaveDaImagem } from '../latex/projeto-vivo.mts';
 import { guardarImagensImportadas } from './importar-latex-imagens.mts';
+import { mensagemDoReparo, nomeDaUrlImagem, planejarReparo, resumirAuditoria } from './integridade-imagens.mts';
+import type { Auditoria } from './integridade-imagens.mts';
 import { registrarDiagnostico } from '../diagnostico.mts';
 import { ErroArmazem, criarArmazemPasta, idDeNome, imagensCitadas, ehPastaDeProjeto, raizDeProjetos, abrirPastaDoNavegador, suportaPastaDoNavegador } from './armazem.mts';
 import type { Armazem, ItemProjeto } from './armazem.mts';
@@ -150,10 +152,31 @@ let proximoIdPastaImagens = 1;
 function notificarProjetoProntoParaImagens(): void {
   window.dispatchEvent(new Event('artbook:projeto-pronto-imagens'));
 }
-window.addEventListener('beforeunload', () => {
-  for (const url of urlsImagensProjetosLocais.values()) URL.revokeObjectURL(url);
-  urlsImagensProjetosLocais.clear();
-});
+window.addEventListener('beforeunload', () => invalidarUrlsImagens());
+
+/**
+ * Revoga e esquece as URLs de imagem em cache: as de um projeto (`idProjeto`) ou
+ * todas. Chamada quando o projeto some, é recriado, renomeado ou tem arquivo
+ * regravado — uma URL de File removido fica quebrada para sempre.
+ */
+export function invalidarUrlsImagens(idProjeto?: string): void {
+  for (const [chave, url] of [...urlsImagensProjetosLocais]) {
+    // Chave: `${idPasta}/${projeto.id}/${caminho}`; o id do projeto não tem barra.
+    if (idProjeto !== undefined && chave.split('/')[1] !== idProjeto) continue;
+    URL.revokeObjectURL(url);
+    urlsImagensProjetosLocais.delete(chave);
+  }
+}
+
+/** Descarta só a URL em cache de uma imagem (`imagens/<nome>`) do projeto aberto. */
+export function descartarUrlImagemLocal(caminho: string): void {
+  if (!projeto || !pastaEscolhida) return;
+  const idPasta = idsPastasImagens.get(pastaEscolhida);
+  const chave = `${idPasta}/${projeto.id}/${caminho}`;
+  const url = urlsImagensProjetosLocais.get(chave);
+  if (url) URL.revokeObjectURL(url);
+  urlsImagensProjetosLocais.delete(chave);
+}
 
 /** Versão síncrona em cache de `urlImagemProjetoLocal`; `null` se ainda não foi aberta. */
 export function urlImagemProjetoLocalEmCache(caminho: string): string | null {
@@ -204,6 +227,7 @@ export async function gravarImagemNaPastaDoProjeto(caminho: string, dados: Blob)
   if (!correspondencia) throw new Error(`Caminho de imagem inesperado: ${caminho}`);
   if (!acessoPasta || !armazemPasta) throw new ErroArmazem(motivoIndisponivel(), 403);
   await armazemPasta.gravarImagem(projeto.id, correspondencia[1], dados);
+  descartarUrlImagemLocal(caminho);
 }
 
 /** Os bytes de um arquivo guardado em `imagens/`, da pasta do projeto ou do servidor. */
@@ -421,6 +445,7 @@ async function buscarImagemNoServidor(nome: string): Promise<Blob | null> {
 function trazerImagensParaPasta(id: string, texto: string): Promise<{ trazidas: string[]; faltando: string[] } | null> {
   if (armazem !== armazemPasta || !armazemPasta) return Promise.resolve(null);
   return armazemPasta.sincronizarImagens(id, texto).then(({ trazidas, faltando }) => {
+    if (trazidas.length) invalidarUrlsImagens(id);
     if (trazidas.length || faltando.length) {
       registrarDiagnostico('persistencia', 'imagens-na-pasta', { trazidas: trazidas.length, faltando: faltando.length });
     }
@@ -820,6 +845,7 @@ async function salvarComo(inicial?: string): Promise<boolean> {
       const conteudo = serializar(doc);
       const texto = paraNDJSON(conteudo);
       const criado = await armazem.criar(nome, texto);
+      invalidarUrlsImagens(criado.id);
       clearTimeout(timer ?? undefined);
       projeto = { id: criado.id, revisao: criado.revisao };
       ultimoSalvo = texto;
@@ -963,6 +989,7 @@ async function abrirProjetoSemEsqueleto(id: string, { semGuarda = false }: { sem
   }
 
   clearTimeout(timer ?? undefined);
+  invalidarUrlsImagens();
   projeto = { id, revisao: resposta.revisao };
   // Antes de carregar: o carregar() renderiza, e a renderização compara com isto.
   ultimoSalvo = instantaneo(r.doc);
@@ -972,6 +999,7 @@ async function abrirProjetoSemEsqueleto(id: string, { semGuarda = false }: { sem
   notificarProjetoProntoParaImagens();
   definirEstado('salvo');
   fecharModal('modal-projetos');
+  void auditarImagensDoProjeto(id, resposta.texto);
   avisoRapido(recarga.avisos.length ? recarga.avisos.map((a) => a.mensagem).join('\n') : `“${id}” aberto`, recarga.avisos.length ? 12000 : 3000);
   return true;
 }
@@ -1572,6 +1600,8 @@ async function renomear(p: ItemProjeto): Promise<void> {
       // Uma gravação já iniciada precisa terminar ainda na pasta antiga.
       if (projeto?.id === p.id && salvando) await salvando;
       const renomeado = await armazem.renomear(p.id, nome);
+      invalidarUrlsImagens(p.id);
+      invalidarUrlsImagens(renomeado);
       if (projeto?.id === p.id) {
         projeto = { ...projeto, id: renomeado };
         lembrar();
@@ -1612,6 +1642,7 @@ async function excluirVarios(ps: ItemProjeto[]): Promise<void> {
       // O projeto aberto continua na tela: as imagens dele não podem sumir junto.
       await armazem.excluir(p.id, { manterImagens: projeto?.id === p.id });
       apagados.push(p.id);
+      invalidarUrlsImagens(p.id);
     } catch (e) {
       await avisar(`Não foi possível excluir “${p.id}”`, (e as Error).message);
       break;
@@ -1642,6 +1673,7 @@ async function excluirVarios(ps: ItemProjeto[]): Promise<void> {
 // ---------------------------------------------------------------------------
 
 function usarPasta(escolhida: PastaEscolhida | null, privada = false): void {
+  invalidarUrlsImagens();
   noNavegador = privada;
   pastaEscolhida = escolhida;
   armazemPasta = escolhida ? criarArmazemPasta(escolhida, { buscarImagem: buscarImagemNoServidor }) : null;
@@ -2108,6 +2140,7 @@ async function criarProjetoImportado(
   doc.blocks = [...doc.blocks, ...originais.blocos] as typeof doc.blocks;
   const textoProjeto = paraNDJSON(serializar(doc));
   const criado = await destino.criar(nome, textoProjeto);
+  invalidarUrlsImagens(criado.id);
 
   let faltandoLocal = 0;
   for (const [caminho, bytes] of originais.assets) {
@@ -2155,8 +2188,135 @@ async function criarProjetoImportado(
   if (faltandoLocal) {
     await avisar('Projeto criado com arquivos pendentes',
       `${faltandoLocal} arquivo(s) não foram gravados na pasta local.`);
+  } else {
+    void auditarImagensDoProjeto(criado.id, textoProjeto);
   }
   return criado.id;
+}
+
+
+// ---------------------------------------------------------------------------
+// Integridade das imagens: auditar ao abrir, recuperar, avisar e reparar.
+// ---------------------------------------------------------------------------
+
+/** Parte do armazém de pasta que a auditoria usa (opcional até existir em todo lugar). */
+interface ArmazemComAuditoria {
+  auditarImagens?(id: string, texto: string): Promise<Auditoria>;
+  sincronizarImagens(id: string, texto: string): Promise<{ trazidas: string[]; faltando: string[] }>;
+  gravarImagem(id: string, nome: string, dados: Blob, opcoes?: { forcar?: boolean }): Promise<void>;
+}
+const armazemAuditavel = (): ArmazemComAuditoria | null =>
+  (armazem === armazemPasta && armazemPasta ? armazemPasta as unknown as ArmazemComAuditoria : null);
+
+/** Imagens do projeto aberto que seguem ausentes/vazias depois da auto-recuperação. */
+let imagensComProblema: string[] = [];
+let tokenAuditoria = 0;
+
+/**
+ * Audita as imagens do projeto aberto (só nomes e tamanhos), tenta recuperar
+ * sozinho e, se algo ainda faltar, avisa UMA vez com a ação "Reparar".
+ */
+async function auditarImagensDoProjeto(id: string, texto: string): Promise<void> {
+  const minha = ++tokenAuditoria;
+  imagensComProblema = [];
+  try {
+    const arm = armazemAuditavel();
+    if (!arm?.auditarImagens) return;
+    let auditoria = await arm.auditarImagens(id, texto);
+    if (resumirAuditoria(auditoria).problemas) {
+      await arm.sincronizarImagens(id, texto).catch(() => null);
+      invalidarUrlsImagens(id);
+      auditoria = await arm.auditarImagens(id, texto);
+    }
+    if (minha !== tokenAuditoria || projeto?.id !== id) return;
+    const resumo = resumirAuditoria(auditoria);
+    imagensComProblema = resumo.nomes;
+    if (!resumo.problemas) return;
+    registrarDiagnostico('persistencia', 'imagens-com-problema', { problemas: resumo.problemas, total: resumo.total });
+    notificarProjetoProntoParaImagens();
+    const escolha = await confirmar({
+      titulo: 'Imagens do projeto com problema',
+      texto: `${resumo.mensagem} Elas não estão guardadas neste navegador/pasta. Você pode reparar agora enviando o .zip ou .tex original.`,
+      botoes: [{ valor: 'depois', rotulo: 'depois' }, { valor: 'reparar', rotulo: 'reparar', principal: true }],
+    });
+    if (escolha === 'reparar') await repararImagensDoProjeto();
+  } catch (erro) {
+    registrarDiagnostico('persistencia', 'falha-auditoria-imagens', { erro: String((erro as Error)?.message || erro).slice(0, 160) });
+  }
+}
+
+let reparoEmCurso = false;
+
+/**
+ * Repara as imagens ausentes do projeto aberto: tenta recuperar pela cópia que
+ * o armazém conhece; se faltar, pede o .zip/.tex original e grava cada imagem
+ * SOB O NOME QUE O DOCUMENTO JÁ CITA (casando pela chave do mapa da importação).
+ */
+export async function repararImagensDoProjeto(): Promise<void> {
+  if (reparoEmCurso) return;
+  reparoEmCurso = true;
+  try {
+    const arm = armazemAuditavel();
+    if (!arm || !projeto || !app) {
+      await avisar('Reparar imagens', 'Abra um projeto numa pasta (ou no navegador) para reparar as imagens.');
+      return;
+    }
+    if (!acessoPasta) { avisoRapido('Sem permissão para gravar na pasta: clique em “salvar” para permitir'); return; }
+    const id = projeto.id;
+    const texto = paraNDJSON(serializar(app.getDoc()));
+    const auditar = async (): Promise<string[]> => {
+      if (!arm.auditarImagens) return imagensComProblema;
+      return resumirAuditoria(await arm.auditarImagens(id, texto)).nomes;
+    };
+    let faltam = await auditar();
+    const inicial = faltam.length;
+    if (faltam.length) {
+      await arm.sincronizarImagens(id, texto).catch(() => null);
+      faltam = await auditar();
+    }
+    if (faltam.length) {
+      const doc = app.getDoc();
+      const mapaDoc = ((doc.metadadosAcademicos as Record<string, any> | undefined)?.importacaoLatex?.imagens ?? {}) as Record<string, { url?: unknown }>;
+      const seguir = await confirmar({
+        titulo: 'Reparar imagens',
+        texto: `${faltam.length} imagem(ns) não estão guardadas. Escolha o .zip ou .tex original do projeto para restaurá-las.`,
+        botoes: [{ valor: false, rotulo: 'cancelar' }, { valor: true, rotulo: 'escolher arquivo', principal: true }],
+      });
+      if (!seguir) return;
+      const arquivo = await escolherZipLatex();
+      if (!arquivo) return;
+      const preparada = await prepararImportacaoLatex(arquivo);
+      if (!preparada) return;
+      avisoRapido('Convertendo imagens…', 60000);
+      const { urls, blobsPorNome } = await guardarImagensImportadas(preparada.projeto.assets, {
+        modoLocal: true, entradas: preparada.projeto.entradas,
+      });
+      const originais = await blocosDosArquivos(preparada.projeto.entradas, preparada.projeto.pastasZip, st.novoIdBloco);
+      for (const [caminho, bytes] of originais.assets) blobsPorNome.set(caminho.slice('imagens/'.length), new Blob([bytes as BlobPart]));
+      const itens = Object.entries(preparada.projeto.assets).map(([caminho, imagem]) => ({
+        chave: chaveDaImagem(caminho, imagem), nomeNovo: nomeDaUrlImagem(urls.get(caminho)),
+      }));
+      const plano = planejarReparo({ ausentes: faltam, mapaDoc, itens, nomesDisponiveis: blobsPorNome.keys() });
+      for (const { alvo, origem } of plano.gravar) {
+        const blob = blobsPorNome.get(origem);
+        if (!blob) continue;
+        try { await arm.gravarImagem(id, alvo, blob, { forcar: true }); } catch { /* conta como faltante abaixo */ }
+      }
+      invalidarUrlsImagens(id);
+      faltam = arm.auditarImagens ? await auditar() : plano.semOrigem;
+    }
+    imagensComProblema = faltam;
+    invalidarUrlsImagens(id);
+    notificarProjetoProntoParaImagens();
+    registrarDiagnostico('persistencia', 'reparo-imagens', { antes: inicial, depois: faltam.length });
+    await avisar('Reparo de imagens', mensagemDoReparo(inicial - faltam.length, inicial, faltam));
+  } catch (erro) {
+    if (!ehCancelamento(erro)) {
+      await avisar('Não foi possível reparar as imagens', (erro as Error)?.message || String(erro));
+    }
+  } finally {
+    reparoEmCurso = false;
+  }
 }
 
 let importacaoLatexEmCurso = false;
@@ -2316,6 +2476,7 @@ async function restaurarUltimoProjeto(): Promise<void> {
     definirEstado('salvo');
     agendarAutoSalvar();
     notificarProjetoProntoParaImagens();
+    void auditarImagensDoProjeto(anterior.id, resposta.texto);
     return;
   }
   // O arquivo mudou desde a última vez: o disco manda.
@@ -2326,6 +2487,7 @@ async function restaurarUltimoProjeto(): Promise<void> {
   await app!.carregar(r.doc);
   notificarProjetoProntoParaImagens();
   definirEstado('salvo');
+  void auditarImagensDoProjeto(anterior.id, resposta.texto);
 }
 
 function ligarEventos(): void {

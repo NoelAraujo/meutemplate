@@ -238,7 +238,7 @@ export const mostrarTituloDaPrancha = (dados: { mostrarTitulo?: unknown; numero?
 
 export function desenhoDaPrancha(imagem: unknown, largura: number, dados: { imagemLargura?: unknown; imagemAltura?: unknown }): string {
   return imagem
-    ? `<div class="prancha-imagem-wrap" style="width:${(largura * 100).toFixed(4)}%"><img src="${esc(imagem)}" alt=""${attrMedidas(dados || {})} onerror="this.closest('.prancha-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> <span class="texto-alerta">Imagem não encontrada</span><code class="caminho-alerta">${esc(imagem)}</code></div></div>`
+    ? `<div class="prancha-imagem-wrap" style="width:${(largura * 100).toFixed(4)}%"><img src="${esc(imagem)}" alt=""${attrMedidas(dados || {})} onerror="this.closest('.prancha-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> <span class="texto-alerta">Imagem não encontrada</span><code class="caminho-alerta">${esc(imagem)}</code> <span class="detalhe-alerta">Não está guardada neste navegador.</span> <button type="button" class="reparar-imagens" data-reparar-imagens>Reparar imagens</button></div></div>`
     : '<div class="sem-imagem">(figura)</div>';
 }
 
