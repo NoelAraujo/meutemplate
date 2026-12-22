@@ -99,6 +99,5 @@ test('símbolos: 1ª ocorrência e conflito entre capítulos distantes', () => {
   assert.equal(c[0].simbolo, 'k');
   assert.match(c[0].motivo, /diferentes/);
   const lista = gerarListaSimbolos(m).split('\n');
-  assert.ok(lista.includes('$k$ — a constante elástica'));
-  assert.ok(lista.indexOf('$\\hbar$ —') > lista.indexOf('$x$ —'));
+  assert.deepEqual(lista, ['$k$ — constante elástica']);
 });
