@@ -19,6 +19,8 @@
 // O modelo em INGLÊS inverte resumo/abstract (o próprio pacote avisa).
 // ============================================================================
 
+import { listaDeSiglasViva, listaDeSimbolosViva } from '../analise/siglas-revisao.mts';
+import type { BlocoAnalise } from '../analise/comum.mts';
 import { paraLaTeX } from '../inline.ts';
 import { normalizarAutores } from './pretextuais-ita.mts';
 import { ROTULOS, rotuloDeOrientacao, textosPadraoUsp } from './pretextuais-usp-ifsc.mts';
@@ -211,18 +213,15 @@ function folhaDeResumo(chave: 'resumo' | 'abstract', dados: DadosPretextuaisUsp)
 }
 
 /** Listas de siglas e símbolos — os ambientes da classe imprimem o título. */
-function listas(dados: DadosPretextuaisUsp): string {
-  // A mesma fonte da folha (`dados.abreviaturas ?? dados.siglas`): o bloco da
-  // USP chama o campo de `abreviaturas`; somar os dois fazia o PDF listar
-  // siglas que a folha não mostra.
-  const siglas = linhas(dados.abreviaturas ?? dados.siglas);
-  const simbolos = linhas(dados.simbolos);
-  const item = (linha: string): string => {
-    // O modelo escreve `\item[SIGLA] Descrição`; sem o `]`, a linha toda é o rótulo.
-    const separador = linha.search(/[:\-–—]\s/u);
-    if (separador < 0) return `    \\item[${paraLaTeX(linha)}] \\\\`;
-    return `    \\item[${paraLaTeX(linha.slice(0, separador).trim())}] ${paraLaTeX(linha.slice(separador + 1).trim())}`;
-  };
+function listas(dados: DadosPretextuaisUsp, blocos: readonly BlocoAnalise[]): string {
+  // Vivas, como na folha: calculadas do texto + significados do inspetor. O texto
+  // legado (`abreviaturas ?? siglas`, `simbolos`) é migrado por `DadosSiglas`.
+  const dadosVivos = { ...dados, siglas: dados.abreviaturas ?? dados.siglas } as never;
+  const siglas = listaDeSiglasViva(blocos, dadosVivos).map((s) => ({ rotulo: s.sigla, descricao: s.significado }));
+  const simbolos = listaDeSimbolosViva(blocos, dadosVivos).map((s) => ({ rotulo: `$${s.simbolo}$`, descricao: s.descricao }));
+  const item = ({ rotulo, descricao }: { rotulo: string; descricao: string }): string => (
+    `    \\item[${paraLaTeX(rotulo)}] ${descricao ? paraLaTeX(descricao) : '\\\\'}`
+  );
   const partes: string[] = [];
   if (dados.temAbreviaturas !== false && siglas.length) {
     partes.push('\\begin{siglas}\n', ...siglas.map(item), '\n\\end{siglas}\n\n');
@@ -239,7 +238,7 @@ function listas(dados: DadosPretextuaisUsp): string {
  * `ingles` é o perfil `usp-ifsc-en`: muda os rótulos e a ORDEM do resumo
  * (abstract antes do resumo, como o pacote oficial manda em maiúsculas).
  */
-export function texDosPretextuaisUsp(dados: DadosPretextuaisUsp = {}, ingles = false): string {
+export function texDosPretextuaisUsp(dados: DadosPretextuaisUsp = {}, ingles = false, blocos: readonly BlocoAnalise[] = []): string {
   // `=== true`, como a folha (`gerarPaginasPretextuaisUsp`).
   const temDedicatoria = dados.temDedicatoria === true && !!texto(dados.dedicatoria);
   const temAgradecimentos = dados.temAgradecimentos === true && !!texto(dados.agradecimentos);
@@ -263,6 +262,6 @@ export function texDosPretextuaisUsp(dados: DadosPretextuaisUsp = {}, ingles = f
     + (ingles ? abstract + resumo : resumo + abstract)
     + (dados.temListaFiguras !== false ? '\\pdfbookmark[0]{\\listfigurename}{lof}\n\\listoffigures*\n\\cleardoublepage\n' : '')
     + (dados.temListaTabelas !== false ? '\\pdfbookmark[0]{\\listtablename}{lot}\n\\listoftables*\n\\cleardoublepage\n' : '')
-    + listas(dados)
+    + listas(dados, blocos)
     + '\\pdfbookmark[0]{\\contentsname}{toc}\n\\tableofcontents*\n';
 }

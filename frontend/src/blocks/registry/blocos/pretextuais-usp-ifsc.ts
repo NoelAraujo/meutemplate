@@ -56,6 +56,7 @@ export const pretextuaisUspIfsc: DefinicaoBloco = {
   // (`\imprimircapa`/`\imprimirfolhaderosto*` + os ambientes dela) — ver
   // `perfis/pretextuais-usp-ifsc-tex.mts`.
   toTeX: (b, ctx) => texDosPretextuaisUsp(
-    (b.dados || {}) as DadosPretextuaisUsp, ctx.perfil === 'usp-ifsc-en'),
+    (b.dados || {}) as DadosPretextuaisUsp, ctx.perfil === 'usp-ifsc-en',
+    (ctx.documento?.blocks || []) as never),
   resumo: () => 'Capa, folha de rosto, ficha, errata, aprovação, resumos, listas e sumário',
 };

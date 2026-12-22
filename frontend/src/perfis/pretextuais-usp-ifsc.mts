@@ -34,11 +34,13 @@
 //     UNIP trata quadro como tipo de ilustração), então não há o que listar.
 // ============================================================================
 
-import { entradasListasIta, normalizarAutores } from './pretextuais-ita.mts';
+import { entradasListasIta, listaOpcionalAtiva, normalizarAutores } from './pretextuais-ita.mts';
+import { listaDeSiglasViva, listaDeSimbolosViva } from '../analise/siglas-revisao.mts';
+import { htmlMatematica } from '../matematica.ts';
 import type { BlocoIta, PaginaIta } from './pretextuais-ita.mts';
 import { dividirListaIta } from './pretextuais-ita-listas.mts';
 import type { RenderizarEntrada } from './entrada-de-lista.mts';
-import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, itemSumario as itemSumarioComum, texto } from './pretextuais-comum.mts';
+import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, htmlCodigoLista, itemSumario as itemSumarioComum, texto } from './pretextuais-comum.mts';
 
 export interface OpcoesPretextuaisUspIfsc {
   id?: string;
@@ -327,7 +329,7 @@ export function gerarPaginasPretextuaisUspIfsc({
 
   if (dados.temDedicatoria === true) {
     paginas.push(pagina('dedicatoria',
-      `<div class="par usp-dedicatoria">${editavel(id, 'dedicatoria', dados.dedicatoria, 'Dedicatória — opcional')}</div>`,
+      `<div class="par usp-dedicatoria">${editavel(id, 'dedicatoria', dados.dedicatoria, 'Dedicatória')}</div>`,
       'pagina-pretextual usp-dedicatoria', { paridadeAlvo: 'impar' }));
   }
   if (dados.temAgradecimentos === true) {
@@ -338,7 +340,7 @@ export function gerarPaginasPretextuaisUspIfsc({
   }
   if (dados.temEpigrafe === true) {
     paginas.push(pagina('epigrafe',
-      `<div class="par usp-epigrafe">${editavel(id, 'epigrafe', dados.epigrafe, 'Epígrafe — opcional')}</div>`
+      `<div class="par usp-epigrafe">${editavel(id, 'epigrafe', dados.epigrafe, 'Epígrafe')}</div>`
       + `<div class="usp-epigrafe-autor">${editavel(id, 'autorEpigrafe', dados.autorEpigrafe, 'Autor da citação', { unica: true })}</div>`,
       'pagina-pretextual usp-epigrafe', { paridadeAlvo: 'impar' }));
   }
@@ -382,6 +384,15 @@ export function gerarPaginasPretextuaisUspIfsc({
   // separador é o travessão do modelo ("Figura 1 – Título"), não o hífen.
   const dadosDasListas = { ...dados, siglas: dados.abreviaturas ?? dados.siglas };
   const listas = entradasListasIta({ blocks, dados: dadosDasListas, numeros, separador: ' – ', renderizar });
+  // Siglas e símbolos são VIVOS (calculados do texto + significados do inspetor),
+  // só leitura na folha; o texto legado `abreviaturas`/`simbolos` é migrado.
+  const siglasVivas = listaDeSiglasViva(blocks as never, dadosDasListas as never);
+  const simbolosVivos = listaDeSimbolosViva(blocks as never, dadosDasListas as never);
+  const codigoMat = (simbolo: string): string => {
+    try { return htmlCodigoLista(`$${simbolo}$`, 'simbolos', htmlMatematica); } catch { return esc(simbolo); }
+  };
+  listas.listaSiglas = siglasVivas.map((s) => `<li><b>${esc(s.sigla)}</b><span>${esc(s.significado)}</span></li>`);
+  listas.listaSimbolos = simbolosVivos.map((s) => `<li><b>${codigoMat(s.simbolo)}</b><span>${esc(s.descricao)}</span></li>`);
   const paginasDeLista = (chave: string, tituloLista: string, entradas: string[], ligada: unknown): void => {
     if (ligada === false || !entradas.length) return;
     for (const [i, grupo] of dividirListaIta({ entradas, titulo: tituloLista, classes: 'usp-lista' }).entries()) {
@@ -397,7 +408,7 @@ export function gerarPaginasPretextuaisUspIfsc({
   // `null` é o estado AUTOMÁTICO (a lista entra se houver entradas), como na UNIFESP.
   paginasDeLista('lista-figuras', R.figuras, listas.listaFiguras, dados.temListaFiguras);
   paginasDeLista('lista-tabelas', R.tabelas, listas.listaTabelas, dados.temListaTabelas);
-  paginasDeLista('lista-siglas', R.siglas, listas.listaSiglas, dados.temAbreviaturas);
+  paginasDeLista('lista-siglas', R.siglas, listas.listaSiglas, listaOpcionalAtiva(dados, 'temAbreviaturas'.replace(/^tem/, '').replace(/^./, (c) => c.toLowerCase()), listas.listaSiglas));
   paginasDeLista('lista-simbolos', R.simbolos, listas.listaSimbolos, dados.temSimbolos);
 
   // --- sumário ------------------------------------------------------------

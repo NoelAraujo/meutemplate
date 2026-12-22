@@ -106,7 +106,7 @@ test('as folhas saem nos ambientes da USPSC, com os títulos do modelo', () => {
   assert.ok(tex.includes('\\tableofcontents*'));
   // As siglas e os símbolos usam o `\item[SIGLA]` do modelo.
   assert.ok(tex.includes('\\item[ABNT] Associação Brasileira de Normas Técnicas'));
-  assert.ok(tex.includes('\\item[E] energia'));
+  assert.ok(tex.includes('\\item[$E$] Energia') || tex.includes('\\item[$E$] energia'));
   // A errata só sai quando o autor liga (e o campo está preenchido).
   assert.ok(!tex.includes('\\begin{errata}'));
   assert.ok(texDosPretextuaisUsp({ ...DADOS, temErrata: true, errata: 'Onde se lê X, leia-se Y.' }, false)
