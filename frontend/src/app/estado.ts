@@ -81,6 +81,7 @@ export const estado = {
   editorMat: null as ReturnType<typeof criarEditorMatematico> | null,
   editor: null as ReturnType<typeof criarEditor> | null,
   modoSugerir: null as ReturnType<typeof criarModoSugerir> | null,
+  fluxoRevisao: null as { alternar(abrir?: boolean): void; definirOrientador(ativo: boolean): void; atualizar(): void; destruir(): void } | null,
   inserterInline: null as ReturnType<typeof criarInserterInline> | null,
   paleta: null as ReturnType<typeof criarPaleta> | null,
   listas: null as ReturnType<typeof criarListasDeBlocos> | null,

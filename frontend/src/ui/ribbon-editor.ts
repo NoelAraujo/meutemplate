@@ -89,6 +89,7 @@ const DESTINO_MENU: Record<string, { categoria: string; titulo: string; rotulo?:
     'citacao-autor-data': { categoria: 'Referências', titulo: 'Estilo de citação', rotulo: 'Autor-data (ABNT)' },
     'citacao-numerico': { categoria: 'Referências', titulo: 'Estilo de citação', rotulo: 'Numérico [1]' },
     'revisar-citacoes': { categoria: 'Referências', titulo: 'Conferência' },
+    'auditar-bibliografia': { categoria: 'Referências', titulo: 'Conferência' },
     'rascunho-analise-automatica': { categoria: 'Referências', titulo: 'Conferência', rotulo: 'Parágrafo de análise ao inserir' },
     // Layout
     'abrir-templates': { categoria: 'Layout', titulo: 'Modelo' },
@@ -117,6 +118,7 @@ const DESTINO_MENU: Record<string, { categoria: string; titulo: string; rotulo?:
     'modo-sugerir': { categoria: 'Revisão', titulo: 'Edição' },
     'comentar-trecho': { categoria: 'Revisão', titulo: 'Edição' },
     'proxima-revisao': { categoria: 'Revisão', titulo: 'Edição' },
+    'fluxo-revisao-abrir': { categoria: 'Revisão', titulo: 'Fluxo' },
     colaborar: { categoria: 'Revisão', titulo: 'Colaboração' },
     'adicionar-figura-colaborativa': { categoria: 'Revisão', titulo: 'Colaboração' },
     'sair-colaboracao': { categoria: 'Revisão', titulo: 'Colaboração' },

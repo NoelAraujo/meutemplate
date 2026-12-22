@@ -144,7 +144,7 @@
   /* Reserva duas linhas mesmo em negrito, sem deslocar os vizinhos ao ativar. */
   :root[data-ribbon-tamanho="grande"] #ribbon-editor :is(
     [data-ribbon-target="inserir:prancha"], [data-ribbon-target="#blocos-sempre-abertos"],
-    [data-ribbon-target="#revisar-citacoes"]
+    [data-ribbon-target="#revisar-citacoes"], [data-ribbon-target="#auditar-bibliografia"], [data-ribbon-target="#fluxo-revisao-abrir"]
   ){--ribbon-botao-largura:96px}
   :root[data-ribbon-tamanho="grande"] #ribbon-editor :is(
     [data-ribbon-target="#exemplo-atividades"], [data-ribbon-target="#citacao-autor-data"],

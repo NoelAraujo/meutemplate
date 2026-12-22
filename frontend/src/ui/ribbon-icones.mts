@@ -161,6 +161,8 @@ const POR_ALVO: Record<string, IconeDoComando> = {
   '#comentar-trecho': { simbolo: 'chat-text', cor: '#772E8A' },
   '#proxima-revisao': { simbolo: 'skip-forward', cor: '#592E8A' },
   '#revisar-citacoes': { simbolo: 'search', cor: '#7F2E8A' },
+  '#fluxo-revisao-abrir': { simbolo: 'clipboard-check', cor: '#B4452A' },
+  '#auditar-bibliografia': { simbolo: 'journal-text', cor: '#7F2E6A' },
   '#rascunho-analise-automatica': { simbolo: 'journal-text', cor: '#512E8A' },
   '#zoom-largura': { simbolo: 'arrow-left-right', cor: '#1E5D85' },
   '#zoom-pagina': { simbolo: 'file', cor: '#1E6F85' },
@@ -386,7 +388,7 @@ const ALVOS_PRINCIPAIS = new Set([
   '#material-professor', '#material-aluno', '#comparar-versoes', '#material-somente-exercicios', '#material-somente-texto-principal',
   '#material-layout-uma-coluna', '#material-layout-duas-colunas',
   // Revisão
-  '#modo-editar', '#modo-sugerir', '#comentar-trecho', '#proxima-revisao', '#revisar-citacoes',
+  '#modo-editar', '#modo-sugerir', '#comentar-trecho', '#proxima-revisao', '#revisar-citacoes', '#auditar-bibliografia', '#fluxo-revisao-abrir',
   '#colaborar', '#adicionar-figura-colaborativa', '#sair-colaboracao',
   // Exibir
   '#zoom-largura', '#zoom-pagina', '#revista', '#empilhar-pretextuais', '#empilhar-capitulos', '#empilhar-pos-textuais',

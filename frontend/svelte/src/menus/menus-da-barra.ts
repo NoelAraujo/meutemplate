@@ -315,6 +315,8 @@ export const MENUS: MenuDaBarra[] = [
       },
       'separador',
       { id: 'revisar-citacoes', rotulo: 'Revisar citações', icone: 'icone-texto', titulo: 'Verifica se figuras, equações e tabelas foram citadas antes de aparecer' },
+      { id: 'fluxo-revisao-abrir', rotulo: 'Fluxo de revisão', icone: 'icone-comentario', titulo: 'Comentar bloco inteiro, carimbar, aprovar capítulo e enviar para revisão' },
+      { id: 'auditar-bibliografia', rotulo: 'Auditar bibliografia', icone: 'icone-texto', titulo: 'Aponta referências não citadas, chaves quebradas e campos faltando' },
       {
         id: 'rascunho-analise-automatica', rotulo: 'Parágrafo de análise', icone: 'icone-empilhar',
         papel: 'menuitemcheckbox', marcado: true,

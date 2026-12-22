@@ -15,6 +15,9 @@ import '../../../css/foco-ambiente.css';
 import '../../../css/foco-controles.css';
 import '../../../css/foco-inserir.css';
 import '../../../css/modo-sugerir.css';
+import '../../../css/fluxo-revisao.css';
+import '../../../src/ui/modo-orientador.css';
+import '../../../src/ui/redacao-metricas.css';
 import '../../../css/ribbon-editor.css';
 import '../../../css/aparencia-editor.css';
 import '../../../css/bancada.css';
@@ -121,6 +124,7 @@ export function iniciarEditorCompleto(): Promise<void> {
       import('../../../src/ui/editar-com-ia.mts'),
       import('../../../src/ui/menus-barra.mts'),
       import('../../../src/ui/revisao-citacoes.mts'),
+      import('../../../src/ui/auditoria-bibliografia.mts'),
       import('../../../src/ui/navegador-paginas.mts'),
       import('../../../src/ui/figura-plot.mts'),
       // As três abas são montadas pelo shell Svelte (incluindo Inspetor).

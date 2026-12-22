@@ -35,6 +35,7 @@ import * as st from './state.ts';
 import { definirAtualizadorDaInterface } from './ui/aplicar-resposta-ia.mts';
 import { criarEditor } from './editar.ts';
 import { criarServicoRevisoes } from './revisoes/servico.ts';
+import { criarFluxoRevisao } from './ui/fluxo-revisao.ts';
 import { criarModoSugerir } from './ui/modo-sugerir.ts';
 import { tipoPretextualDoPerfil, TIPOS_PRETEXTUAIS } from './perfis/pretextual-do-perfil.mts';
 import { aoCarregarMatematica, criarEditorMatematico, documentoTemMatematica, prepararMatematica } from './matematica.ts';
@@ -54,6 +55,7 @@ import { inicializarPersistencia, agendarAutoSalvar, avisoRapido, novoProjetoCom
 import type { DocumentoSerializavel } from './projeto.mts';
 import type { BlocoEstado } from './state.ts';
 import { inicializarMidia } from './ui/midia.ts';
+import { instalarColarExterno } from './ui/colar-externo.mts';
 import { criarGeradorDeFiguras } from './ui/figura-gerador-painel.ts';
 import { ORIGEM_LOCAL, meta as metaCola } from './cola/doc.ts';
 import { definirModoColaborativo, noModoColaborativo } from './cola/modo.ts';
@@ -1021,6 +1023,21 @@ estado.modoSugerir = criarModoSugerir({
   },
 });
 
+estado.fluxoRevisao = criarFluxoRevisao({
+  paginas: elPaginas,
+  area: elArea,
+  servico: revisoes,
+  estado: st,
+  renderizar: () => renderizar(),
+  agendar,
+  podeEditar: podeRevisar,
+  revelarBloco: (id) => { const alvo = elPaginas.querySelector(`[data-id="${CSS.escape(id)}"]`); if (alvo) revelarBloco(alvo); },
+  contextoTrecho: () => editorAtual.obterContextoFonte(),
+  rangesFonte: (id, campo, inicio, fim) => editorAtual.rangesFonte(id, campo, inicio, fim),
+  colaborativo: noModoColaborativo,
+  aoOrientador: (ativo) => { if (ativo) estado.modoSugerir?.definirModo('suggest', { silencioso: true }); },
+});
+
 // Barra de formato na seleção (negrito, itálico, sublinhado, riscado…).
 criarBarraDeFormato({ paginas: elPaginas, area: elArea, aoTrocarFonte: limparCacheDeMedidas });
 criarPopoverLacuna({ paginas: elPaginas });
@@ -1363,6 +1380,8 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
       guardarImagem: imagens.guardarImagem,
       avisoRapido,
     });
+    // Colar tabela (Excel/Sheets/CSV) e imagem direto na folha (O2.6)
+    instalarColarExterno({ paginas: elPaginas, st, renderizar, guardarImagem: imagens.guardarImagem, avisoRapido });
     // Gerador de figuras de nuvem: busca no catálogo, chama a capacidade e
     // insere o resultado como bloco Figura. Em self-host o backend fecha
     // `/api/cloud/v1/*` e o painel só avisa — o editor segue completo.
