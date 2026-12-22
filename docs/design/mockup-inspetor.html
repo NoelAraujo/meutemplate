@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · Inspetor de pré-textuais (5 alternativas)</title>
+<style>
+  :root{
+    --bg:#f2f3f5; --card:#fff; --line:#e3e6ea; --line2:#eef0f3;
+    --ink:#1d2430; --ink2:#4b5563; --ink3:#8a93a0;
+    --acc:#2457c5; --acc-bg:#eaf0fc;
+    --ok:#1f7a4d; --ok-bg:#e6f4ec;
+    --warn:#8a5300; --warn-bg:#fdf1dc;
+    --bad:#b42318; --bad-bg:#fdecea;
+    --r:10px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Nunito","Segoe UI",system-ui,sans-serif}
+  .page{max-width:1240px;margin:0 auto;padding:28px 24px 80px}
+  h1{font-size:24px;margin:0 0 4px}
+  .lead{color:var(--ink2);margin:0 0 18px;max-width:780px}
+  nav.toc{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:28px;position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:50;border-bottom:1px solid var(--line)}
+  nav.toc a{padding:6px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:13px}
+  nav.toc a:hover{border-color:var(--acc);color:var(--acc)}
+  section.alt{display:flex;gap:32px;align-items:flex-start;margin:0 0 56px;scroll-margin-top:70px}
+  .notes{flex:1;min-width:280px;max-width:560px}
+  .notes h2{font-size:19px;margin:4px 0 2px}
+  .notes .sub{color:var(--ink3);font-size:13px;margin:0 0 12px}
+  .notes h3{font-size:13px;margin:16px 0 4px;color:var(--ink2)}
+  .notes ul{margin:0;padding-left:18px}
+  .notes li{margin:3px 0}
+  .refs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .ref{font-size:12px;padding:2px 8px;border-radius:6px;background:#fff;border:1px solid var(--line);color:var(--ink2)}
+  .pros li::marker{content:"+  ";color:var(--ok);font-weight:700}
+  .cons li::marker{content:"–  ";color:var(--bad);font-weight:700}
+
+  /* ---------- painel base ---------- */
+  .panel{width:320px;flex:none;background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:13px;position:relative;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .ph{display:flex;align-items:flex-start;gap:8px;padding:12px 12px 10px 14px;border-bottom:1px solid var(--line2)}
+  .ph .t{flex:1;min-width:0}
+  .crumb{font-size:11.5px;color:var(--ink3)}
+  .title{font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .tag{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px;background:var(--acc-bg);color:var(--acc)}
+  .ib{width:28px;height:28px;border:0;background:transparent;border-radius:7px;color:var(--ink2);cursor:pointer;font-size:14px;display:inline-grid;place-items:center}
+  .ib:hover{background:var(--line2);color:var(--ink)}
+  .ib:disabled{opacity:.35;cursor:default;background:transparent}
+  .sep{width:1px;height:18px;background:var(--line);margin:5px 2px}
+  .menu{position:relative}
+  .menu>summary{list-style:none}
+  .menu>summary::-webkit-details-marker{display:none}
+  .menu .dd{position:absolute;right:0;top:32px;width:236px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(20,30,50,.14);padding:6px;z-index:20}
+  .dd button,.dd label{display:flex;width:100%;align-items:center;gap:8px;padding:7px 8px;border:0;background:none;border-radius:6px;font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+  .dd button:hover,.dd label:hover{background:var(--line2)}
+  .dd hr{border:0;border-top:1px solid var(--line2);margin:5px 0}
+  .dd .danger{color:var(--bad)}
+  .dd .grow{flex:1}
+  .body{padding:12px 14px}
+  .lbl{display:block;font-size:12px;color:var(--ink2);margin:0 0 4px;font-weight:600}
+  select,input[type=text],input[type=search],input[type=number]{width:100%;font:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+  input:focus,select:focus{outline:2px solid var(--acc-bg);border-color:var(--acc)}
+  .btn{font:inherit;font-size:12.5px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;white-space:nowrap}
+  .btn:hover{border-color:#c9ced6}
+  .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+  .btn.link{border:0;background:none;color:var(--acc);padding:4px 2px}
+  .row{display:flex;align-items:center;gap:8px}
+  .muted{color:var(--ink3)}
+  .small{font-size:12px}
+  .badge{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap}
+  .b-ok{background:var(--ok-bg);color:var(--ok)}
+  .b-warn{background:var(--warn-bg);color:var(--warn)}
+  .b-bad{background:var(--bad-bg);color:var(--bad)}
+  .b-neu{background:var(--line2);color:var(--ink2)}
+  .b-info{background:var(--acc-bg);color:var(--acc)}
+  .sw{position:relative;width:30px;height:18px;flex:none}
+  .sw input{opacity:0;position:absolute;inset:0;margin:0;cursor:pointer;z-index:1}
+  .sw span{position:absolute;inset:0;background:#cfd4db;border-radius:999px;transition:.15s}
+  .sw span::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;background:#fff;border-radius:50%;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+  .sw input:checked+span{background:var(--acc)}
+  .sw input:checked+span::after{transform:translateX(12px)}
+  .sw input:disabled+span{opacity:.5}
+  mark{background:#ffe58a;color:inherit;border-radius:2px;padding:0 1px}
+  .chip{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:#fff;cursor:pointer;color:var(--ink2)}
+  .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  .code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;background:var(--line2);padding:1px 5px;border-radius:4px}
+  .kbd{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--ink3);background:#fff}
+
+  /* ---------- atual (réplica) ---------- */
+  .cur{font-size:12.5px}
+  .cur .ph{border:0}
+  .cur .bx{background:#eef1f6;border-radius:8px;padding:10px;margin:0 12px 10px;display:flex;align-items:center;justify-content:space-between;color:var(--ink2)}
+  .cur .bigbtn{display:block;width:calc(100% - 24px);margin:0 12px 6px;padding:7px;border:1px solid #d6dae0;border-radius:8px;background:#eef1f6;font:inherit;font-weight:700;text-align:center}
+  .cur .acc{margin:6px 12px;border:1px solid #d6dae0;border-radius:6px;background:#f5f7fa;padding:6px 8px;color:var(--acc);font-weight:700;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase}
+  .cur .caps{text-transform:uppercase;letter-spacing:.02em;font-weight:600;margin:8px 12px;font-size:11.5px}
+  .cur .cap-w{color:#9a6a00}
+  .pin{position:absolute;width:20px;height:20px;border-radius:50%;background:var(--bad);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;box-shadow:0 0 0 3px #fff}
+  ol.probs{padding-left:20px;margin:6px 0 0}
+  ol.probs li{margin:6px 0}
+
+  /* ---------- A: busca ---------- */
+  .search{position:relative;margin:10px 12px 6px}
+  .search input{padding-left:30px;padding-right:36px;background:#f7f8fa}
+  .search .ic{position:absolute;left:10px;top:7px;color:var(--ink3)}
+  .search .kbd{position:absolute;right:9px;top:8px}
+  .chips{display:flex;gap:6px;margin:0 12px 8px;flex-wrap:wrap}
+  .sec{border-top:1px solid var(--line2)}
+  .sec>summary{display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:pointer;list-style:none}
+  .sec>summary::-webkit-details-marker{display:none}
+  .sec>summary::before{content:"›";color:var(--ink3);font-size:16px;line-height:1;width:10px;transition:transform .15s}
+  .sec[open]>summary::before{transform:rotate(90deg)}
+  .sec .sn{font-weight:700}
+  .sec .sv{margin-left:auto;color:var(--ink3);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+  .sec .sb{padding:2px 14px 12px 32px;display:grid;gap:10px}
+  .opt{display:flex;align-items:center;gap:8px;justify-content:space-between}
+  .opt.stack{display:block}
+  .opt .on-mod{width:6px;height:6px;border-radius:50%;background:var(--acc);display:inline-block;margin-left:4px;vertical-align:middle}
+  .noresult{display:none;padding:18px 14px;color:var(--ink3);text-align:center}
+  .count{margin:0 12px 6px;font-size:12px;color:var(--ink3);min-height:16px}
+  .issue-mini{display:flex;gap:8px;align-items:flex-start;background:var(--warn-bg);border-radius:8px;padding:8px 10px;color:var(--warn)}
+
+  /* ---------- B: abas ---------- */
+  .tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin:10px 12px;background:var(--line2);padding:3px;border-radius:9px}
+  .tabs label{text-align:center;padding:5px 4px;border-radius:7px;cursor:pointer;color:var(--ink2);font-weight:600;font-size:12.5px}
+  .tabwrap>input{display:none}
+  .tabwrap .tp{display:none}
+  #b-t1:checked~.tabs label[for=b-t1],#b-t2:checked~.tabs label[for=b-t2],#b-t3:checked~.tabs label[for=b-t3]{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  #b-t1:checked~.tp1,#b-t2:checked~.tp2,#b-t3:checked~.tp3{display:block}
+  .card{border:1px solid var(--line);border-radius:10px;padding:10px 11px;margin:0 12px 10px}
+  .card.warn{border-color:#f1d9a6;background:#fffcf5}
+  .card h4{margin:0;font-size:13px;display:flex;gap:6px;align-items:flex-start}
+  .card p{margin:4px 0 8px;color:var(--ink2);font-size:12.5px}
+  .tokens{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 8px}
+  .tok{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;padding:2px 6px;border-radius:5px;background:#fff;border:1px solid #eed9ae;cursor:pointer}
+  .tok:hover{border-color:var(--warn)}
+  .meter{height:6px;background:var(--line2);border-radius:999px;position:relative;margin:6px 0 2px}
+  .meter i{position:absolute;top:0;bottom:0;left:0;background:var(--ok);border-radius:999px}
+  .meter b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink3)}
+  .okrow{display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid var(--line2)}
+  .sectitle{font-size:11.5px;color:var(--ink3);font-weight:700;margin:12px 14px 6px}
+
+  /* ---------- C: checklist ---------- */
+  .prog{margin:12px 14px 4px}
+  .prog .bar{height:8px;border-radius:999px;background:var(--line2);overflow:hidden;margin-top:6px}
+  .prog .bar i{display:block;height:100%;width:62%;background:var(--ok)}
+  .tl{margin:8px 0 0}
+  .tlg{font-size:12px;font-weight:700;color:var(--ink2);padding:10px 14px 4px}
+  .ti{border-top:1px solid var(--line2)}
+  .ti>summary{display:flex;align-items:center;gap:8px;padding:9px 14px;cursor:pointer;list-style:none}
+  .ti>summary::-webkit-details-marker{display:none}
+  .ti>summary:hover{background:#fafbfc}
+  .ti .nm{flex:1;color:var(--acc);text-decoration:underline;text-underline-offset:2px;text-decoration-color:#b9c9ee}
+  .ti[open]>summary .nm{text-decoration:none;color:var(--ink);font-weight:700}
+  .ti .tb{padding:0 14px 12px;display:grid;gap:8px}
+
+  /* ---------- D: mapa de páginas ---------- */
+  .props{display:grid;grid-template-columns:96px 1fr;border-top:1px solid var(--line2)}
+  .props>div{padding:7px 0;border-bottom:1px solid var(--line2);display:flex;align-items:center}
+  .props .k{padding-left:14px;color:var(--ink3);font-size:12px}
+  .props .v{padding-right:12px;gap:6px}
+  .props .v select{border-color:transparent;padding:4px 6px;background:transparent}
+  .props .v select:hover{border-color:var(--line);background:#fff}
+  .pages{padding:4px 0}
+  .pg{display:flex;align-items:center;gap:9px;padding:5px 12px 5px 14px;position:relative}
+  .pg:hover{background:#f7f9fc}
+  .pg .th{width:18px;height:24px;border:1px solid #cfd5dd;border-radius:2px;background:#fff;flex:none;position:relative}
+  .pg .th::after{content:"";position:absolute;left:3px;right:3px;top:5px;height:9px;background:repeating-linear-gradient(#dde2e8 0 1px,transparent 1px 3px)}
+  .pg.off .th{border-style:dashed;background:transparent}
+  .pg.off .th::after{display:none}
+  .pg.off .pn{color:var(--ink3)}
+  .pg .pn{flex:1;min-width:0}
+  .pg .pn small{display:block;color:var(--ink3);font-size:11px;margin-top:-1px}
+  .pg .no{font-size:11px;color:var(--ink3);width:22px;text-align:right}
+  .pg .lock{width:30px;text-align:center;color:var(--ink3);font-size:11px}
+  .pg.sel{background:var(--acc-bg)}
+  .pgsub{margin:2px 12px 8px 41px;padding:8px 10px;border-radius:8px;background:#fff;border:1px solid var(--line);display:grid;gap:8px}
+  .grouplbl{font-size:11.5px;font-weight:700;color:var(--ink3);padding:10px 14px 4px;display:flex;align-items:center}
+  .grouplbl .btn{margin-left:auto}
+
+  /* ---------- E: paleta ---------- */
+  .health{display:flex;align-items:center;gap:8px;margin:10px 12px;padding:8px 10px;border-radius:9px;background:var(--warn-bg);color:var(--warn);font-size:12.5px}
+  .health .btn{margin-left:auto;font-size:12px;padding:3px 8px}
+  .cmdk-trigger{display:flex;align-items:center;gap:8px;margin:12px;padding:9px 10px;border:1px dashed #c8ced7;border-radius:9px;color:var(--ink3);cursor:pointer}
+  .cmdk-trigger .kbd{margin-left:auto}
+  .overlay{position:absolute;inset:0;background:rgba(20,26,38,.28);border-radius:12px;display:flex;justify-content:center;padding-top:72px}
+  .pal{width:300px;background:#fff;border-radius:12px;box-shadow:0 18px 50px rgba(10,20,40,.3);overflow:hidden;align-self:flex-start}
+  .pal .pin2{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line2)}
+  .pal .pin2 input{border:0;padding:2px;font-size:14px}
+  .pal .pin2 input:focus{outline:0}
+  .pal .grp{font-size:11px;font-weight:700;color:var(--ink3);padding:8px 12px 3px}
+  .pal .it{display:flex;align-items:center;gap:8px;padding:6px 12px;cursor:pointer}
+  .pal .it.act{background:var(--acc-bg)}
+  .pal .it .r{margin-left:auto;font-size:11.5px;color:var(--ink3)}
+  .pal .ft{display:flex;gap:12px;padding:7px 12px;border-top:1px solid var(--line2);font-size:11px;color:var(--ink3)}
+
+  .rec{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 22px;max-width:860px}
+  .rec h2{margin:0 0 6px;font-size:19px}
+  table.cmp{border-collapse:collapse;width:100%;font-size:13px;margin-top:10px}
+  table.cmp th,table.cmp td{border-bottom:1px solid var(--line2);padding:6px 8px;text-align:left}
+  table.cmp th{color:var(--ink3);font-weight:700;font-size:12px}
+
+  /* ---------- D+ · siglas e símbolos ---------- */
+  .wide{display:block}
+  .wide .panels{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+  .wide .cap{font-size:12px;font-weight:700;color:var(--ink3);margin:0 0 6px}
+  .wide .notes{max-width:none;margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:8px 40px}
+  .back{border:0;background:none;color:var(--acc);font:inherit;font-size:12px;padding:0;cursor:pointer}
+  .syncline{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ok);margin-top:2px}
+  .syncline::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ok)}
+  .sl{max-height:356px;overflow:auto;border-top:1px solid var(--line2)}
+  .sr{display:grid;grid-template-columns:58px 1fr auto;gap:8px;align-items:center;padding:6px 12px 6px 14px;border-bottom:1px solid var(--line2)}
+  .sr:hover{background:#f7f9fc}
+  .sr .s{font-family:ui-monospace,Menlo,monospace;font-weight:700;font-size:12px}
+  .sr .m{min-width:0}
+  .sr .m input{border:1px solid transparent;background:transparent;padding:3px 5px;margin-left:-5px;font-size:12.5px}
+  .sr .m input:hover{border-color:var(--line);background:#fff}
+  .sr .m input.vazio{border-color:#f0c2bd;background:#fffafa}
+  .sr .m small{display:block;font-size:11px;color:var(--ink3);margin-top:-1px}
+  .sr .m small b{font-weight:700}
+  .sr .st{display:flex;align-items:center;gap:6px}
+  .sr .oc{font-size:11px;color:var(--ink3);min-width:24px;text-align:right}
+  .sr.ign{opacity:.55}
+  .foot{padding:8px 12px 12px;display:grid;gap:6px}
+  .foot .note{font-size:11.5px;color:var(--ink3)}
+  .math{font-family:"STIX Two Math","Cambria Math","Latin Modern Math","Times New Roman",serif;font-style:italic;font-size:15px}
+  .math sub{font-size:10px;font-style:italic}
+  .step{padding:12px 14px;display:grid;gap:10px}
+  .stephead{display:flex;align-items:center;gap:8px}
+  .dots{display:flex;gap:3px;margin-left:auto}
+  .dots i{width:14px;height:4px;border-radius:2px;background:var(--line)}
+  .dots i.d{background:var(--ok)}.dots i.c{background:var(--acc)}
+  .big{font-family:ui-monospace,Menlo,monospace;font-size:22px;font-weight:800;letter-spacing:.02em}
+  .ctx{background:#fbfaf7;border:1px solid #ece7dc;border-radius:8px;padding:9px 11px;font-family:Georgia,"Times New Roman",serif;font-size:13px;line-height:1.5;color:#2b2b2b}
+  .ctx .where{display:block;font-family:"Nunito","Segoe UI",system-ui,sans-serif;font-size:11px;color:var(--ink3);margin-bottom:4px}
+  .ctx ins{text-decoration:none;background:var(--ok-bg);color:var(--ok);border-radius:2px;padding:0 1px}
+  .hint{font-size:11.5px;color:var(--ink3)}
+  .keys{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--ink3);border-top:1px solid var(--line2);padding:8px 14px}
+  .cmpbox{display:grid;gap:6px}
+  .cmpbox .c{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12.5px}
+  .cmpbox .c .where{font-size:11px;color:var(--ink3);display:flex;justify-content:space-between}
+  .cmpbox .c .eq{font-family:"STIX Two Math","Cambria Math",serif;font-style:italic;font-size:14px;margin:3px 0}
+  .ren{background:#f7f9fc;border:1px solid var(--line);border-radius:8px;padding:8px 9px;display:grid;gap:6px;font-size:12.5px}
+  .paper{width:420px;flex:none;background:#fff;border:1px solid var(--line);border-radius:4px;padding:30px 34px 120px;font-family:Georgia,"Times New Roman",serif;font-size:14px;line-height:1.7;color:#222;position:relative;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .paper h5{font-family:inherit;font-size:14px;margin:0 0 8px;font-weight:700}
+  .paper p{margin:0 0 10px;text-align:justify}
+  .wavy{text-decoration:underline wavy #d29a1f;text-underline-offset:3px;text-decoration-thickness:1.5px;cursor:pointer;background:#fff6e0}
+  .pop{position:absolute;left:120px;top:150px;width:270px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(20,30,50,.18);padding:10px 12px;font:13px/1.45 "Nunito","Segoe UI",system-ui,sans-serif;display:grid;gap:8px}
+  .pop::before{content:"";position:absolute;top:-6px;left:40px;width:10px;height:10px;background:#fff;border-left:1px solid var(--line);border-top:1px solid var(--line);transform:rotate(45deg)}
+</style>
+</head>
+<body>
+<div class="page">
+
+<h1>Inspetor · Páginas pré-textuais (TG ITA)</h1>
+<p class="lead">Cinco formas de reorganizar o mesmo painel, com os mesmos dados do bloco real. Todos os painéis têm 320&nbsp;px, a largura atual. Os painéis respondem a clique: dá pra abrir seções, trocar abas, buscar na alternativa A e abrir o menu <b>⋯</b> no cabeçalho.</p>
+
+<nav class="toc">
+  <a href="#atual">0 · Atual (diagnóstico)</a>
+  <a href="#a">A · Busca primeiro</a>
+  <a href="#b">B · Abas + revisão</a>
+  <a href="#c">C · Checklist de entrega</a>
+  <a href="#d">D · Mapa das páginas</a>
+  <a href="#e">E · Mínimo + ⌘K</a>
+  <a href="#sig">D+ · Siglas e símbolos</a>
+  <a href="#rec">Comparação</a>
+</nav>
+
+<!-- ======================= 0 · ATUAL ======================= -->
+<section class="alt" id="atual">
+  <div class="panel cur">
+    <div class="ph">
+      <div class="t"><div class="title" style="white-space:normal">Páginas pré-<br>textuais · TG ITA</div><div class="crumb">Página 1 · bloco 1 de 604</div></div>
+      <button class="ib">↑</button><button class="ib">↓</button><button class="ib">⧉</button><button class="ib">✕</button>
+    </div>
+    <span class="pin" style="left:-10px;top:14px">1</span>
+    <div class="bx">Ocultar este bloco da impressão <span class="sw"><input type="checkbox"><span></span></span></div>
+    <span class="pin" style="left:-10px;top:86px">2</span>
+    <button class="bigbtn">Realçar campos editáveis</button>
+    <button class="bigbtn">Remover páginas pré-textuais</button>
+    <span class="pin" style="left:-10px;top:128px">3</span>
+    <div class="acc">▾ Conteúdo<div style="text-transform:none;letter-spacing:0;color:var(--ink2);font-weight:600;margin-top:8px">CURSO DE GRADUAÇÃO<select style="margin-top:6px;font-size:11.5px;text-transform:uppercase"><option>Personalizado: Engenharia da Co…</option></select></div></div>
+    <div class="acc">▸ Orientação</div>
+    <div class="acc">▸ Páginas e listas</div>
+    <div class="acc">▸ Tradução automática</div>
+    <span class="pin" style="left:-10px;top:316px">4</span>
+    <div class="caps">Resumo: 409 palavras (dentro de 150–500).</div>
+    <div class="caps">Abstract: 388 palavras (dentro de 150–500).</div>
+    <span class="pin" style="left:-10px;top:378px">5</span>
+    <div class="caps">30 sigla(s) no texto; <b>sem definição na 1ª ocorrência:</b> NP, HDAG, GRASP, GL, DAG, RCL, HOPE, SDNE…</div>
+    <div class="caps cap-w">Símbolos possivelmente conflitantes: Z (caps. 2, 4); L (caps. 2, 4); G (caps. 2, 4); S (caps. 2, 4); F (caps. 2, 4); Z_S (caps. 2, 4).</div>
+    <div style="padding:0 12px 12px;display:grid;gap:6px;justify-items:start"><button class="btn">Gerar Lista de Siglas</button><button class="btn">Gerar Lista de Símbolos</button></div>
+  </div>
+  <div class="notes">
+    <h2>0 · Como está hoje</h2>
+    <p class="sub">O que pesa, ponto a ponto (os números batem com as marcas vermelhas).</p>
+    <ol class="probs">
+      <li><b>Cabeçalho apertado.</b> O título quebra em duas linhas, e o ✕ de fechar o painel fica colado ao de excluir o bloco. Um clique errado apaga tudo <span class="muted">(Fitts; Apple HIG, ações destrutivas)</span>.</li>
+      <li><b>Ações raras no lugar mais nobre.</b> "Ocultar da impressão" e "Remover páginas" ocupam o topo e têm o mesmo peso visual de "Realçar campos". Remover é destrutivo e não deveria parecer um botão comum <span class="muted">(Nielsen #5, prevenção de erros)</span>.</li>
+      <li><b>Sanfonas fechadas e mudas.</b> "Orientação", "Páginas e listas" e "Tradução" não dizem nada do que guardam. É preciso abrir uma a uma para achar a errata <span class="muted">(NN/g, information scent; reconhecer em vez de lembrar)</span>.</li>
+      <li><b>Status "está tudo bem" com o mesmo peso de aviso.</b> Resumo e Abstract corretos aparecem em caixa-alta, iguais aos problemas.</li>
+      <li><b>Problemas sem ação.</b> "30 siglas sem definição" cortado em "…", sem ir até a ocorrência, e os botões de gerar lista ficam soltos, longe do aviso. Tudo em caixa-alta, que é mais lento de ler.</li>
+      <li><b>Sem busca.</b> São ~25 controles espalhados em 4 sanfonas, e não há como digitar "errata".</li>
+    </ol>
+    <h3>Ajustes que valem para todas as alternativas</h3>
+    <ul>
+      <li>Título numa linha com o perfil como etiqueta (<span class="tag">TG ITA</span>), e "Bloco 1 de 604 · p. 1" acima como trilha.</li>
+      <li>Mover, duplicar, ocultar da impressão, realçar campos e remover vão para o menu <b>⋯</b>, com "Remover…" em vermelho, separado e pedindo confirmação.</li>
+      <li>O ✕ de fechar fica isolado por um divisor.</li>
+      <li>Texto em caixa normal, sem rótulos em caixa-alta.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ======================= A · BUSCA ======================= -->
+<section class="alt" id="a">
+  <div class="panel" id="panelA">
+    <div class="ph">
+      <div class="t"><div class="crumb">Bloco 1 de 604 · p. 1</div><div class="title">Páginas pré-textuais <span class="tag">TG ITA</span></div></div>
+      <details class="menu"><summary class="ib" title="Mais ações">⋯</summary>
+        <div class="dd">
+          <button>↑ <span class="grow">Mover para cima</span></button>
+          <button>↓ <span class="grow">Mover para baixo</span></button>
+          <button>⧉ <span class="grow">Duplicar</span></button>
+          <hr>
+          <button>◐ <span class="grow">Realçar campos editáveis</span></button>
+          <label>⎙ <span class="grow">Ocultar da impressão</span><span class="sw"><input type="checkbox"><span></span></span></label>
+          <hr>
+          <button class="danger">🗑 <span class="grow">Remover páginas pré-textuais…</span></button>
+        </div>
+      </details>
+      <span class="sep"></span><button class="ib" title="Fechar painel">✕</button>
+    </div>
+    <div class="search"><span class="ic">⌕</span><input type="search" id="qA" placeholder="Buscar opção (errata, orientador…)" autocomplete="off"><span class="kbd">/</span></div>
+    <div class="chips" id="chipsA">
+      <button class="chip on" data-f="all">Tudo</button>
+      <button class="chip" data-f="on">Ligados</button>
+      <button class="chip" data-f="mod">Alterados</button>
+      <button class="chip" data-f="warn">Avisos · 2</button>
+    </div>
+    <div class="count" id="countA"></div>
+    <div id="secsA">
+      <details class="sec" data-tags="warn"><summary><span class="sn">Avisos</span><span class="badge b-warn" style="margin-left:auto">2</span></summary>
+        <div class="sb">
+          <div class="opt stack" data-k="siglas sem definição primeira ocorrência lista de siglas" data-tags="warn"><div class="issue-mini"><span>!</span><div><b>8 siglas sem definição</b> na 1ª ocorrência <button class="btn link">Revisar</button></div></div></div>
+          <div class="opt stack" data-k="símbolos conflitantes lista de símbolos" data-tags="warn"><div class="issue-mini"><span>!</span><div><b>6 símbolos conflitantes</b> (caps. 2 e 4) <button class="btn link">Comparar</button></div></div></div>
+        </div>
+      </details>
+      <details class="sec" open><summary><span class="sn">Conteúdo</span><span class="sv">Eng. da Computação</span></summary>
+        <div class="sb">
+          <div class="opt stack" data-k="curso de graduação engenharia" data-tags="mod"><label class="lbl">Curso de graduação <span class="on-mod" title="Alterado"></span></label><select><option>Personalizado: Engenharia da Computação</option></select></div>
+        </div>
+      </details>
+      <details class="sec"><summary><span class="sn">Orientação</span><span class="sv">Prof. Dr. · sem coorientador</span></summary>
+        <div class="sb">
+          <div class="opt stack" data-k="gênero orientador orientadora" data-tags=""><label class="lbl">Gênero do orientador</label><select><option>Masculino — Orientador</option></select></div>
+          <div class="opt stack" data-k="titulação orientador doutor" data-tags="mod"><label class="lbl">Titulação do orientador</label><select><option>Prof. Dr.</option></select></div>
+          <div class="opt" data-k="incluir coorientador coorientadora" data-tags=""><span>Incluir coorientador(a)</span><span class="sw"><input type="checkbox"><span></span></span></div>
+        </div>
+      </details>
+      <details class="sec"><summary><span class="sn">Páginas e listas</span><span class="sv">7 de 13 ligadas</span></summary>
+        <div class="sb">
+          <div class="opt" data-k="dedicatória página opcional" data-tags="on"><span>Dedicatória</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+          <div class="opt" data-k="agradecimentos página opcional" data-tags="on"><span>Agradecimentos</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+          <div class="opt" data-k="epígrafe página opcional" data-tags=""><span>Epígrafe</span><span class="sw"><input type="checkbox"><span></span></span></div>
+          <div class="opt" data-k="errata página opcional" data-tags=""><span>Errata</span><span class="sw"><input type="checkbox"><span></span></span></div>
+          <div class="opt" data-k="lista de figuras" data-tags="on"><span>Lista de figuras</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+          <div class="opt" data-k="lista de tabelas" data-tags="on"><span>Lista de tabelas</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+          <div class="opt" data-k="lista de abreviaturas e siglas" data-tags="on warn"><span>Lista de abreviaturas e siglas</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+          <div class="opt" data-k="lista de símbolos" data-tags="on warn"><span>Lista de símbolos</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+          <div class="opt" data-k="largura da coluna de símbolos mm lista" data-tags=""><span>Largura da coluna de símbolos</span><span class="row" style="width:92px"><input type="number" value="12.5" step="0.5"><span class="muted small">mm</span></span></div>
+          <div class="opt" data-k="tamanho do texto de abreviaturas e siglas pt fonte lista" data-tags=""><span>Fonte das siglas</span><span class="row" style="width:92px"><input type="number" value="12" step="0.5"><span class="muted small">pt</span></span></div>
+          <div class="opt" data-k="apêndices pós-textual apêndice" data-tags="on"><span>Apêndices</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+          <div class="opt" data-k="anexos pós-textual anexo" data-tags=""><span>Anexos</span><span class="sw"><input type="checkbox"><span></span></span></div>
+          <div class="opt" data-k="glossário pós-textual" data-tags=""><span>Glossário</span><span class="sw"><input type="checkbox"><span></span></span></div>
+          <div class="opt" data-k="folha de registro do documento versão final" data-tags="on"><span>Folha de registro do documento</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+          <div class="opt" data-k="frente e verso anverso impressão" data-tags=""><span>Frente e verso</span><span class="sw"><input type="checkbox"><span></span></span></div>
+        </div>
+      </details>
+      <details class="sec"><summary><span class="sn">Tradução</span><span class="sv">Abstract em dia</span></summary>
+        <div class="sb">
+          <div class="opt stack" data-k="traduzir resumo palavras-chave abstract keywords tradução" data-tags=""><button class="btn" style="width:100%">Traduzir resumo e palavras-chave</button><p class="muted small" style="margin:6px 0 0">Roda neste navegador. Na primeira vez, baixa o modelo.</p></div>
+        </div>
+      </details>
+    </div>
+    <div class="noresult" id="noA">Nada encontrado.<br><button class="btn link">Buscar no documento inteiro</button></div>
+    <div style="height:8px"></div>
+  </div>
+  <div class="notes">
+    <h2>A · Busca primeiro</h2>
+    <p class="sub">Mantém as seções de hoje e coloca um campo de busca no topo que filtra todas elas. Experimente digitar <b>lista</b>, <b>errata</b> ou <b>orient</b>.</p>
+    <ul>
+      <li>A busca encontra o controle dentro de qualquer seção, abre a seção e marca o termo. A tecla <span class="kbd">/</span> põe o foco nela.</li>
+      <li>Os filtros <b>Ligados / Alterados / Avisos</b> respondem a perguntas como "o que eu mudei?" sem abrir nada.</li>
+      <li>Cada seção fechada mostra um resumo à direita ("7 de 13 ligadas", "Prof. Dr. · sem coorientador").</li>
+      <li>Avisos viram a primeira seção, curta, com um verbo de ação em cada um.</li>
+    </ul>
+    <h3>Prós e contras</h3>
+    <ul class="pros"><li>É a menor mudança em relação ao código atual: as mesmas seções, mais busca e resumo.</li><li>Resolve diretamente o "falta campo de busca".</li></ul>
+    <ul class="cons"><li>Continua sendo uma lista de formulário. Não mostra a ordem das páginas.</li></ul>
+    <div class="refs"><span class="ref">VS Code · editor de Settings (busca + @modified)</span><span class="ref">macOS Ajustes do Sistema</span><span class="ref">NN/g · progressive disclosure</span><span class="ref">Nielsen #6 · reconhecer &gt; lembrar</span></div>
+  </div>
+</section>
+
+<!-- ======================= B · ABAS ======================= -->
+<section class="alt" id="b">
+  <div class="panel">
+    <div class="ph">
+      <div class="t"><div class="crumb">Bloco 1 de 604 · p. 1</div><div class="title">Páginas pré-textuais <span class="tag">TG ITA</span></div></div>
+      <details class="menu"><summary class="ib">⋯</summary><div class="dd"><button>⧉ <span class="grow">Duplicar</span></button><button>◐ <span class="grow">Realçar campos editáveis</span></button><label>⎙ <span class="grow">Ocultar da impressão</span><span class="sw"><input type="checkbox"><span></span></span></label><hr><button class="danger">🗑 <span class="grow">Remover páginas pré-textuais…</span></button></div></details>
+      <span class="sep"></span><button class="ib">✕</button>
+    </div>
+    <div class="tabwrap">
+      <input type="radio" name="bt" id="b-t1"><input type="radio" name="bt" id="b-t2"><input type="radio" name="bt" id="b-t3" checked>
+      <div class="tabs"><label for="b-t1">Dados</label><label for="b-t2">Páginas</label><label for="b-t3">Revisão <span class="badge b-warn">2</span></label></div>
+
+      <div class="tp tp1">
+        <div class="body" style="display:grid;gap:12px;padding-top:2px">
+          <div><label class="lbl">Curso de graduação</label><select><option>Personalizado: Engenharia da Computação</option></select></div>
+          <div><label class="lbl">Orientador</label><div class="row"><select style="flex:1"><option>Prof. Dr.</option></select><select style="width:96px"><option>Masc.</option></select></div></div>
+          <div class="opt"><span>Coorientador(a)</span><span class="sw"><input type="checkbox"><span></span></span></div>
+          <div style="border-top:1px solid var(--line2);padding-top:12px"><label class="lbl">Tradução</label><button class="btn" style="width:100%">Traduzir resumo e palavras-chave</button></div>
+        </div>
+      </div>
+      <div class="tp tp2">
+        <div class="sectitle">Opcionais</div>
+        <div class="body" style="display:grid;gap:8px;padding-top:0">
+          <div class="opt"><span>Dedicatória</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+          <div class="opt"><span>Agradecimentos</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+          <div class="opt"><span>Epígrafe</span><span class="sw"><input type="checkbox"><span></span></span></div>
+          <div class="opt"><span>Errata</span><span class="sw"><input type="checkbox"><span></span></span></div>
+        </div>
+        <div class="sectitle">Listas</div>
+        <div class="body" style="display:grid;gap:8px;padding-top:0">
+          <div class="opt"><span>Figuras</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+          <div class="opt"><span>Tabelas</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+          <div class="opt"><span>Abreviaturas e siglas</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+          <div class="opt"><span>Símbolos</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+        </div>
+        <div class="sectitle">Pós-textuais</div>
+        <div class="body" style="display:grid;gap:8px;padding-top:0">
+          <div class="opt"><span>Apêndices</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+          <div class="opt"><span>Folha de registro</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+          <div class="opt"><span>Frente e verso</span><span class="sw"><input type="checkbox"><span></span></span></div>
+        </div>
+      </div>
+      <div class="tp tp3">
+        <div class="card warn">
+          <h4><span class="badge b-warn">!</span> 8 siglas sem definição na 1ª ocorrência</h4>
+          <p>De 30 siglas no texto. Clique numa sigla para ir até onde ela aparece pela primeira vez.</p>
+          <div class="tokens"><span class="tok">NP</span><span class="tok">HDAG</span><span class="tok">GRASP</span><span class="tok">GL</span><span class="tok">DAG</span><span class="tok">RCL</span><span class="tok">HOPE</span><span class="tok">SDNE</span></div>
+          <div class="row"><button class="btn pri">Revisar uma a uma</button><button class="btn">Gerar lista</button></div>
+        </div>
+        <div class="card warn">
+          <h4><span class="badge b-warn">!</span> 6 símbolos com dois significados</h4>
+          <p>Aparecem com sentidos diferentes nos caps. 2 e 4.</p>
+          <div class="tokens"><span class="tok">Z</span><span class="tok">L</span><span class="tok">G</span><span class="tok">S</span><span class="tok">F</span><span class="tok">Z_S</span></div>
+          <div class="row"><button class="btn pri">Comparar usos</button><button class="btn">Gerar lista</button></div>
+        </div>
+        <div class="sectitle">Dentro das regras</div>
+        <div class="okrow"><span class="badge b-ok">✓</span><div style="flex:1">Resumo <span class="muted small">· 409 palavras</span><div class="meter"><i style="width:81.8%"></i><b style="left:30%"></b></div><span class="muted small">limite 150–500</span></div></div>
+        <div class="okrow" style="padding-bottom:12px"><span class="badge b-ok">✓</span><div style="flex:1">Abstract <span class="muted small">· 388 palavras</span><div class="meter"><i style="width:77.6%"></i><b style="left:30%"></b></div><span class="muted small">limite 150–500</span></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <h2>B · Abas: Dados, Páginas, Revisão</h2>
+    <p class="sub">Separa "configurar" de "conferir". A aba Revisão mostra o número de avisos e abre direto quando há algum.</p>
+    <ul>
+      <li>Cada aviso vira um cartão: o problema em uma frase, as siglas clicáveis (levam até a ocorrência) e as ações certas ao lado. "Gerar lista" sai do rodapé e vai para o aviso a que pertence.</li>
+      <li>O que está certo desce para "Dentro das regras", com uma barra mostrando onde 409 cai entre 150 e 500.</li>
+      <li>Liga/desliga vira interruptor alinhado à direita, que se lê de relance.</li>
+    </ul>
+    <h3>Prós e contras</h3>
+    <ul class="pros"><li>Revisão ganha uma casa própria e deixa de ser texto solto.</li><li>Cada aba é curta, quase sem rolagem.</li></ul>
+    <ul class="cons"><li>As abas escondem conteúdo: quem procura "errata" precisa adivinhar a aba. Ficaria melhor junto com a busca da A.</li></ul>
+    <div class="refs"><span class="ref">Apple Pages/Keynote · inspetor com abas</span><span class="ref">Grammarly · cartões de sugestão</span><span class="ref">Word · painel Editor/Acessibilidade</span><span class="ref">Nielsen #1 · visibilidade do status</span></div>
+  </div>
+</section>
+
+<!-- ======================= C · CHECKLIST ======================= -->
+<section class="alt" id="c">
+  <div class="panel">
+    <div class="ph">
+      <div class="t"><div class="crumb">Bloco 1 de 604 · p. 1</div><div class="title">Páginas pré-textuais <span class="tag">TG ITA</span></div></div>
+      <details class="menu"><summary class="ib">⋯</summary><div class="dd"><button>◐ <span class="grow">Realçar campos editáveis</span></button><label>⎙ <span class="grow">Ocultar da impressão</span><span class="sw"><input type="checkbox"><span></span></span></label><hr><button class="danger">🗑 <span class="grow">Remover páginas pré-textuais…</span></button></div></details>
+      <span class="sep"></span><button class="ib">✕</button>
+    </div>
+    <div class="prog"><div class="row"><b>5 de 8 prontos</b><span class="muted small" style="margin-left:auto">para a versão final</span></div><div class="bar"><i></i></div></div>
+    <div class="tl">
+      <div class="tlg">Identificação</div>
+      <details class="ti"><summary><span class="nm">Curso</span><span class="badge b-ok">Pronto</span></summary><div class="tb"><select><option>Personalizado: Engenharia da Computação</option></select></div></details>
+      <details class="ti"><summary><span class="nm">Orientação</span><span class="badge b-ok">Pronto</span></summary><div class="tb"><select><option>Prof. Dr. · masculino</option></select><div class="opt"><span>Coorientador(a)</span><span class="sw"><input type="checkbox"><span></span></span></div></div></details>
+      <div class="tlg">Texto</div>
+      <details class="ti"><summary><span class="nm">Resumo e abstract</span><span class="badge b-ok">Pronto</span></summary><div class="tb"><span class="small">Resumo 409 · Abstract 388 palavras <span class="muted">(150–500)</span></span><button class="btn">Traduzir de novo</button></div></details>
+      <details class="ti" open><summary><span class="nm">Siglas</span><span class="badge b-warn">8 a revisar</span></summary>
+        <div class="tb">
+          <span class="small">8 das 30 siglas aparecem sem definição na primeira vez:</span>
+          <div class="tokens" style="margin:0"><span class="tok">NP</span><span class="tok">HDAG</span><span class="tok">GRASP</span><span class="tok">GL</span><span class="tok">DAG</span><span class="tok">RCL</span><span class="tok">HOPE</span><span class="tok">SDNE</span></div>
+          <div class="row"><button class="btn pri">Ir para a primeira</button><button class="btn">Gerar lista</button></div>
+        </div>
+      </details>
+      <details class="ti"><summary><span class="nm">Símbolos</span><span class="badge b-warn">6 conflitos</span></summary><div class="tb"><div class="tokens" style="margin:0"><span class="tok">Z</span><span class="tok">L</span><span class="tok">G</span><span class="tok">S</span><span class="tok">F</span><span class="tok">Z_S</span></div><button class="btn">Comparar caps. 2 e 4</button></div></details>
+      <div class="tlg">Estrutura</div>
+      <details class="ti"><summary><span class="nm">Páginas opcionais</span><span class="badge b-neu">2 de 4</span></summary><div class="tb"><div class="opt"><span>Dedicatória</span><span class="sw"><input type="checkbox" checked><span></span></span></div><div class="opt"><span>Agradecimentos</span><span class="sw"><input type="checkbox" checked><span></span></span></div><div class="opt"><span>Epígrafe</span><span class="sw"><input type="checkbox"><span></span></span></div><div class="opt"><span>Errata</span><span class="sw"><input type="checkbox"><span></span></span></div></div></details>
+      <details class="ti"><summary><span class="nm">Listas</span><span class="badge b-ok">4 de 4</span></summary><div class="tb"><span class="small muted">Figuras, tabelas, siglas, símbolos</span></div></details>
+      <details class="ti" style="padding-bottom:6px"><summary><span class="nm">Folha de registro</span><span class="badge b-bad">Falta</span></summary><div class="tb"><span class="small">Obrigatória na versão final do TG.</span><button class="btn pri">Incluir folha de registro</button></div></details>
+    </div>
+  </div>
+  <div class="notes">
+    <h2>C · Checklist de entrega</h2>
+    <p class="sub">Troca a pergunta "que opções existem?" por "o que falta para entregar?". Cada linha tem um nome e um status, e abre no lugar.</p>
+    <ul>
+      <li>Uma barra de progresso para a versão final dá sensação de avanço e mostra o que trava a entrega.</li>
+      <li>Status com cores fixas: <span class="badge b-ok">Pronto</span> <span class="badge b-warn">a revisar</span> <span class="badge b-bad">Falta</span> <span class="badge b-neu">neutro</span>.</li>
+      <li>A Folha de registro, que hoje é um checkbox perdido no fim de "Páginas e listas", vira uma pendência visível.</li>
+    </ul>
+    <h3>Prós e contras</h3>
+    <ul class="pros"><li>Fala a língua de quem está terminando um TG: prazos, pendências, banca.</li><li>Junta diagnóstico e configuração no mesmo item.</li></ul>
+    <ul class="cons"><li>Ajustes finos sem status (largura da coluna de símbolos, fonte das siglas) ficam deslocados aqui.</li><li>Exige definir regras de "pronto" para cada item.</li></ul>
+    <div class="refs"><span class="ref">GOV.UK Design System · Task list</span><span class="ref">Shopify Polaris · Setup guide</span><span class="ref">Atlassian · Lozenges</span><span class="ref">Efeito do progresso visível (Laws of UX)</span></div>
+  </div>
+</section>
+
+<!-- ======================= D · MAPA ======================= -->
+<section class="alt" id="d">
+  <div class="panel">
+    <div class="ph">
+      <div class="t"><div class="crumb">Bloco 1 de 604 · p. 1</div><div class="title">Páginas pré-textuais <span class="tag">TG ITA</span></div></div>
+      <details class="menu"><summary class="ib">⋯</summary><div class="dd"><button>◐ <span class="grow">Realçar campos editáveis</span></button><label>⎙ <span class="grow">Ocultar da impressão</span><span class="sw"><input type="checkbox"><span></span></span></label><hr><button class="danger">🗑 <span class="grow">Remover páginas pré-textuais…</span></button></div></details>
+      <span class="sep"></span><button class="ib">✕</button>
+    </div>
+    <div class="props">
+      <div class="k">Curso</div><div class="v"><select><option>Eng. da Computação (pers.)</option></select></div>
+      <div class="k">Orientador</div><div class="v"><select><option>Prof. Dr. · masc.</option></select></div>
+      <div class="k">Coorientador</div><div class="v"><span class="muted small" style="flex:1;padding-left:6px">Nenhum</span><button class="btn link small">+ Incluir</button></div>
+      <div class="k">Impressão</div><div class="v"><select><option>Só frente</option><option>Frente e verso</option></select></div>
+    </div>
+    <div class="grouplbl">Páginas, na ordem em que saem</div>
+    <div class="pages">
+      <div class="pg"><span class="th"></span><span class="pn">Capa</span><span class="no">i</span><span class="lock" title="Obrigatória">🔒</span></div>
+      <div class="pg"><span class="th"></span><span class="pn">Folha de rosto</span><span class="no">ii</span><span class="lock">🔒</span></div>
+      <div class="pg"><span class="th"></span><span class="pn">Ficha catalográfica</span><span class="no">iii</span><span class="lock">🔒</span></div>
+      <div class="pg off"><span class="th"></span><span class="pn">Errata</span><span class="no"></span><span class="sw"><input type="checkbox"><span></span></span></div>
+      <div class="pg"><span class="th"></span><span class="pn">Dedicatória</span><span class="no">iv</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+      <div class="pg"><span class="th"></span><span class="pn">Agradecimentos</span><span class="no">v</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+      <div class="pg off"><span class="th"></span><span class="pn">Epígrafe</span><span class="no"></span><span class="sw"><input type="checkbox"><span></span></span></div>
+      <div class="pg"><span class="th"></span><span class="pn">Resumo <span class="badge b-ok">409/500</span></span><span class="no">vi</span><span class="lock">🔒</span></div>
+      <div class="pg"><span class="th"></span><span class="pn">Abstract <span class="badge b-ok">388/500</span><small><a href="#" style="color:var(--acc)">Traduzir do resumo</a></small></span><span class="no">vii</span><span class="lock">🔒</span></div>
+      <div class="pg"><span class="th"></span><span class="pn">Lista de figuras</span><span class="no">viii</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+      <div class="pg"><span class="th"></span><span class="pn">Lista de tabelas</span><span class="no">ix</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+      <div class="pg sel"><span class="th"></span><span class="pn">Lista de siglas <span class="badge b-warn">8 sem def.</span></span><span class="no">x</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+      <div class="pgsub">
+        <span class="small">30 siglas no texto · 28 na lista</span>
+        <div class="row"><button class="btn pri">Revisar 8</button><a href="#sig" class="btn" style="text-decoration:none">Abrir siglas ›</a></div>
+      </div>
+      <div class="pg"><span class="th"></span><span class="pn">Lista de símbolos <span class="badge b-warn">6 conflitos</span></span><span class="no">xi</span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+      <div class="pg"><span class="th"></span><span class="pn">Sumário</span><span class="no">xii</span><span class="lock">🔒</span></div>
+    </div>
+    <div class="grouplbl">Depois do texto <button class="btn small">+ Apêndice</button><button class="btn small" style="margin-left:6px">+ Anexo</button></div>
+    <div class="pages" style="padding-bottom:10px">
+      <div class="pg"><span class="th"></span><span class="pn">Apêndice A</span><span class="no"></span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+      <div class="pg off"><span class="th"></span><span class="pn">Glossário</span><span class="no"></span><span class="sw"><input type="checkbox"><span></span></span></div>
+      <div class="pg"><span class="th"></span><span class="pn">Folha de registro <small>obrigatória na versão final</small></span><span class="no"></span><span class="sw"><input type="checkbox" checked><span></span></span></div>
+    </div>
+  </div>
+  <div class="notes">
+    <h2>D · Mapa das páginas</h2>
+    <p class="sub">O bloco <i>é</i> uma sequência de páginas, então o painel mostra essa sequência, na ordem real, com a numeração romana.</p>
+    <ul>
+      <li>Em cima, só as <b>propriedades</b> (curso, orientação, impressão) em linhas chave–valor compactas que se editam no lugar.</li>
+      <li>Embaixo, cada página: obrigatória com cadeado, opcional com interruptor, desligada em contorno tracejado. Clicar no nome rola a folha até ela.</li>
+      <li>Os avisos ficam na página a que pertencem: "8 sem def." na Lista de siglas, contagem de palavras no Resumo. Selecionar a linha mostra um resumo e o atalho para a tela de detalhe (veja <a href="#sig">Siglas e símbolos</a>).</li>
+      <li>Apêndice e anexo ficam no grupo "Depois do texto".</li>
+    </ul>
+    <h3>Prós e contras</h3>
+    <ul class="pros"><li>É o mais fiel ao modelo mental: "o que vai sair impresso e em que ordem".</li><li>Responde de relance a "a errata está ligada?". Não precisa de busca para isso.</li><li>Diagnóstico ganha contexto sem precisar de uma seção própria.</li></ul>
+    <ul class="cons"><li>Mais longo: ~20 linhas. A busca da A ajudaria aqui também.</li><li>É preciso conhecer a ordem por perfil (ITA, UNIP, USP…), mas ela já existe no código de paginação.</li></ul>
+    <div class="refs"><span class="ref">Figma UI3 · painel de propriedades</span><span class="ref">Notion · propriedades da página</span><span class="ref">Word · painel de Navegação</span><span class="ref">Keynote · navegador de slides</span><span class="ref">Jakob's law · modelo mental</span></div>
+  </div>
+</section>
+
+<!-- ======================= E · CMDK ======================= -->
+<section class="alt" id="e">
+  <div class="panel" style="min-height:520px">
+    <div class="ph">
+      <div class="t"><div class="crumb">Bloco 1 de 604 · p. 1</div><div class="title">Páginas pré-textuais <span class="tag">TG ITA</span></div></div>
+      <button class="ib">⋯</button><span class="sep"></span><button class="ib">✕</button>
+    </div>
+    <div class="health"><b>2 avisos</b> · siglas e símbolos <button class="btn">Ver</button></div>
+    <div class="body" style="display:grid;gap:12px;padding-top:2px">
+      <div><label class="lbl">Curso de graduação</label><select><option>Personalizado: Engenharia da Computação</option></select></div>
+      <div><label class="lbl">Orientador</label><select><option>Prof. Dr. · masculino</option></select></div>
+      <div><span class="lbl">Páginas ligadas</span><span class="small">Dedicatória, Agradecimentos, 4 listas, Apêndice A, Folha de registro</span> <button class="btn link small">editar</button></div>
+    </div>
+    <div class="cmdk-trigger" id="cmdkT">⌕ Ações e opções… <span class="kbd">Ctrl K</span></div>
+
+    <div class="overlay" id="cmdk">
+      <div class="pal">
+        <div class="pin2"><span class="muted">⌕</span><input value="sig" aria-label="Comando"><span class="kbd">esc</span></div>
+        <div class="grp">Ações</div>
+        <div class="it act">Gerar lista de <mark>sig</mark>las <span class="r">↵</span></div>
+        <div class="it">Ir para a próxima <mark>sig</mark>la sem definição <span class="r">8</span></div>
+        <div class="grp">Opções deste bloco</div>
+        <div class="it">Lista de abreviaturas e <mark>sig</mark>las <span class="r"><span class="badge b-ok">ligada</span></span></div>
+        <div class="it">Tamanho do texto das <mark>sig</mark>las <span class="r">12 pt</span></div>
+        <div class="grp">No documento</div>
+        <div class="it"><span class="code">HDAG</span> 1ª ocorrência <span class="r">cap. 2 · p. 14</span></div>
+        <div class="it"><span class="code">GRASP</span> 1ª ocorrência <span class="r">cap. 2 · p. 17</span></div>
+        <div class="ft"><span>↑↓ navegar</span><span>↵ executar</span><span>Tab mudar valor</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <h2>E · Painel mínimo + paleta de comandos</h2>
+    <p class="sub">O painel mostra só os 3 campos mais usados e o estado geral. O resto fica a um <span class="kbd">Ctrl K</span> de distância. A paleta aparece aberta no mockup; clique fora dela para fechar e em "Ações e opções…" para reabrir.</p>
+    <ul>
+      <li>Uma única busca cobre <b>ações</b> (gerar lista), <b>opções</b> (ligar errata, mudar a fonte em pt) e <b>destinos</b> (ir até a sigla HDAG).</li>
+      <li>Opções com valor podem ser alteradas direto da paleta, com Tab.</li>
+      <li>Escala para o editor inteiro, não só para este bloco.</li>
+    </ul>
+    <h3>Prós e contras</h3>
+    <ul class="pros"><li>Painel mais limpo de todos, com poucas escolhas à vista (Hick).</li><li>Muito rápido para quem usa o teclado.</li></ul>
+    <ul class="cons"><li>Quem não sabe o que existe não descobre sozinho. Ruim para um aluno que usa a ferramenta só uma vez.</li><li>Funciona melhor como complemento das outras alternativas do que sozinho.</li></ul>
+    <div class="refs"><span class="ref">Linear · Cmd K</span><span class="ref">Raycast</span><span class="ref">VS Code · paleta de comandos</span><span class="ref">Lei de Hick</span><span class="ref">Material 3 · side sheet</span></div>
+  </div>
+</section>
+
+<!-- ======================= D+ · SIGLAS E SÍMBOLOS ======================= -->
+<section class="alt wide" id="sig">
+  <div class="notes" style="display:block;margin:0 0 18px;max-width:900px">
+    <h2>D+ · Siglas e símbolos, em detalhe</h2>
+    <p class="sub">Continuação do mapa das páginas: o que acontece quando se clica em "Lista de siglas" ou "Lista de símbolos". São quatro telas. As três primeiras ficam no painel, que vira uma subtela com "‹ voltar". A quarta mostra a mesma revisão feita direto no texto.</p>
+  </div>
+
+  <div class="panels">
+    <!-- 1 · tabela de siglas -->
+    <div>
+      <p class="cap">1 · Tabela de siglas (a própria lista)</p>
+      <div class="panel">
+        <div class="ph">
+          <div class="t"><button class="back">‹ Páginas pré-textuais</button><div class="title">Lista de siglas</div><div class="syncline">Atualiza sozinha · 28 entram na lista impressa</div></div>
+          <span class="sep"></span><button class="ib">✕</button>
+        </div>
+        <div class="search" style="margin-top:10px"><span class="ic">⌕</span><input type="search" placeholder="Buscar sigla ou significado"></div>
+        <div class="chips"><button class="chip">Todas · 30</button><button class="chip on">A revisar · 8</button><button class="chip">Manuais · 1</button><button class="chip">Ignoradas · 2</button></div>
+        <div class="sl">
+          <div class="sr"><span class="s">GL</span><span class="m"><input class="vazio" placeholder="Qual o significado?"><small>sem significado · fica fora da lista</small></span><span class="st"><span class="badge b-bad">!</span><span class="oc">4×</span></span></div>
+          <div class="sr"><span class="s">GRASP</span><span class="m"><input value="Greedy Randomized Adaptive Search Procedure"><small>não definida no texto · <a href="#">definir na 1ª vez</a></small></span><span class="st"><span class="badge b-warn">!</span><span class="oc">19×</span></span></div>
+          <div class="sr"><span class="s">HDAG</span><span class="m"><input value="Hierarchical DAG"><small>definida só no <b>cap. 3</b> · <a href="#">trazer para a 1ª vez</a></small></span><span class="st"><span class="badge b-warn">!</span><span class="oc">12×</span></span></div>
+          <div class="sr"><span class="s">HOPE</span><span class="m"><input class="vazio" placeholder="Qual o significado?"><small>sem significado · <a href="#">não é sigla?</a></small></span><span class="st"><span class="badge b-bad">!</span><span class="oc">2×</span></span></div>
+          <div class="sr"><span class="s">NP</span><span class="m"><input value="Não determinístico polinomial"><small>do dicionário · não definida no texto</small></span><span class="st"><span class="badge b-warn">!</span><span class="oc">7×</span></span></div>
+          <div class="sr"><span class="s">RCL</span><span class="m"><input value="Restricted Candidate List"><small>não definida no texto · <a href="#">definir na 1ª vez</a></small></span><span class="st"><span class="badge b-warn">!</span><span class="oc">9×</span></span></div>
+          <div class="sr"><span class="s">SDNE</span><span class="m"><input class="vazio" placeholder="Qual o significado?"><small>sem significado · fica fora da lista</small></span><span class="st"><span class="badge b-bad">!</span><span class="oc">3×</span></span></div>
+          <div class="sr"><span class="s">DAG</span><span class="m"><input value="Grafo acíclico direcionado"><small>não definida no texto · <a href="#">definir na 1ª vez</a></small></span><span class="st"><span class="badge b-warn">!</span><span class="oc">41×</span></span></div>
+        </div>
+        <div class="foot">
+          <div class="row"><button class="btn pri">Revisar as 8, uma a uma</button><button class="btn">+ Sigla manual</button></div>
+          <span class="note">Na aba "Todas", as siglas certas aparecem com ✓ e o significado editável. As manuais (ex.: UML, que só aparece numa tabela-imagem) entram na lista mesmo sem estar no texto.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2 · revisar uma a uma -->
+    <div>
+      <p class="cap">2 · Revisar uma a uma (o texto rola junto)</p>
+      <div class="panel">
+        <div class="ph">
+          <div class="t"><button class="back">‹ Lista de siglas</button><div class="title">Revisar siglas</div></div>
+          <span class="sep"></span><button class="ib">✕</button>
+        </div>
+        <div class="step">
+          <div class="stephead"><span class="small muted">3 de 8</span><span class="dots"><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i><i></i><i></i><i></i></span></div>
+          <div class="row"><span class="big">HDAG</span><span class="badge b-warn">definida só depois</span></div>
+          <div class="ctx"><span class="where">1ª ocorrência · cap. 2 · p. 14 · de 12</span>…a partir das tarefas, o algoritmo constrói um <mark>HDAG</mark> em que cada nível agrupa…</div>
+          <div><label class="lbl">Significado</label><input type="text" value="Hierarchical DAG"><span class="hint">achado no cap. 3, p. 31: "…um Hierarchical DAG (HDAG)…"</span></div>
+          <div class="ctx"><span class="where">Como vai ficar</span>…o algoritmo constrói um <ins>Hierarchical DAG (</ins>HDAG<ins>)</ins> em que cada nível agrupa…</div>
+          <label class="rotulo row small" style="gap:6px"><input type="checkbox" checked> Tirar a definição repetida do cap. 3</label>
+          <div class="row"><button class="btn pri">Definir aqui</button><button class="btn">Pular</button><button class="btn link" style="margin-left:auto">Não é sigla</button></div>
+        </div>
+        <div class="keys"><span><span class="kbd">↵</span> definir</span><span><span class="kbd">→</span> pular</span><span><span class="kbd">I</span> ignorar</span><span><span class="kbd">esc</span> sair</span></div>
+      </div>
+    </div>
+
+    <!-- 3 · símbolos -->
+    <div>
+      <p class="cap">3 · Lista de símbolos: confirmar conflitos</p>
+      <div class="panel">
+        <div class="ph">
+          <div class="t"><button class="back">‹ Páginas pré-textuais</button><div class="title">Lista de símbolos</div><div class="syncline">Atualiza sozinha · 24 entram na lista</div></div>
+          <span class="sep"></span><button class="ib">✕</button>
+        </div>
+        <div class="chips" style="margin-top:10px"><button class="chip">Todos · 36</button><button class="chip on">Confirmar · 6</button><button class="chip">Sem descrição · 12</button></div>
+        <div class="step" style="padding-top:2px">
+          <div class="row"><span class="math" style="font-size:22px">Z</span><span class="small">aparece em capítulos distantes</span><span class="small muted" style="margin-left:auto">1 de 6</span></div>
+          <div class="cmpbox">
+            <div class="c"><div class="where"><span>Cap. 2 · eq. (2.7)</span><a href="#">ir</a></div><div class="eq">Z = V / I</div>"onde <i>Z</i> é a impedância de entrada"</div>
+            <div class="c"><div class="where"><span>Cap. 4 · eq. (4.3) e mais 5</span><a href="#">ir</a></div><div class="eq">Z = Σ z<sub>k</sub></div><span class="muted">sem descrição no cap. 4</span></div>
+          </div>
+          <div class="small" style="font-weight:700">É a mesma grandeza nos dois capítulos?</div>
+          <div class="row"><button class="btn">Sim, é a mesma</button><button class="btn pri">Não, renomear…</button></div>
+          <div class="ren">
+            <span>Trocar <span class="math">Z</span> por <input type="text" value="N_z" style="width:70px;padding:2px 5px;display:inline-block"> no <b>cap. 4</b></span>
+            <span class="hint">6 equações e 2 menções no texto · <a href="#">ver cada uma</a></span>
+            <div class="row"><button class="btn pri">Renomear 8</button><button class="btn link">Cancelar</button></div>
+          </div>
+          <span class="hint">Z<sub>S</sub> é variante de Z e entra na mesma decisão. Faltam L, G, S, F.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 · no texto -->
+    <div>
+      <p class="cap">4 · A mesma revisão direto na folha</p>
+      <div class="paper">
+        <h5>2.3 Construção do grafo de tarefas</h5>
+        <p>Dado o conjunto de tarefas, o algoritmo constrói um <span class="wavy">HDAG</span> em que cada nível agrupa as tarefas sem dependência mútua. A busca local segue o esquema GRASP proposto por Feo e Resende.</p>
+        <p>O custo de cada nível é estimado pela impedância de entrada <i>Z</i>, conforme a Equação (2.7).</p>
+        <div class="pop">
+          <div class="row"><b style="font-family:ui-monospace,Menlo,monospace">HDAG</b><span class="small muted">1ª vez no texto, ainda sem definição</span></div>
+          <input type="text" value="Hierarchical DAG">
+          <div class="row"><button class="btn pri">Definir aqui</button><button class="btn">Não é sigla</button><button class="btn link" style="margin-left:auto">Abrir lista</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div>
+      <h3>Como funciona hoje (no código)</h3>
+      <ul>
+        <li>A detecção olha o texto inteiro e acha 2–8 maiúsculas. Uma sigla conta como definida só quando a expansão aparece <b>junto da 1ª ocorrência</b>. Definir depois ainda dá aviso, mas a tela não explica isso.</li>
+        <li>O significado vem do texto, do dicionário interno (<span class="code">SIGLAS_COMUNS</span>) ou do que foi digitado na lista. Sem nenhum desses, a sigla some da lista em silêncio.</li>
+        <li><b>"Gerar lista" sobrescreve o campo de texto</b> com linhas "SIGLA — significado". As descrições digitadas são preservadas, mas a lista é uma foto: se o texto muda, ela fica velha até alguém clicar de novo.</li>
+        <li>Símbolo "conflitante" é só a mesma letra em capítulos a ≥ 2 de distância. Muitas vezes é a mesma grandeza, e o aviso nunca some, porque não há como responder "está certo".</li>
+        <li>Não existe "isto não é sigla". A opção <span class="code">ignorar</span> existe na análise, mas não tem botão.</li>
+      </ul>
+      <h3>O que muda</h3>
+      <ul>
+        <li><b>Acaba o botão "Gerar lista".</b> A lista é a tabela, mantida em dia o tempo todo. O usuário só preenche significados, e o que ele digita fica guardado por sigla, não num texto corrido.</li>
+        <li><b>Cada aviso tem uma resposta que o encerra:</b> definir aqui, trazer a definição para a 1ª vez, não é sigla, é a mesma grandeza, ou renomear. Depois de respondido, o aviso não volta.</li>
+        <li>O status diz <i>o que</i> está errado: sem significado, definida só depois, não definida no texto. Hoje tudo é "sem definição".</li>
+        <li>"Definir aqui" mostra a frase antes e depois de reescrever, no formato ABNT <i>Por extenso (SIGLA)</i>.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Tamanho da fonte e largura da coluna</h3>
+      <ul>
+        <li><b>"Tamanho do texto de siglas (pt)" sai.</b> Quem define isso é o modelo do ITA, não o aluno. Hoje é um campo livre de 8 a 20 pt (<span class="code">tamanhoFonteSiglasPt</span> em <span class="code">perfis/pretextuais-ita.mts</span>).</li>
+        <li><b>"Largura da coluna de símbolos (mm)" também sai.</b> A largura passa a ser calculada pelo símbolo mais largo da lista mais um respiro, dentro de um mínimo e um máximo. Ninguém deveria ter que medir milímetros.</li>
+        <li>Documentos que já têm esses valores salvos passam a ignorá-los, ou a manter enquanto o perfil não decide. Isso é uma decisão sua.</li>
+      </ul>
+      <h3>Decisões em aberto</h3>
+      <ul>
+        <li>"Não é sigla" vale só para este documento ou para todos os seus documentos (um dicionário pessoal)?</li>
+        <li>Siglas sem significado: ficam fora da lista impressa (como hoje) ou aparecem com uma marca vermelha só no rascunho?</li>
+        <li>O sublinhado ondulado no texto (tela 4) fica sempre ligado ou só durante a revisão?</li>
+        <li>Renomear um símbolo mexe nas equações. Precisa de desfazer em um passo e de uma prévia de cada troca.</li>
+      </ul>
+      <p class="hint" style="margin-top:10px">Os números (8 a revisar, 28 na lista, as siglas e os significados) são ilustrativos.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= COMPARAÇÃO ======================= -->
+<section id="rec" style="scroll-margin-top:70px">
+  <div class="rec">
+    <h2>Comparação rápida</h2>
+    <table class="cmp">
+      <tr><th></th><th>Achar uma opção</th><th>Ver problemas</th><th>Entender a estrutura</th><th>Custo de implementar</th></tr>
+      <tr><td><b>A</b> Busca</td><td>Ótimo</td><td>Bom</td><td>Médio</td><td>Baixo</td></tr>
+      <tr><td><b>B</b> Abas</td><td>Médio</td><td>Ótimo</td><td>Médio</td><td>Médio</td></tr>
+      <tr><td><b>C</b> Checklist</td><td>Médio</td><td>Ótimo</td><td>Bom</td><td>Médio/alto</td></tr>
+      <tr><td><b>D</b> Mapa</td><td>Bom</td><td>Bom</td><td>Ótimo</td><td>Médio</td></tr>
+      <tr><td><b>E</b> ⌘K</td><td>Ótimo (se souber)</td><td>Médio</td><td>Fraco</td><td>Alto</td></tr>
+    </table>
+    <p style="margin:14px 0 0"><b>Combinação que parece mais forte:</b> o <b>D</b> como base (propriedades + mapa das páginas), com a <b>busca da A</b> no topo filtrando as linhas e os <b>cartões de aviso da B</b> abrindo ao selecionar a página com problema. Os ajustes comuns (menu ⋯, remover isolado, sem caixa-alta) entram em qualquer caso e já resolvem boa parte do incômodo sozinhos.</p>
+  </div>
+</section>
+
+</div>
+
+<script>
+// A · busca e filtros
+(function(){
+  const q = document.getElementById('qA'), secs = document.querySelectorAll('#secsA .sec'),
+        count = document.getElementById('countA'), none = document.getElementById('noA');
+  let filtro = 'all';
+  const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  // guarda o texto original de cada rótulo
+  document.querySelectorAll('#secsA .opt > span:first-child, #secsA .opt label.lbl').forEach(el => el.dataset.orig = el.innerHTML);
+  function run(){
+    const t = norm(q.value.trim()); let total = 0, nsec = 0;
+    secs.forEach(sec => {
+      let hits = 0;
+      sec.querySelectorAll('.opt').forEach(o => {
+        const tags = o.dataset.tags || '';
+        const txt = norm((o.dataset.k||'') + ' ' + o.textContent);
+        const okT = !t || txt.includes(t);
+        const okF = filtro === 'all' || tags.split(' ').includes(filtro);
+        const show = okT && okF;
+        o.style.display = show ? '' : 'none';
+        const lab = o.querySelector(':scope > span:first-child, :scope > label.lbl');
+        if (lab && lab.dataset.orig !== undefined) {
+          lab.innerHTML = lab.dataset.orig;
+          if (t && show) {
+            const plain = lab.textContent, i = norm(plain).indexOf(t);
+            if (i >= 0) lab.innerHTML = plain.slice(0,i) + '<mark>' + plain.slice(i,i+t.length) + '</mark>' + plain.slice(i+t.length);
+          }
+        }
+        if (show) hits++;
+      });
+      const active = t || filtro !== 'all';
+      sec.style.display = hits ? '' : 'none';
+      if (active && hits) sec.open = true;
+      total += hits; if (hits) nsec++;
+    });
+    const active = t || filtro !== 'all';
+    count.textContent = active ? (total ? `${total} resultado(s) em ${nsec} seção(ões)` : '') : '';
+    none.style.display = active && !total ? 'block' : 'none';
+  }
+  q.addEventListener('input', run);
+  document.querySelectorAll('#chipsA .chip').forEach(c => c.addEventListener('click', () => {
+    document.querySelectorAll('#chipsA .chip').forEach(x => x.classList.remove('on'));
+    c.classList.add('on'); filtro = c.dataset.f; run();
+  }));
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); q.focus(); q.scrollIntoView({block:'center'}); }
+  });
+})();
+// E · paleta
+(function(){
+  const ov = document.getElementById('cmdk');
+  ov.addEventListener('click', e => { if (e.target === ov) ov.style.display = 'none'; });
+  document.getElementById('cmdkT').addEventListener('click', () => ov.style.display = 'flex');
+})();
+// fecha menus ⋯ ao clicar fora
+document.addEventListener('click', e => {
+  document.querySelectorAll('details.menu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
+});
+</script>
+</body>
+</html>
