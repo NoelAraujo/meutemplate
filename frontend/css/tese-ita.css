@@ -609,6 +609,7 @@ html[data-perfil-documento="tese-ita"] .ita-lista-dupla li {
   text-indent: 0;
 }
 html[data-perfil-documento="tese-ita"] .ita-lista-dupla li b { flex: 0 0 25mm; font-weight: 400; }
+html[data-perfil-documento="tese-ita"] .ita-lista-dupla.simbolos li b { flex-basis: var(--ita-largura-coluna-simbolos, 12.5mm); }
 
 /* Errata: a localização do erro à esquerda e a correção à direita. */
 html[data-perfil-documento="tese-ita"] .ita-errata { list-style: none; margin: 12mm 0 0; padding: 0; }

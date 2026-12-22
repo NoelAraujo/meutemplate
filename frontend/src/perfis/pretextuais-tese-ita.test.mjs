@@ -132,3 +132,15 @@ test('a folha de registro da pós tem os doze campos do \\itaFRD', async () => {
   // Os campos 2 e 3 são da Biblioteca: saem em branco, com a instrução.
   assert.equal((html.match(/deixe em branco/g) || []).length, 2);
 });
+
+test('listas de siglas e símbolos da tese são vivas, só leitura, sem "(opcional)"', () => {
+  const blocks = [{ tipo: 'capitulo', id: 'c1', dados: { titulo: 'Intro', texto: 'O Instituto Tecnológico de Aeronáutica (ITA) e a velocidade $v$.' } }];
+  const paginas = gerar({ temListaSiglas: true, temListaSimbolos: true, siglas: 'ITA — Instituto Tecnológico de Aeronáutica', simbolos: '$v$ — velocidade', dedicatoria: 'x', temDedicatoria: true }, { blocks });
+  const html = paginas.map((p) => p.html).join('\n');
+  assert.doesNotMatch(html, /\(opcional\)|— opcional/);
+  assert.doesNotMatch(html, /data-campo="(siglas|simbolos)/);
+  const sig = paginas.find((p) => p.id === 'lista-siglas');
+  assert.ok(sig && /<b>ITA<\/b>/.test(sig.html));
+  const sim = paginas.find((p) => p.id === 'lista-simbolos');
+  assert.ok(sim); assert.match(sim.html, /--ita-largura-coluna-simbolos:[\d.]+mm/);
+});

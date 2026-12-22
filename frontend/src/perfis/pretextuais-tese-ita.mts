@@ -30,10 +30,12 @@ import { dividirListaIta } from './pretextuais-ita-listas.mts';
 import { atributosDaParte, classeDaParte, dividirTextoIta, estiloDoResumoNoRegistro } from './texto-em-folhas-ita.mts';
 import { htmlFolhaRegistroTeseIta } from './pretextuais-ita-folhas.mts';
 import { folhaRegistroAtiva } from './pretextuais-ita.mts';
+import { listaDeSiglasViva, listaDeSimbolosViva, larguraColunaSimbolosMm } from '../analise/siglas-revisao.mts';
+import { htmlMatematica } from '../matematica.ts';
 import { defaultsDoTipo } from '../blocks/catalogo.mts';
 import { renderizadorDeEntrada } from './entrada-de-lista.mts';
 import type { RenderizarEntrada } from './entrada-de-lista.mts';
-import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, itemSumario as itemSumarioComum, texto } from './pretextuais-comum.mts';
+import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, htmlCodigoLista, itemSumario as itemSumarioComum, texto } from './pretextuais-comum.mts';
 
 export interface OpcoesTeseIta {
   id?: string;
@@ -90,7 +92,7 @@ function itemSumario(bloco: { id?: string; tipo?: string }, numero: unknown, tit
   });
 }
 
-function paginasDeLista(id: string, titulo: string, entradas: string[], classes: string, ul: { classe?: string; h1?: boolean } = {}): PaginaIta[] {
+function paginasDeLista(id: string, titulo: string, entradas: string[], classes: string, ul: { classe?: string; h1?: boolean; estilo?: string } = {}): PaginaIta[] {
   return dividirListaIta({ entradas, titulo, classes }).map((grupo, i) => {
     const indice = i + 1;
     const continuacao = indice > 1 ? ' (continuação)' : '';
@@ -100,7 +102,7 @@ function paginasDeLista(id: string, titulo: string, entradas: string[], classes:
       : ul.h1 ? `<h1>${esc(titulo)}</h1>`
         : `<header class="capitulo capitulo-pos-textual"><span class="tit">${esc(titulo + continuacao)}</span></header>`;
     return emPagina(indice === 1 ? id : `${id}-${indice}`,
-      `${cabecalho}<ul${ul.classe ? ` class="${ul.classe}"` : ''}>${grupo.join('')}</ul>`, classes);
+      `${cabecalho}<ul${ul.classe ? ` class="${ul.classe}"` : ''}${ul.estilo ? ` style="${ul.estilo}"` : ''}>${grupo.join('')}</ul>`, classes);
   });
 }
 
@@ -204,18 +206,18 @@ export function gerarPaginasPretextuaisTeseIta({
   // --- 3. Folhas opcionais ---------------------------------------------------
   if (dados.temDedicatoria === true) {
     paginas.push(emPagina('dedicatoria',
-      `<p class="ita-dedicatoria">${editavel(id, 'dedicatoria', dados.dedicatoria, 'Dedicatória — opcional', { tag: 'span' })}</p>`,
+      `<p class="ita-dedicatoria">${editavel(id, 'dedicatoria', dados.dedicatoria, 'Dedicatória', { tag: 'span' })}</p>`,
       'dedicatoria'));
   }
   if (dados.temAgradecimentos === true) {
-    paginas.push(...folhasDeTexto('agradecimentos', dados.agradecimentos, 'Agradecimentos — opcional', {
+    paginas.push(...folhasDeTexto('agradecimentos', dados.agradecimentos, 'Agradecimentos', {
       cabecalho: '<h1>Agradecimentos</h1>',
       corpo: (campo, classe) => `<div class="ita-texto-pretextual ${classe}">${campo}</div>`,
     }));
   }
   if (dados.temEpigrafe === true) {
     paginas.push(emPagina('epigrafe',
-      `<blockquote>${editavel(id, 'epigrafe', dados.epigrafe, 'Epígrafe — opcional', { tag: 'span' })}`
+      `<blockquote>${editavel(id, 'epigrafe', dados.epigrafe, 'Epígrafe', { tag: 'span' })}`
       + `<cite>${editavel(id, 'autorEpigrafe', dados.autorEpigrafe, 'Autor da citação', { unica: true })}</cite></blockquote>`,
       'epigrafe'));
   }
@@ -252,11 +254,22 @@ export function gerarPaginasPretextuaisTeseIta({
 
   // --- 5. Listas -------------------------------------------------------------
   const listas = entradasListasIta({ blocks, dados, numeros, separador: ' – ', renderizar });
+  // Siglas e símbolos são VIVOS (texto + significados do inspetor), só leitura, como no TG;
+  // o texto legado `dados.siglas`/`dados.simbolos` não é mais lido.
+  const siglasVivas = listaDeSiglasViva(blocks as never, dados as never);
+  const simbolosVivos = listaDeSimbolosViva(blocks as never, dados as never);
+  const mat = (v: string): string => { try { return htmlCodigoLista(v, 'simbolos', htmlMatematica); } catch { return esc(v); } };
+  listas.listaSiglas = siglasVivas.map((x) => `<li><b>${esc(x.sigla)}</b><span>${esc(x.significado)}</span></li>`);
+  listas.listaSimbolos = simbolosVivos.map((x) => `<li><b>${mat(`$${x.simbolo}$`)}</b><span>${mat(x.descricao)}</span></li>`);
+  const estiloSimbolos = `--ita-largura-coluna-simbolos:${larguraColunaSimbolosMm(simbolosVivos.map((x) => x.simbolo))}mm`;
   for (const lista of LISTAS_TESE) {
     const entradas = listas[lista.chave] || [];
     if (!listaAtiva(dados, lista.chave, entradas)) continue;
     if (lista.chave === 'listaSiglas' || lista.chave === 'listaSimbolos') {
-      paginas.push(...paginasDeLista(lista.id, lista.titulo, entradas, lista.classes, { classe: 'ita-lista-dupla', h1: true }));
+      paginas.push(...paginasDeLista(lista.id, lista.titulo, entradas, lista.classes, {
+        classe: `ita-lista-dupla${lista.chave === 'listaSimbolos' ? ' simbolos' : ''}`, h1: true,
+        estilo: lista.chave === 'listaSimbolos' ? estiloSimbolos : undefined,
+      }));
     } else if (entradas.length) {
       paginas.push(...paginasDeLista(lista.id, lista.titulo, entradas, lista.classes));
     }
