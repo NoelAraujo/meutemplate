@@ -83,6 +83,7 @@ import {
   indiceForaDoGrupo,
 } from './material.mts';
 import { criarEditorEtiquetas } from './ui/editor-etiquetas.ts';
+import { criarSeletorComBusca } from './ui/seletor-com-busca.ts';
 import { criarRolagemFolha } from './ui/rolagem-folha.ts';
 import { paragrafoInicialDeAnalise } from './referencias/paragrafo-analise.mts';
 import { criarBarra } from './app/barra.ts';
@@ -906,6 +907,8 @@ criarRolagemFolha(elPaginas);
 // O formulário do bloco selecionado (campos declarados no registry), a digitação
 // que só AGENDA o redesenho, e os botões de coluna/upload ficam em
 // `ui/inspetor.js`. Aqui se ligam as pontas que são do app.
+// Menus do inspetor com a lista do editor (e busca quando há muitas opções).
+criarSeletorComBusca(elInspetor);
 const inspetorUI = criarInspetor({
   elInspetor,
   paginas: elPaginas,
