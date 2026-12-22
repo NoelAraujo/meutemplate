@@ -56,7 +56,18 @@ test('siglas: definida vs. não definida na 1ª ocorrência', () => {
   assert.equal(por.ABNT.primeiraOcorrencia.blocoId, 'p2');
   assert.deepEqual(siglasSemDefinicao(blocos).map((x) => x.sigla).sort(), ['ABNT', 'API']);
   assert.equal(gerarListaSiglas(s, { ABNT: 'Associação Brasileira de Normas Técnicas' }),
-    'ABNT — Associação Brasileira de Normas Técnicas\nAPI —\nCNN — convolutional neural network');
+    'ABNT — Associação Brasileira de Normas Técnicas\nAPI — Application Programming Interface\nCNN — convolutional neural network');
+});
+
+test('siglas: sem significado conhecido ficam fora da lista; palavras comuns e BibTeX não viram sigla', () => {
+  const blocos = [
+    { id: 'p', tipo: 'paragrafo', dados: { texto: 'O modelo XQZ roda ainda. ALTERAR depois. AINDA falta.' } },
+    { id: 'r', tipo: 'referencia', dados: { texto: '@ARTICLE{k, AUTHOR = {A}, BOOK = {B}}' } },
+  ];
+  const s = analisarSiglas(blocos);
+  assert.deepEqual(s.map((x) => x.sigla), ['XQZ']);
+  assert.equal(gerarListaSiglas(s), '');
+  assert.equal(gerarListaSiglas(s, { XQZ: 'Exemplo' }), 'XQZ — Exemplo');
 });
 
 test('siglas: ignora pré-textuais e algarismos romanos', () => {

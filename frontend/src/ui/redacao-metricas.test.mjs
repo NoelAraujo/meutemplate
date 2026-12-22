@@ -34,17 +34,17 @@ test('converter citação longa: parágrafo, bloco de citação e sobra viram 3 
 
 test('lista de siglas: gera, pede confirmação sobre texto manual e preserva descrições', () => {
   const blocks = [
-    { id: 'pre', tipo: 'pretextuais-ita', dados: { siglas: 'ONU — Organização das Nações Unidas', temSiglas: false } },
+    { id: 'pre', tipo: 'pretextuais-ita', dados: { siglas: 'ONU — Org. das Nações Unidas', temSiglas: false } },
     { id: 'c', tipo: 'capitulo', dados: { titulo: 'Intro' } },
-    { id: 'p', tipo: 'paragrafo', dados: { texto: 'A ONU e a OMS atuam. A ONU decide.' } },
+    { id: 'p', tipo: 'paragrafo', dados: { texto: 'A ONU e a Organização Mundial da Saúde (OMS) atuam. A ONU decide.' } },
   ];
   const e = estadoFalso(blocks);
   assert.equal(aplicarLista(e, 'pre', 'siglas', () => false).ok, false);
-  assert.equal(blocks[0].dados.siglas, 'ONU — Organização das Nações Unidas');
+  assert.equal(blocks[0].dados.siglas, 'ONU — Org. das Nações Unidas');
   const r = aplicarLista(e, 'pre', 'siglas', () => true);
   assert.equal(r.ok, true);
-  assert.equal(blocks[0].dados.siglas, 'OMS —\nONU — Organização das Nações Unidas');
+  assert.equal(blocks[0].dados.siglas, 'OMS — Organização Mundial da Saúde\nONU — Org. das Nações Unidas');
   assert.equal(blocks[0].dados.temSiglas, true);
-  assert.match(htmlMetricasPretextual(blocks[0], blocks), /OMS/);
+  assert.match(htmlMetricasPretextual(blocks[0], blocks), /sem definição.*ONU/);
   assert.match(htmlResumoDoCapitulo(blocks[1], blocks), /palavras/);
 });
