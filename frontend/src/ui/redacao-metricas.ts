@@ -6,6 +6,7 @@ import { catalogoPadrao } from '../perfis/documento.mts';
 import { perfilEhImpessoal } from '../redacao/vicios.mts';
 import { CATEGORIAS_CONECTIVOS, detectarConectivos, type CategoriaConectivo } from '../redacao/conectivos.mts';
 import { esc } from '../esc.ts';
+import { mapaDoPerfil } from './inspetor-mapas.mts';
 import {
   aplicarLista, converterCitacaoLonga, htmlAlertasRedacao, htmlMetricasPretextual, htmlResumoDoCapitulo,
   type BlocoMin, type EstadoMin,
@@ -37,7 +38,11 @@ export function htmlRedacaoMetricas(b: { id: string; tipo: string; dados: Record
     return htmlAlertasRedacao(String(b.dados.texto ?? ''), { ligado: alertasLigados(), impessoal: perfilImpessoal() });
   }
   if (b.tipo === 'capitulo') return htmlResumoDoCapitulo(b, blocos);
-  if (/^pretextuais-/.test(b.tipo)) return htmlMetricasPretextual(b, blocos);
+  if (/^pretextuais-/.test(b.tipo)) {
+    // Com mapa das páginas, resumo/siglas/símbolos já aparecem no mapa e nas subtelas.
+    if (mapaDoPerfil(document.documentElement.dataset.perfilDocumento ?? '')) return '';
+    return htmlMetricasPretextual(b, blocos);
+  }
   return '';
 }
 
