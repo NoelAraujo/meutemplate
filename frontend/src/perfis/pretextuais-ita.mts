@@ -5,6 +5,7 @@ import { dividirListaIta } from './pretextuais-ita-listas.mts';
 import { dividirLinhasTabela } from './pretextuais-tabela-paginas.mts';
 import { atributosDaParte, classeDaParte, dividirTextoIta, estiloDoResumoNoRegistro } from './texto-em-folhas-ita.mts';
 import { tituloDaFiguraComposta } from './figura-composta-ita.mts';
+import { listaDeSiglasViva, listaDeSimbolosViva, larguraColunaSimbolosMm } from '../analise/siglas-revisao.mts';
 import { registrarDiagnostico } from '../diagnostico.mts';
 import { htmlMatematica } from '../matematica.ts';
 import { defaultsDoTipo } from '../blocks/catalogo.mts';
@@ -172,7 +173,13 @@ function htmlCodigoLista(valor: unknown, campo: string): string {
 }
 interface TabelaLista { nome: string; linhas: string[]; classeTabela: string; estiloTabela: string; botao: string }
 /** As linhas `<tr>` da tabela editável (cada célula leva o índice GLOBAL da linha) e o que a envolve. */
-function linhasDaTabelaLista(id: unknown, campo: string, conteudo: unknown, dados: DadosIta = {}): TabelaLista {
+/** Corpo das listas de siglas/símbolos do modelo ITA: fixo, não é configuração do autor. */
+const FONTE_SIGLAS_PT = 12;
+/**
+ * `somenteLeitura`: siglas e símbolos são calculados do texto (`listaDeSiglasViva`/`listaDeSimbolosViva`)
+ * e editados no inspetor; só a errata segue editável na folha.
+ */
+function linhasDaTabelaLista(id: unknown, campo: string, conteudo: unknown, larguraSimbolosMm = 12.5, somenteLeitura = false): TabelaLista {
   // A mesma tabela de duas colunas serve siglas, símbolos e errata: à esquerda
   // a chave, à direita o texto. Na errata a chave é a LOCALIZAÇÃO do erro
   // ("Folha 32, linha 3") e o texto é a correção — é o que a UNIP pede em
@@ -188,27 +195,26 @@ function linhasDaTabelaLista(id: unknown, campo: string, conteudo: unknown, dado
       return [partes.shift() || '', partes.join(' — ') || ''];
     });
   if (!linhasConteudo.length) linhasConteudo.push(['', '']);
-  const linhas = linhasConteudo.map(([codigo, descricao], indice) => (
-    `<tr><td data-id="${esc(id)}" data-campo="${campo}.${indice}.codigo" aria-label="${nome} ${indice + 1}" contenteditable="true" spellcheck="false">${htmlCodigoLista(codigo, campo)}</td>`
+  const linhas = linhasConteudo.map(([codigo, descricao], indice) => (somenteLeitura
+    ? `<tr><td>${htmlCodigoLista(codigo, campo)}</td><td>${htmlDescricaoLista(descricao)}</td></tr>`
+    : `<tr><td data-id="${esc(id)}" data-campo="${campo}.${indice}.codigo" aria-label="${nome} ${indice + 1}" contenteditable="true" spellcheck="false">${htmlCodigoLista(codigo, campo)}</td>`
       + `<td data-id="${esc(id)}" data-campo="${campo}.${indice}.descricao" aria-label="Descrição do ${nome} ${indice + 1}" contenteditable="true" spellcheck="false">${htmlDescricaoLista(descricao)}</td></tr>`
   ));
-  const larguraSimbolos = Math.min(50, Math.max(8, Number(dados.larguraColunaSimbolosMm) || 12.5));
-  const fonteSiglas = Math.min(20, Math.max(8, Number(dados.tamanhoFonteSiglasPt) || 12));
   return {
     nome, linhas,
     classeTabela: `tabela-lista-sem-bordas ${campo}`,
-    estiloTabela: `--ita-largura-coluna-simbolos:${larguraSimbolos}mm;--ita-tamanho-fonte-siglas:${fonteSiglas}pt`,
-    botao: `<button type="button" class="pretextual-adicionar-linha-lista" data-pretextual-act="adicionar-linha-lista" data-id="${esc(id)}" data-campo-lista="${campo}">+ Adicionar ${nome}</button>`,
+    estiloTabela: `--ita-largura-coluna-simbolos:${larguraSimbolosMm}mm;--ita-tamanho-fonte-siglas:${FONTE_SIGLAS_PT}pt`,
+    botao: somenteLeitura ? '' : `<button type="button" class="pretextual-adicionar-linha-lista" data-pretextual-act="adicionar-linha-lista" data-id="${esc(id)}" data-campo-lista="${campo}">+ Adicionar ${nome}</button>`,
   };
 }
-function tabelaEditavelLista(id: unknown, campo: string, conteudo: unknown, dados: DadosIta = {}): string {
-  const t = linhasDaTabelaLista(id, campo, conteudo, dados);
+function tabelaEditavelLista(id: unknown, campo: string, conteudo: unknown): string {
+  const t = linhasDaTabelaLista(id, campo, conteudo);
   return `<table class="${t.classeTabela}" style="${t.estiloTabela}"><tbody>${t.linhas.join('')}</tbody></table>${t.botao}`;
 }
 /** Siglas/símbolos em quantas folhas forem precisas (o que não cabe segue na próxima). */
-function paginasDeTabelaLista(lista: { id: string; titulo: string; classes: string }, id: unknown, campo: string, conteudo: unknown, dados: DadosIta = {}): PaginaIta[] {
-  const t = linhasDaTabelaLista(id, campo, conteudo, dados);
-  const titulo = `<h1>${esc(lista.titulo)} <span class="lista-opcional">(opcional)</span></h1>`;
+function paginasDeTabelaLista(lista: { id: string; titulo: string; classes: string }, id: unknown, campo: string, conteudo: unknown, larguraSimbolosMm = 12.5): PaginaIta[] {
+  const t = linhasDaTabelaLista(id, campo, conteudo, larguraSimbolosMm, true);
+  const titulo = `<h1>${esc(lista.titulo)}</h1>`;
   const grupos = dividirLinhasTabela({
     linhas: t.linhas, classesArtigo: lista.classes, classeTabela: t.classeTabela, estiloTabela: t.estiloTabela, htmlTitulo: titulo,
     classesPapel: 'papel-medicao-pretextual',
@@ -248,8 +254,7 @@ function paginasDeLista(id: string, titulo: string, entradas: string[], classes 
     // A ita.cls não repete o título nas folhas seguintes de uma lista ou do sumário:
     // elas levam o cabeçalho corrente ("LISTA DE FIGURAS", "SUMÁRIO") e o número.
     const sumarioContinua = indice > 1;
-    const opcional = ['lista-figuras', 'lista-tabelas', 'lista-siglas', 'lista-simbolos'].includes(id);
-    const cabecalho = sumarioContinua ? '' : `<h1>${esc(titulo + continuacao)}${opcional ? ' <span class="lista-opcional">(opcional)</span>' : ''}</h1>`;
+    const cabecalho = sumarioContinua ? '' : `<h1>${esc(titulo + continuacao)}</h1>`;
     return emPagina(indice === 1 ? id : `${id}-${indice}`,
       `${cabecalho}<ul${atributosUl}>${grupo.join('')}</ul>`,
       sumarioContinua ? `${classes} ${classes.startsWith('sumario') ? 'sumario-continuacao' : 'lista-continuacao'}` : classes);
@@ -575,12 +580,22 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
   );
 
   const listas = entradasListasIta({ blocks, dados, numeros, separador: ' – ', renderizar, marcarRotulo: true });
+  // Siglas e símbolos são VIVOS: calculados do texto + significados do inspetor, sem campo a regenerar.
+  const siglasVivas = listaDeSiglasViva(blocks as never, dados as never);
+  const simbolosVivos = listaDeSimbolosViva(blocks as never, dados as never);
+  const conteudoListas: Record<string, string> = {
+    siglas: siglasVivas.map((s) => `${s.sigla} — ${s.significado}`).join('\n'),
+    simbolos: simbolosVivos.map((s) => `$${s.simbolo}$ — ${s.descricao}`).join('\n'),
+  };
+  listas.listaSiglas = siglasVivas.map((s) => s.sigla);
+  listas.listaSimbolos = simbolosVivos.map((s) => s.simbolo);
+  const larguraSimbolos = larguraColunaSimbolosMm(simbolosVivos.map((s) => s.simbolo));
   for (const lista of LISTAS_OPCIONAIS_ITA) {
     const entradas = listas[lista.chave];
     if (!listaOpcionalAtiva(dados, lista.chave, entradas)) continue;
     if (lista.chave === 'listaSiglas' || lista.chave === 'listaSimbolos') {
       const campo = lista.chave === 'listaSiglas' ? 'siglas' : 'simbolos';
-      paginas.push(...paginasDeTabelaLista(lista, id, campo, dados[campo], dados));
+      paginas.push(...paginasDeTabelaLista(lista, id, campo, conteudoListas[campo], larguraSimbolos));
     } else if (entradas.length) {
       paginas.push(...paginasDeLista(lista.id, lista.titulo, entradas, lista.classes));
     } else {
@@ -632,7 +647,7 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
   if (dados.temErrata === true) {
     paginas.push(emPagina('errata',
       `${btnOcultar('desativar-errata', 'errata')}<h1>Errata</h1>`
-      + tabelaEditavelLista(id, 'errata', dados.errata, dados),
+      + tabelaEditavelLista(id, 'errata', dados.errata),
       'errata'));
   }
   registrarDiagnostico('pretextual', 'paginas-geradas', {

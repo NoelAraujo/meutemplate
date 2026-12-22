@@ -28,6 +28,8 @@
 // A ERRATA não existe no modelo do ITA e não é emitida.
 // ============================================================================
 
+import { listaDeSiglasViva, listaDeSimbolosViva } from '../analise/siglas-revisao.mts';
+import type { BlocoAnalise } from '../analise/comum.mts';
 import { paraLaTeX } from '../inline.ts';
 import { folhaRegistroAtiva, normalizarAutores, temCoorientadorAtivo } from './pretextuais-ita.mts';
 import { apresentacaoOrientador } from './orientacao-ita.mts';
@@ -213,9 +215,10 @@ function resumo(dados: DadosPretextuaisIta): string {
 }
 
 /** Listas de abreviaturas e símbolos — as macros da classe imprimem o título. */
-function listas(dados: DadosPretextuaisIta): string {
-  const siglas = linhas(dados.siglas);
-  const simbolos = linhas(dados.simbolos);
+function listas(dados: DadosPretextuaisIta, blocos: readonly BlocoAnalise[]): string {
+  // Vivas: calculadas do texto + significados do inspetor (o texto legado `siglas`/`simbolos` é migrado).
+  const siglas = listaDeSiglasViva(blocos, dados as never).map((s) => `${s.sigla} — ${s.significado}`);
+  const simbolos = listaDeSimbolosViva(blocos, dados as never).map((s) => `$${s.simbolo}$ — ${s.descricao}`);
   const partes: string[] = [];
   if (siglas.length) {
     partes.push('\\listofabbreviations\n',
@@ -235,7 +238,7 @@ function listas(dados: DadosPretextuaisIta): string {
  * (`\maketitle` escolhe a capa do TG ou a folha de rosto da tese pela opção da
  * classe) e as folhas opcionais que o editor liga por perfil.
  */
-export function texDosPretextuaisIta(dados: DadosPretextuaisIta = {}, perfil = 'tese-ita'): string {
+export function texDosPretextuaisIta(dados: DadosPretextuaisIta = {}, perfil = 'tese-ita', blocos: readonly BlocoAnalise[] = []): string {
   const temDedicatoria = texto(dados.dedicatoria) && dados.temDedicatoria !== false;
   const temAgradecimentos = texto(dados.agradecimentos) && dados.temAgradecimentos !== false;
   const temEpigrafe = texto(dados.epigrafe) && dados.temEpigrafe !== false;
@@ -251,7 +254,7 @@ export function texDosPretextuaisIta(dados: DadosPretextuaisIta = {}, perfil = '
     // Lista que o autor desligou na folha não sai no PDF; sem a escolha, a classe decide.
     + (dados.temListaFiguras === false ? '' : '\\listoffigures\n')
     + (dados.temListaTabelas === false ? '' : '\\listoftables\n') + '\n'
-    + listas(dados)
+    + listas(dados, blocos)
     + '\\tableofcontents\n\n'
     // Fecha os pré-textuais: sem isto o primeiro capítulo seguiria com fólio
     // romano (o `\frontmatter` foi emitido antes do `\maketitle`).

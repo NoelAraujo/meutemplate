@@ -55,6 +55,6 @@ export const pretextuaisIta: DefinicaoBloco = {
   },
   // Quem imprime capa, folha de rosto e ficha é a `ita.cls` (`\maketitle`), a
   // partir dos metadados — ver `perfis/pretextuais-ita-tex.mts`.
-  toTeX: (b, ctx) => texDosPretextuaisIta((b.dados || {}) as DadosPretextuaisIta, ctx.perfil),
+  toTeX: (b, ctx) => texDosPretextuaisIta((b.dados || {}) as DadosPretextuaisIta, ctx.perfil, (ctx.documento?.blocks || []) as never),
   resumo: () => 'Folha de rosto, resumos, listas e sumário',
 };

@@ -447,7 +447,6 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista.siglas .tabela-lis
 }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista.siglas .tabela-lista-sem-bordas.siglas td:first-child { width: 37.5mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista.siglas .tabela-lista-sem-bordas.simbolos td:first-child { width: var(--ita-largura-coluna-simbolos, 12.5mm); }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista.siglas .lista-opcional { color: #c00; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista.siglas .tabela-lista-sem-bordas td[contenteditable="true"]:focus {
   outline: 1px dotted var(--ui-acento);
   outline-offset: 1px;
@@ -586,9 +585,6 @@ html[data-perfil-documento="tg-ita"][data-composicao] .papel-pretextual[class*="
 html[data-perfil-documento="tg-ita"][data-composicao] .papel-pretextual[class*="papel-pretextual-lista-tabelas-"] .folio::before { content: 'LISTA DE TABELAS'; }
 html[data-perfil-documento="tg-ita"][data-composicao] .papel-pretextual[class*="papel-pretextual-sumario-"] .folio::before { content: 'SUMÁRIO'; }
 html[data-perfil-documento="tg-ita"][data-composicao] .papel-pretextual .folio .regua { display: none; }
-/* "(opcional)" é dica de edição: some quando a lista já tem entradas. */
-html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual:has(li:not(.sumario-vazio)) .lista-opcional,
-html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual:has(td[data-campo]:not(:empty)) .lista-opcional { display: none; }
 
 /* Lista de figuras/tabelas: "FIGURA 1.1 –" pendurada a 79 pt; o pontilhado (9,3 pt de
  * passo, como no PDF) continua o texto na ÚLTIMA linha e passa por baixo do número,

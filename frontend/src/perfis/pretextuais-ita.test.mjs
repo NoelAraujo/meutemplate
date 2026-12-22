@@ -63,19 +63,25 @@ test('lista opcional de siglas aparece quando tem conteúdo', () => {
   assert.match(paginas.find((p) => p.id === 'lista-simbolos')?.html || '', /parâmetro de regularização/);
 });
 
-test('listas aceitam largura e fonte configuráveis e renderizam LaTeX nos símbolos', () => {
-  const paginas = gerarPaginasPretextuaisIta({ blocks: [], dados: {
-    siglas: 'ITA — Instituto Tecnológico de Aeronáutica',
-    simbolos: '$\\alpha$ — ângulo de ataque',
-    larguraColunaSimbolosMm: 18,
-    tamanhoFonteSiglasPt: 14,
+test('listas de siglas e símbolos são vivas, só leitura, com fonte fixa e largura automática', () => {
+  const blocks = [
+    { id: 'c1', tipo: 'capitulo', dados: { titulo: 'Intro' } },
+    { id: 'p1', tipo: 'paragrafo', dados: { texto: 'O Global Navigation Satellite System (GNSS) orienta.' } },
+  ];
+  const paginas = gerarPaginasPretextuaisIta({ blocks, dados: {
+    siglasSignificados: { GNSS: 'sistema global' },
+    simbolosDescricoes: { '\\alpha': 'ângulo de ataque' },
+    larguraColunaSimbolosMm: 99, tamanhoFonteSiglasPt: 20,
   } });
   const simbolos = paginas.find((p) => p.id === 'lista-simbolos').html;
   const siglas = paginas.find((p) => p.id === 'lista-siglas').html;
-  assert.match(simbolos, /--ita-largura-coluna-simbolos:18mm/);
   assert.match(simbolos, /class="mat" data-tex="\\alpha" contenteditable="false"/);
   assert.match(simbolos, /ângulo de ataque/);
-  assert.match(siglas, /--ita-tamanho-fonte-siglas:14pt/);
+  assert.match(siglas, /Sistema global/);
+  assert.match(siglas, /--ita-tamanho-fonte-siglas:12pt/);
+  assert.doesNotMatch(simbolos, /--ita-largura-coluna-simbolos:99mm/);
+  assert.doesNotMatch(siglas + simbolos, /data-campo="(siglas|simbolos)\./);
+  assert.doesNotMatch(siglas + simbolos, /adicionar-linha-lista/);
 });
 
 test('autores têm uma linha por pessoa, preservam compatibilidade e param em cinco', () => {

@@ -41,7 +41,6 @@ export function exemploRadar(): DocumentoExemplo {
         temListaFiguras: true, temListaTabelas: true, temListaSiglas: true, temListaSimbolos: true,
         siglas: 'ABNT — Associação Brasileira de Normas Técnicas\nITA — Instituto Tecnológico de Aeronáutica\nAF — Fator de arranjo (Array Factor)\nRCS — Área efetiva de retroespalhamento\nRF — Rádio frequência',
         simbolos: '$\\theta$ — Ângulo de observação, em radianos\n$d$ — Espaçamento entre elementos, em metros\n$\\lambda$ — Comprimento de onda, em metros\n$k$ — Número de onda, em rad/m\n$G$ — Ganho relativo, adimensional\n$N$ — Número de elementos do arranjo',
-        larguraColunaSimbolosMm: 18, tamanhoFonteSiglasPt: 12,
         temGlossario: true, tituloGlossario: 'Termos usados no documento',
         glossario: 'Lóbulo — Região do padrão de radiação com um máximo relativo.\nGanho — Capacidade de concentrar a radiação em uma direção.\nFeixe — Lóbulo principal do padrão de radiação.\nRCS — Área efetiva de retroespalhamento de um alvo.\nLambda — Comprimento de onda da portadora.',
         temApendice: true, tituloApendice: 'Ficha de medição em câmara anecoica',
