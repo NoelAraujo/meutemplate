@@ -82,79 +82,54 @@ test('htmlDaReferencia: sem campo bibtex no registry não duplica o campo', () =
   assert.match(html, /data-referencia-previa/);
 });
 
-test('htmlDosPretextuais: o perfil USP/IFSC ganha os catálogos oficiais', () => {
-  const bloco = { id: 'p1', tipo: 'pretextuais-usp-ifsc', dados: {} };
-  const html = htmlDosPretextuais(bloco, {
-    abertos: new Set(),
-    perfilDocumento: 'usp-ifsc',
-    destaques: undefined,
-    blocos: [],
-    numeros: () => new Map(),
+const CONTEXTO = {
+  abertos: new Set(), destaques: undefined, blocos: [], numeros: () => new Map(),
+};
+
+test('htmlDosPretextuais: cada perfil com mapa monta o mapa das páginas', () => {
+  const casos = [
+    ['pretextuais-ita', 'tg-ita'], ['pretextuais-ita', 'tese-ita'], ['pretextuais-unip', 'tcc-unip'],
+    ['pretextuais-unifesp', 'tese-unifesp'], ['pretextuais-usp-ifsc', 'usp-ifsc'], ['pretextuais-usp-ifsc', 'usp-ifsc-en'],
+  ];
+  for (const [tipo, perfilDocumento] of casos) {
+    const html = htmlDosPretextuais({ id: 'p1', tipo, dados: {} }, { ...CONTEXTO, perfilDocumento });
+    assert.match(html, /class="pm-mapa"/, perfilDocumento);
+    assert.match(html, /data-pretextual-remover/, perfilDocumento);
+    assert.ok(!html.includes('class="grupo-campos'), `${perfilDocumento}: sem as sanfonas antigas`);
+  }
+});
+
+test('htmlDosPretextuais: o mapa da USP/IFSC traz os catálogos oficiais com os atributos da cascata', () => {
+  const html = htmlDosPretextuais({ id: 'p1', tipo: 'pretextuais-usp-ifsc', dados: {} }, { ...CONTEXTO, perfilDocumento: 'usp-ifsc' });
+  for (const campo of ['area', 'opcao', 'unidade']) assert.match(html, new RegExp(`data-catalogo-campo="${campo}"`), campo);
+});
+
+test('htmlDosPretextuais: o mapa da UNIP preserva a cascata cidade/curso', () => {
+  const html = htmlDosPretextuais({ id: 'p1', tipo: 'pretextuais-unip', dados: {} }, { ...CONTEXTO, perfilDocumento: 'tcc-unip' });
+  assert.match(html, /data-unip-curso-select/);
+  assert.match(html, /data-unip-cidade-select/);
+});
+
+test('htmlDosPretextuais: o mapa da UNIFESP mantém a declaração de IA ligada por padrão', () => {
+  const html = htmlDosPretextuais({ id: 'p1', tipo: 'pretextuais-unifesp', dados: {} }, { ...CONTEXTO, perfilDocumento: 'tese-unifesp' });
+  assert.match(html, /data-key="temDeclaracaoIA" checked/);
+});
+
+test('htmlDosPretextuais: destaques entram pelo contexto', () => {
+  const html = htmlDosPretextuais({ id: 'p1', tipo: 'pretextuais-ita', dados: {} }, {
+    ...CONTEXTO, perfilDocumento: 'tg-ita', destaques: 'todos',
+  });
+  assert.match(html, /data-pretextual-destacar aria-pressed="true">Ocultar realce adicional/);
+});
+
+test('htmlDosPretextuais: perfil sem mapa fica no formulário genérico e não pagina listas', () => {
+  let chamadas = 0;
+  const html = htmlDosPretextuais({ id: 'p1', tipo: 'pretextuais-fapesp', dados: {} }, {
+    ...CONTEXTO, perfilDocumento: 'fapesp-regular', numeros: () => { chamadas += 1; return new Map(); },
   });
   assert.match(html, /data-pretextual-destacar aria-pressed="false">Realçar campos editáveis/);
-  assert.match(html, /data-grupo="catalogo-area"/);
-  assert.match(html, /data-grupo="catalogo-opcao"/);
-  assert.match(html, /data-grupo="catalogo-unidade"/);
-  assert.ok(!html.includes('data-grupo="unip-curso"'));
-});
-
-test('htmlDosPretextuais: destaques e seções abertas entram pelo contexto', () => {
-  const bloco = { id: 'p1', tipo: 'pretextuais-usp-ifsc', dados: {} };
-  const html = htmlDosPretextuais(bloco, {
-    abertos: new Set(['catalogo-area']),
-    perfilDocumento: 'usp-ifsc',
-    destaques: 'todos',
-    blocos: [],
-    numeros: () => new Map(),
-  });
-  assert.match(html, /aria-pressed="true">Ocultar realce adicional/);
-  assert.match(html, /data-grupo="catalogo-area" open>/);
-});
-
-test('htmlDosPretextuais: UNIP monta os grupos próprios e abre o primeiro sozinho', () => {
-  const bloco = { id: 'p1', tipo: 'pretextuais-unip', dados: {} };
-  const html = htmlDosPretextuais(bloco, {
-    abertos: new Set(),
-    perfilDocumento: 'tcc-unip',
-    destaques: undefined,
-    blocos: [],
-    numeros: () => new Map(),
-  });
-  assert.match(html, /data-grupo="unip-curso" open>/);
-  assert.match(html, /data-grupo="unip-orientacao"/);
-  assert.match(html, /data-grupo="unip-ficha"/);
-  assert.match(html, /data-grupo="unip-pre-textuais"/);
-  assert.match(html, /data-grupo="unip-listas"/);
-  assert.match(html, /data-grupo="unip-pos-textuais"/);
-  assert.match(html, /data-unip-curso-select/);
-});
-
-test('htmlDosPretextuais: UNIFESP e ITA têm blocos próprios', () => {
-  const unifesp = htmlDosPretextuais({
-    id: 'p1', tipo: 'pretextuais-unifesp', dados: {},
-  }, {
-    abertos: new Set(),
-    perfilDocumento: 'tese-unifesp',
-    destaques: undefined,
-    blocos: [],
-    numeros: () => new Map(),
-  });
-  assert.match(unifesp, /data-grupo="unifesp-pre-textuais" open>/);
-  assert.match(unifesp, /data-grupo="unifesp-listas"/);
-  assert.match(unifesp, /data-grupo="unifesp-ia"/);
-  assert.match(unifesp, /data-key="temDeclaracaoIA" checked/);
-
-  const ita = htmlDosPretextuais({
-    id: 'p1', tipo: 'pretextuais-ita', dados: {},
-  }, {
-    abertos: new Set(),
-    perfilDocumento: 'tg-ita',
-    destaques: undefined,
-    blocos: [],
-    numeros: () => new Map(),
-  });
-  assert.match(ita, /data-pretextual-curso/);
-  assert.match(ita, /data-adicionar-pos-textual="apendice"/);
+  assert.ok(!html.includes('pm-mapa'));
+  assert.equal(chamadas, 0);
 });
 
 test('htmlDosPretextuais: o ITA monta o mapa das páginas, na ordem real', () => {
@@ -196,20 +171,4 @@ test('htmlDosPretextuais: coorientador só mostra os controles quando ligado', (
   });
   assert.doesNotMatch(montar({ temCoorientador: false }), /coorientadorGenero/);
   assert.match(montar({ temCoorientador: true }), /coorientadorGenero/);
-});
-
-test('htmlDosPretextuais: numeros só é chamado quando o bloco é o ITA', () => {
-  let chamadas = 0;
-  const numeros = () => { chamadas += 1; return new Map(); };
-  const base = {
-    abertos: new Set(), destaques: undefined, blocos: [], numeros,
-  };
-  htmlDosPretextuais({ id: 'p1', tipo: 'pretextuais-usp-ifsc', dados: {} }, {
-    ...base, perfilDocumento: 'usp-ifsc',
-  });
-  assert.equal(chamadas, 0);
-  htmlDosPretextuais({ id: 'p1', tipo: 'pretextuais-ita', dados: {} }, {
-    ...base, perfilDocumento: 'tg-ita',
-  });
-  assert.equal(chamadas, 1);
 });
