@@ -10,6 +10,11 @@ import { TITULACOES_ORIENTADOR } from '../perfis/orientacao-ita.mts';
 import { esc } from '../esc.ts';
 import { TIPO_BLOCO } from '../constants.ts';
 import { podeGerarAbstract } from '../perfis/traducao-resumo.mts';
+import { analisarResumos } from '../analise/resumo.mts';
+import {
+  revisarSiglas, siglasARevisar, conflitosPendentes,
+  type DadosSiglas, type DadosSimbolos,
+} from '../analise/siglas-revisao.mts';
 import {
   temCoorientadorAtivo, paginaOpcionalAtiva,
   LISTAS_OPCIONAIS_ITA, listaOpcionalAtiva, entradasListasIta, PAGINAS_POS_TEXTUAIS_ITA,
@@ -136,9 +141,11 @@ export interface ContextoDosPretextuais {
 export function htmlDosPretextuais(
   b: BlocoInspetor, contexto: ContextoDosPretextuais,
 ): string {
-  const { abertos, perfilDocumento, blocos, numeros } = contexto;
+  const { abertos, perfilDocumento } = contexto;
   const destacado = contexto.destaques === 'todos';
-  let html = `<div class="campo pretextual-destaques"><button type="button" class="pretextual-destaque-toggle" data-pretextual-destacar aria-pressed="${destacado}">${destacado ? 'Ocultar realce adicional' : 'Realçar campos editáveis'}</button>`
+  const ehItaPretextual = b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA && ['tg-ita', 'tese-ita'].includes(perfilDocumento);
+  // No ITA, "Realçar" e "Remover" vão para o rodapé do mapa das páginas.
+  let html = ehItaPretextual ? '' : `<div class="campo pretextual-destaques"><button type="button" class="pretextual-destaque-toggle" data-pretextual-destacar aria-pressed="${destacado}">${destacado ? 'Ocultar realce adicional' : 'Realçar campos editáveis'}</button>`
     + '<button type="button" class="pretextual-destaque-toggle" data-pretextual-remover>Remover páginas pré-textuais</button></div>';
   // Seletor dos campos que têm CATÁLOGO OFICIAL (curso, programa, área,
   // opção, unidade) — vale para TODO template com lista em
@@ -257,112 +264,172 @@ export function htmlDosPretextuais(
       + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temDeclaracaoIA"${b.dados.temDeclaracaoIA !== false ? ' checked' : ''}> <span>Incluir a folha de declaração</span></label>`
       + '</div></details>';
   }
-  if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA
-    && ['tg-ita', 'tese-ita'].includes(perfilDocumento)) {
-    // Os grupos dobráveis usam o mesmo .grupo-campos da figura; o id entra
-    // em `abertos` no toggle e sobrevive ao redesenho. Se nenhum grupo do
-    // bloco estiver aberto, o primeiro abre — regra do agruparEmSecoes.
-    const idsPretextual = ['pretextual-conteudo', 'pretextual-orientacao', 'pretextual-paginas', 'pretextual-traducao'];
-    const grupoPretextual = (id: string, nome: string, corpo: string) => {
-      const aberta = abertos.has(id)
-        || (id === idsPretextual[0] && !idsPretextual.some((g) => abertos.has(g)));
-      return `<details class="grupo-campos" data-grupo="${id}"${aberta ? ' open' : ''}>`
-        + `<summary>${nome}</summary><div class="grupo-corpo">${corpo}</div></details>`;
-    };
-
-    const catalogoIta = catalogoDeCurso('tg-ita', 'curso');
-    const itensIta: readonly string[] = catalogoIta?.itens ?? [];
-    const cursoAtual = String(b.dados.curso || '').trim();
-    const cursoConhecido = itensIta.includes(cursoAtual);
-    const opcoesCurso = itensIta.map((c) => (
-      `<option value="${esc(c)}" title="${esc(c)}"${c === cursoAtual ? ' selected' : ''}>${esc(especializacaoDoCurso(c))}</option>`
-    )).join('');
-    const opcaoPersonalizada = (!cursoConhecido && cursoAtual)
-      ? `<option value="${esc(cursoAtual)}" data-custom="true" selected>Personalizado: ${esc(cursoAtual)}</option>`
-      : '';
-    const opcaoVazia = `<option value=""${!cursoAtual ? ' selected' : ''}>— Selecione um curso do ITA —</option>`;
-    html += grupoPretextual('pretextual-conteudo', 'Conteúdo',
-      '<div class="campo pretextual-curso-seletor">'
-      + '<label for="pretextual-curso-select">Curso de Graduação</label>'
-      + `<select id="pretextual-curso-select" class="campo" data-key="curso" data-pretextual-curso>`
-      + `${opcaoVazia}${opcoesCurso}${opcaoPersonalizada}`
-      + '</select>'
-      + '</div>');
-
-    const temCoorientador = temCoorientadorAtivo(b.dados);
-    const temDedicatoria = paginaOpcionalAtiva(b.dados, 'dedicatoria');
-    const temAgradecimentos = paginaOpcionalAtiva(b.dados, 'agradecimentos');
-    const temEpigrafe = paginaOpcionalAtiva(b.dados, 'epigrafe');
-    // Direto, e não `paginaOpcionalAtiva`: a errata nasce desligada.
-    const temErrata = b.dados.temErrata === true;
-
-    html += grupoPretextual('pretextual-orientacao', 'Orientação',
-      controlesOrientador(b.dados, 'orientador')
-      + '<div class="campo pretextual-coorientador-campo">'
-      + '<label class="rotulo-checkbox">'
-      + `<input type="checkbox" data-key="temCoorientador"${temCoorientador ? ' checked' : ''}>`
-      + ' <span>Incluir coorientador(a)</span>'
-      + '</label></div>'
-      + (temCoorientador ? controlesOrientador(b.dados, 'coorientador') : ''));
-
-    const listas = entradasListasIta({ blocks: blocos, dados: b.dados, numeros: numeros() });
-    let opcoesPaginas = '<div class="campo pretextual-paginas-opcionais">'
-      + '<label>Páginas Opcionais</label>'
-      + '<div class="opcoes-coluna" style="display:flex;flex-direction:column;gap:2px;margin:6px 0;">'
-      + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temDedicatoria"${temDedicatoria ? ' checked' : ''}> <span>Dedicatória</span></label>`
-      + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temAgradecimentos"${temAgradecimentos ? ' checked' : ''}> <span>Agradecimentos</span></label>`
-      + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temEpigrafe"${temEpigrafe ? ' checked' : ''}> <span>Epígrafe</span></label>`
-      + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temErrata"${temErrata ? ' checked' : ''}> <span>Errata</span></label>`
-      + '</div></div>'
-      + '<div class="campo pretextual-listas-opcionais"><label>Listas opcionais</label>';
-    for (const lista of LISTAS_OPCIONAIS_ITA) {
-      const prop = `tem${lista.chave[0].toUpperCase()}${lista.chave.slice(1)}`;
-      const ativa = listaOpcionalAtiva(b.dados, lista.chave, listas[lista.chave]);
-      opcoesPaginas += `<label class="rotulo-checkbox"><input type="checkbox" data-key="${prop}"${ativa ? ' checked' : ''}> <span>${esc(lista.titulo)}</span></label>`;
-    }
-    opcoesPaginas += '<div class="pretextual-ajustes-listas">'
-      + '<label for="pretextual-largura-simbolos">Largura da coluna de símbolos (mm)</label>'
-      + `<input id="pretextual-largura-simbolos" type="number" min="8" max="50" step="0.5" data-key="larguraColunaSimbolosMm" value="${esc(b.dados.larguraColunaSimbolosMm ?? 12.5)}">`
-      + '<label for="pretextual-fonte-siglas">Tamanho do texto de abreviaturas e siglas (pt)</label>'
-      + `<input id="pretextual-fonte-siglas" type="number" min="8" max="20" step="0.5" data-key="tamanhoFonteSiglasPt" value="${esc(b.dados.tamanhoFonteSiglasPt ?? 12)}">`
-      + '</div>';
-    opcoesPaginas += '</div>';
-    opcoesPaginas += '<div class="campo pretextual-pos-textuais"><label>Páginas pós-textuais</label>'
-      + '<div class="opcoes-coluna" style="display:flex;flex-direction:column;gap:2px;margin:6px 0;">';
-    for (const pagina of PAGINAS_POS_TEXTUAIS_ITA) {
-      const prop = `tem${pagina.chave[0].toUpperCase()}${pagina.chave.slice(1)}`;
-      const ativa = b.dados[prop] === true;
-      opcoesPaginas += `<label class="rotulo-checkbox"><input type="checkbox" data-key="${prop}"${ativa ? ' checked' : ''}> <span>${esc(pagina.titulo)}</span></label>`;
-    }
-    // As MESMAS ações do bloco da UNIP: o primeiro apêndice/anexo liga o
-    // elemento A (que mora neste bloco, editável na própria folha); do
-    // segundo em diante nasce um capítulo com `_posTextual` e a letra
-    // seguinte (ver `app/colaboracao.ts`).
-    opcoesPaginas += '</div>'
-      + '<div class="unip-acoes-pos-textuais"><button type="button" data-adicionar-pos-textual="apendice">+ Adicionar apêndice</button>'
-      + '<button type="button" data-adicionar-pos-textual="anexo">+ Adicionar anexo</button></div>';
-    // A Folha de Registro é a última folha do TG: obrigatória na versão
-    // FINAL, mas nasce DESLIGADA, como as demais pós-textuais opcionais —
-    // um trabalho em rascunho não precisa dela. Campo ausente vale
-    // desligado, o mesmo que `folhaRegistroAtiva` responde.
-    const registroAtivo = b.dados.temFolhaRegistro === true;
-    opcoesPaginas += '<label class="rotulo-checkbox"><input type="checkbox" data-key="temFolhaRegistro"'
-      + `${registroAtivo ? ' checked' : ''}> <span>Folha de Registro do Documento</span></label>`;
-    opcoesPaginas += '</div>'
-      + '<div class="campo" style="margin-top:8px">'
-      + `<label class="rotulo-checkbox"><input type="checkbox" data-key="frenteVerso"${b.dados.frenteVerso === true ? ' checked' : ''}> <span>Frente e verso (anverso)</span></label>`
-      + '<p class="ajuda">Marque para imprimir frente e verso: cada elemento pré-textual e cada seção '
-      + 'primária passa a começar no anverso, com a folha em branco que faltar.</p></div>'
-      + '</div>';
-    html += grupoPretextual('pretextual-paginas', 'Páginas e listas', opcoesPaginas);
-
-    const elegivel = podeGerarAbstract({ ...b.dados });
-    html += grupoPretextual('pretextual-traducao', 'Tradução automática',
-      '<div class="campo traducao-resumo">'
-      + `<button type="button" data-gerar-abstract${elegivel ? '' : ' disabled'}>Traduzir Resumo e Palavras-chave</button>`
-      + `<p class="ajuda" data-traducao-status aria-live="polite">${elegivel
-        ? 'Traduz os campos preenchidos e atualiza Abstract e Keywords. A tradução roda neste navegador; na primeira vez, o modelo será baixado e guardado em cache.'
-        : 'Preencha o Resumo ou as Palavras-chave para habilitar a tradução.'}</p></div>`);
+  if (ehItaPretextual) {
+    html += htmlMapaDasPaginasIta(b, contexto);
   }
+  return html;
+}
+
+const ICONE_CADEADO = '<svg class="pm-cadeado" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5 7V5a3 3 0 1 1 6 0v2h.5A1.5 1.5 0 0 1 13 8.5v5a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 13.5v-5A1.5 1.5 0 0 1 4.5 7H5Zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2Z"/></svg>';
+
+/** Uma linha do mapa: miniatura, nome (com selo/legenda) e, à direita, cadeado ou interruptor. */
+function linhaDePagina(opcoes: {
+  id: string; nome: string; extra?: string; legenda?: string;
+  chave?: string; ligada?: boolean; subtela?: string;
+}): string {
+  const { id, nome, extra = '', legenda = '', chave, ligada = true, subtela } = opcoes;
+  const fim = chave
+    ? `<label class="pm-sw" title="${esc(nome)}"><input type="checkbox" data-key="${chave}"${ligada ? ' checked' : ''} aria-label="Incluir ${esc(nome)}"><span></span></label>`
+    : `<span class="pm-trava" title="Obrigatória">${ICONE_CADEADO}</span>`;
+  return `<div class="pm-pagina${ligada ? '' : ' pm-desligada'}" data-pagina="${esc(id)}">`
+    // Página com tela própria (siglas, símbolos): a miniatura vira o botão de abrir, em azul.
+    + (subtela && ligada
+      ? `<button type="button" class="pm-mini pm-mini-abrir" data-abrir-subtela="${esc(subtela)}" title="Abrir ${esc(nome)}" aria-label="Abrir ${esc(nome)}"></button>`
+      : '<span class="pm-mini" aria-hidden="true"></span>')
+    + `<span class="pm-nome">${esc(nome)}${extra}${legenda ? `<span class="pm-legenda">${legenda}</span>` : ''}</span>`
+    + `${fim}</div>`;
+}
+
+const selo = (tom: 'ok' | 'aviso', texto: string): string => `<span class="pm-selo pm-selo-${tom}">${esc(texto)}</span>`;
+const chaveTem = (chave: string): string => `tem${chave[0].toUpperCase()}${chave.slice(1)}`;
+const linhaProp = (rotulo: string, valor: string, extra = ''): string => (
+  `<div class="pm-chave">${esc(rotulo)}</div><div class="pm-valor${extra}">${valor}</div>`
+);
+
+/**
+ * Orientação do mapa ITA: UM menu, no mesmo padrão do Curso. Titulação e gênero
+ * juntos, agrupados ("Orientador": Prof. Dr.… / "Orientadora": Profa. Dra.…).
+ * O valor é "titulacao|genero"; `data-genero-key` diz ao inspetor que grava os dois.
+ */
+function menuDeOrientacao(dados: DadosInspetor, pessoa: 'orientador' | 'coorientador'): string {
+  const co = pessoa === 'coorientador';
+  const generoKey = co ? 'coorientadorGenero' : 'orientadorGenero';
+  const titulacaoKey = co ? 'coorientadorTitulacao' : 'orientadorTitulacao';
+  const generoAtual = dados[generoKey] === 'feminino' ? 'feminino' : 'masculino';
+  const titulacaoAtual = String(dados[titulacaoKey] || '');
+  const nome = co ? 'Coorientador' : 'Orientador';
+  const grupo = (genero: 'masculino' | 'feminino'): string => {
+    const fem = genero === 'feminino';
+    const opcoes = TITULACOES_ORIENTADOR.map((t) => {
+      const forma = (fem ? t.feminino : t.masculino) || 'Sem título';
+      const sel = t.valor === titulacaoAtual && genero === generoAtual ? ' selected' : '';
+      return `<option value="${esc(t.valor)}|${genero}"${sel}>${esc(forma)}</option>`;
+    }).join('');
+    return `<optgroup label="${fem ? `${nome}a` : nome}">${opcoes}</optgroup>`;
+  };
+  return `<select id="${titulacaoKey}" data-key="${titulacaoKey}" data-genero-key="${generoKey}" aria-label="${nome}(a): titulação">`
+    + grupo('masculino') + grupo('feminino') + '</select>';
+}
+
+/** O inspetor do TG/Tese ITA no formato "Mapa das páginas": propriedades + a lista das folhas na ordem de impressão. */
+function htmlMapaDasPaginasIta(b: BlocoInspetor, contexto: ContextoDosPretextuais): string {
+  const { blocos, numeros, destaques } = contexto;
+  const destacado = destaques === 'todos';
+
+  const catalogoIta = catalogoDeCurso('tg-ita', 'curso');
+  const itensIta: readonly string[] = catalogoIta?.itens ?? [];
+  const cursoAtual = String(b.dados.curso || '').trim();
+  const opcoesCurso = itensIta.map((c) => (
+    `<option value="${esc(c)}" title="${esc(c)}"${c === cursoAtual ? ' selected' : ''}>${esc(especializacaoDoCurso(c))}</option>`
+  )).join('');
+  const opcaoPersonalizada = (!itensIta.includes(cursoAtual) && cursoAtual)
+    ? `<option value="${esc(cursoAtual)}" data-custom="true" title="Digitado na folha" selected>${esc(cursoAtual)}</option>`
+    : '';
+  const opcaoVazia = `<option value=""${!cursoAtual ? ' selected' : ''}>— Selecione um curso do ITA —</option>`;
+
+  const temCoorientador = temCoorientadorAtivo(b.dados);
+  const interruptor = (chave: string, ligado: boolean, rotulo: string): string => (
+    `<label class="pm-sw"><input type="checkbox" data-key="${chave}"${ligado ? ' checked' : ''} aria-label="${esc(rotulo)}"><span></span></label>`
+  );
+
+  let html = '<div class="pm-mapa">'
+    + '<div class="pm-props">'
+    + linhaProp('Curso',
+      '<select id="pretextual-curso-select" data-key="curso" data-pretextual-curso aria-label="Curso de graduação">'
+      + `${opcaoVazia}${opcoesCurso}${opcaoPersonalizada}</select>`)
+    + linhaProp('Orientação', menuDeOrientacao(b.dados, 'orientador'))
+    + linhaProp('Coorientação',
+      (temCoorientador ? menuDeOrientacao(b.dados, 'coorientador') : '<span class="pm-estado">Nenhuma</span>')
+      + interruptor('temCoorientador', temCoorientador, 'Incluir coorientador(a)'))
+    + linhaProp('Impressão',
+      `<span class="pm-estado" title="Cada elemento pré-textual e cada seção primária passa a começar no anverso, com a folha em branco que faltar.">Frente e verso</span>${interruptor('frenteVerso', b.dados.frenteVerso === true, 'Frente e verso (anverso)')}`)
+    + '</div>';
+
+  // ---- Páginas, na ordem em que saem (a de `gerarPaginasPretextuaisIta`) ----
+  const listas = entradasListasIta({ blocks: blocos, dados: b.dados, numeros: numeros() });
+  const ligadaDaLista = (chave: string): boolean => listaOpcionalAtiva(b.dados, chave, listas[chave]);
+  const resumos = analisarResumos([b]);
+  const seloResumo = (idioma: 'resumo' | 'abstract'): string => {
+    const r = resumos.find((x) => x.idioma === idioma);
+    if (!r) return '';
+    return ` ${selo(r.status === 'dentro' ? 'ok' : 'aviso', r.status === 'vazio' ? 'vazio' : `${r.palavras} palavras`)}`;
+  };
+  const elegivel = podeGerarAbstract({ ...b.dados });
+  const traducao = '<span class="pm-traducao">'
+    + `<button type="button" class="pm-link" data-gerar-abstract${elegivel ? '' : ' disabled'}>Traduzir do resumo</button>`
+    + `<span class="pm-traducao-status" data-traducao-status aria-live="polite">${elegivel
+      ? 'Traduz Resumo e Palavras-chave neste navegador; na primeira vez, o modelo será baixado.'
+      : 'Preencha o Resumo ou as Palavras-chave para habilitar a tradução.'}</span></span>`;
+  const nSiglas = siglasARevisar(revisarSiglas(blocos, b.dados as DadosSiglas)).length;
+  const nSimbolos = conflitosPendentes(blocos, b.dados as DadosSimbolos).length;
+  // O selo de pendências também abre a tela (alvo maior que a miniatura).
+  const seloAbrir = (qual: 'siglas' | 'simbolos', texto: string): string => (
+    ` <button type="button" class="pm-selo pm-selo-aviso pm-selo-abrir" data-abrir-subtela="${qual}">${esc(texto)}</button>`
+  );
+
+  const paginas: string[] = [
+    linhaDePagina({ id: 'capa', nome: 'Capa' }),
+    linhaDePagina({ id: 'rosto', nome: 'Folha de rosto' }),
+    linhaDePagina({ id: 'ficha', nome: 'Ficha catalográfica' }),
+    linhaDePagina({ id: 'aprovacao', nome: 'Folha de aprovação' }),
+    linhaDePagina({ id: 'dedicatoria', nome: 'Dedicatória', chave: 'temDedicatoria', ligada: paginaOpcionalAtiva(b.dados, 'dedicatoria') }),
+    linhaDePagina({ id: 'agradecimentos', nome: 'Agradecimentos', chave: 'temAgradecimentos', ligada: paginaOpcionalAtiva(b.dados, 'agradecimentos') }),
+    linhaDePagina({ id: 'epigrafe', nome: 'Epígrafe', chave: 'temEpigrafe', ligada: paginaOpcionalAtiva(b.dados, 'epigrafe') }),
+    linhaDePagina({ id: 'resumo', nome: 'Resumo', extra: seloResumo('resumo') }),
+    linhaDePagina({ id: 'abstract', nome: 'Abstract', extra: seloResumo('abstract'), legenda: traducao }),
+  ];
+  for (const lista of LISTAS_OPCIONAIS_ITA) {
+    const ligada = ligadaDaLista(lista.chave);
+    let extra = '';
+    let subtela: 'siglas' | 'simbolos' | undefined;
+    if (lista.chave === 'listaSiglas') {
+      subtela = 'siglas';
+      if (ligada && nSiglas > 0) extra = seloAbrir('siglas', `${nSiglas} a revisar`);
+    } else if (lista.chave === 'listaSimbolos') {
+      subtela = 'simbolos';
+      if (ligada && nSimbolos > 0) extra = seloAbrir('simbolos', `${nSimbolos} a confirmar`);
+    }
+    paginas.push(linhaDePagina({
+      id: lista.id, nome: lista.titulo, extra, chave: chaveTem(lista.chave), ligada, subtela,
+    }));
+  }
+  paginas.push(linhaDePagina({ id: 'sumario', nome: 'Sumário' }));
+  // Errata: o ÚLTIMO elemento pré-textual do ITA (Tabela 3.1 do modelo), depois do Sumário.
+  paginas.push(linhaDePagina({ id: 'errata', nome: 'Errata', chave: 'temErrata', ligada: b.dados.temErrata === true }));
+
+  html += '<div class="pm-grupo">Páginas, na ordem em que saem</div>'
+    + `<div class="pm-paginas">${paginas.join('')}</div>`;
+
+  // ---- Depois do texto ----
+  // O 1º apêndice/anexo liga o elemento A (neste bloco); do 2º em diante nasce um
+  // capítulo com `_posTextual` e a letra seguinte (ver `app/colaboracao.ts`).
+  const pos = PAGINAS_POS_TEXTUAIS_ITA.map((pagina) => linhaDePagina({
+    id: pagina.chave, nome: pagina.titulo, chave: chaveTem(pagina.chave), ligada: b.dados[chaveTem(pagina.chave)] === true,
+  }));
+  // A Folha de Registro nasce DESLIGADA: obrigatória só na versão final.
+  pos.push(linhaDePagina({
+    id: 'registro', nome: 'Folha de registro', legenda: 'obrigatória na versão final',
+    chave: 'temFolhaRegistro', ligada: b.dados.temFolhaRegistro === true,
+  }));
+  html += '<div class="pm-grupo">Depois do texto'
+    + '<span class="pm-grupo-acoes"><button type="button" class="pm-link" data-adicionar-pos-textual="apendice">+ Apêndice</button>'
+    + '<button type="button" class="pm-link" data-adicionar-pos-textual="anexo">+ Anexo</button></span></div>'
+    + `<div class="pm-paginas">${pos.join('')}</div>`;
+
+  // ---- Rodapé discreto ----
+  html += '<div class="pm-rodape">'
+    + `<button type="button" class="pm-link" data-pretextual-destacar aria-pressed="${destacado}">${destacado ? 'Ocultar realce adicional' : 'Realçar campos editáveis'}</button>`
+    + '<button type="button" class="pm-link pm-perigo" data-pretextual-remover>Remover páginas pré-textuais</button>'
+    + '</div></div>';
   return html;
 }

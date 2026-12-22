@@ -99,6 +99,8 @@ export function htmlResumoDoCapitulo(b: BlocoAnalise, blocos: readonly BlocoAnal
 /** Métricas do bloco pré-textual: faixa do Resumo/Abstract, siglas e símbolos. */
 export function htmlMetricasPretextual(b: BlocoAnalise, blocos: readonly BlocoAnalise[]): string {
   if (!ehPretextual(b)) return '';
+  // TG ITA: resumo, siglas e símbolos moram no mapa de páginas e nas subtelas do inspetor.
+  if (b.tipo === 'pretextuais-ita') return '';
   const partes: string[] = [];
   for (const r of analisarResumos([b])) {
     partes.push(`<p class="metrica-resumo" data-status="${r.status}">${esc(r.mensagem)}</p>`);

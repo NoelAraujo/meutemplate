@@ -69,6 +69,7 @@ import {
 export { htmlDoCatalogoDeCursos, opcoesDoCatalogo } from './inspetor-pretextuais.mts';
 import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSintaxe } from './inspetor-stats.mts';
 import { htmlRedacaoMetricas, ligarRedacaoMetricas } from './redacao-metricas.ts';
+import { criarSubtelas } from './inspetor-siglas.ts';
 import { criarCartaoDeImagem } from './inspetor-imagem.ts';
 import { htmlDasLacunas, removerLacuna, trocarLacuna } from './inspetor-lacunas.mts';
 import { acaoDoEvento, aoMudarEquacao } from './figura-controles.mts';
@@ -200,6 +201,8 @@ export function criarInspetor({
   aoMudarEstrutura = () => {},
 }: OpcoesInspetor): { desenhar: () => void } {
   let versaoImagem = 0;
+  // Subtelas de siglas/símbolos (pré-textual ITA): atreladas ao id do bloco.
+  const subtelas = criarSubtelas({ elInspetor, paginas, redesenhar });
   const cartaoDeImagem = criarCartaoDeImagem({
     elInspetor,
     baseURI: () => document.baseURI,
@@ -375,6 +378,8 @@ export function criarInspetor({
       elInspetor.innerHTML = '<p class="vazio">Clique num bloco da lista (ou numa folha) para editar.</p>';
       return;
     }
+    const subtela = subtelas.html(b as never);
+    if (subtela !== null) { elInspetor.innerHTML = subtela; return; }
     if (b.dados.posLatex && paginas.querySelector(`[data-gerado-latex][data-id="${CSS.escape(b.id)}"]`)) {
       elInspetor.innerHTML = '<p class="vazio">Este conteúdo foi gerado pelo LaTeX. Para refazer a página, compile o arquivo de origem em um editor externo.</p>';
       return;
@@ -493,6 +498,17 @@ export function criarInspetor({
     const input = campo instanceof HTMLInputElement ? campo : null;
     const chave = campo.dataset.key;
     if (!chave) return;
+    // Menu que grava DOIS campos (titulação + gênero da orientação): valor "titulacao|genero".
+    const generoKey = campo.dataset.generoKey;
+    if (generoKey) {
+      const [titulacao = '', genero = 'masculino'] = campo.value.split('|');
+      estado.checkpoint();
+      estado.updateDados(b.id, chave, titulacao);
+      estado.updateDados(b.id, generoKey, genero);
+      estado.salvar();
+      redesenhar({ inspetor: true });
+      return;
+    }
     const faixaPareada = campo.closest<HTMLElement>('[data-faixa-pareada]');
     if (faixaPareada && input) {
       for (const par of faixaPareada.querySelectorAll<HTMLInputElement>('input[data-key]')) {
@@ -671,7 +687,9 @@ export function criarInspetor({
             selectCurso.appendChild(optCustom);
           }
           optCustom.value = valorAtual;
-          optCustom.textContent = `Personalizado: ${valorAtual}`;
+          // No mapa ITA o curso digitado na folha aparece como está, sem prefixo.
+          optCustom.textContent = valorAtual;
+          optCustom.title = 'Digitado na folha';
           selectCurso.value = valorAtual;
         } else if (opt) {
           selectCurso.value = valorAtual;

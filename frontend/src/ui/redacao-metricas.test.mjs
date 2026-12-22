@@ -45,6 +45,7 @@ test('lista de siglas: gera, pede confirmação sobre texto manual e preserva de
   assert.equal(r.ok, true);
   assert.equal(blocks[0].dados.siglas, 'OMS — Organização Mundial da Saúde\nONU — Org. das Nações Unidas');
   assert.equal(blocks[0].dados.temSiglas, true);
-  assert.match(htmlMetricasPretextual(blocks[0], blocks), /sem definição.*ONU/);
+  assert.equal(htmlMetricasPretextual(blocks[0], blocks), '');
+  assert.match(htmlMetricasPretextual({ ...blocks[0], tipo: 'pretextuais-abnt' }, blocks), /sem definição.*ONU/);
   assert.match(htmlResumoDoCapitulo(blocks[1], blocks), /palavras/);
 });

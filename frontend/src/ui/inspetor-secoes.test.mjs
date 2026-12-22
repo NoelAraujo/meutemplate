@@ -153,12 +153,49 @@ test('htmlDosPretextuais: UNIFESP e ITA têm blocos próprios', () => {
     blocos: [],
     numeros: () => new Map(),
   });
-  assert.match(ita, /data-grupo="pretextual-conteudo" open>/);
-  assert.match(ita, /data-grupo="pretextual-orientacao"/);
-  assert.match(ita, /data-grupo="pretextual-paginas"/);
-  assert.match(ita, /data-grupo="pretextual-traducao"/);
   assert.match(ita, /data-pretextual-curso/);
   assert.match(ita, /data-adicionar-pos-textual="apendice"/);
+});
+
+test('htmlDosPretextuais: o ITA monta o mapa das páginas, na ordem real', () => {
+  const ita = htmlDosPretextuais({
+    id: 'p1', tipo: 'pretextuais-ita', dados: {
+      temErrata: true, temFolhaRegistro: true, temListaSiglas: true, temListaSimbolos: true,
+    },
+  }, {
+    abertos: new Set(), perfilDocumento: 'tg-ita', destaques: undefined, blocos: [], numeros: () => new Map(),
+  });
+  for (const chave of ['curso', 'orientadorTitulacao', 'temCoorientador', 'frenteVerso',
+    'temDedicatoria', 'temAgradecimentos', 'temEpigrafe', 'temErrata', 'temListaFiguras', 'temListaTabelas',
+    'temListaSiglas', 'temListaSimbolos', 'temApendice', 'temAnexo', 'temGlossario', 'temFolhaRegistro']) {
+    assert.match(ita, new RegExp(`data-key="${chave}"`), chave);
+  }
+  // Titulação e gênero no MESMO menu (padrão do Curso): o gênero vai em data-genero-key.
+  assert.match(ita, /data-key="orientadorTitulacao" data-genero-key="orientadorGenero"/);
+  assert.match(ita, /<optgroup label="Orientadora">/);
+  const ordem = [...ita.matchAll(/data-pagina="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ordem, ['capa', 'rosto', 'ficha', 'aprovacao', 'dedicatoria', 'agradecimentos', 'epigrafe',
+    'resumo', 'abstract', 'lista-figuras', 'lista-tabelas', 'lista-siglas', 'lista-simbolos', 'sumario', 'errata',
+    'apendice', 'anexo', 'glossario', 'registro']);
+  assert.match(ita, /data-abrir-subtela="siglas"/);
+  assert.match(ita, /data-abrir-subtela="simbolos"/);
+  assert.match(ita, /data-gerar-abstract/);
+  assert.match(ita, /data-traducao-status/);
+  assert.match(ita, /data-adicionar-pos-textual="anexo"/);
+  assert.match(ita, /data-pretextual-destacar/);
+  assert.match(ita, /data-pretextual-remover/);
+  assert.doesNotMatch(ita, /larguraColunaSimbolosMm|tamanhoFonteSiglasPt|Largura da coluna|Tamanho do texto/);
+  assert.doesNotMatch(ita, /text-transform|data-grupo="pretextual-/);
+  // O rodapé vem depois das páginas, não no topo.
+  assert.ok(ita.indexOf('data-pretextual-remover') > ita.indexOf('data-pagina="registro"'));
+});
+
+test('htmlDosPretextuais: coorientador só mostra os controles quando ligado', () => {
+  const montar = (dados) => htmlDosPretextuais({ id: 'p1', tipo: 'pretextuais-ita', dados }, {
+    abertos: new Set(), perfilDocumento: 'tg-ita', destaques: undefined, blocos: [], numeros: () => new Map(),
+  });
+  assert.doesNotMatch(montar({ temCoorientador: false }), /coorientadorGenero/);
+  assert.match(montar({ temCoorientador: true }), /coorientadorGenero/);
 });
 
 test('htmlDosPretextuais: numeros só é chamado quando o bloco é o ITA', () => {

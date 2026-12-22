@@ -26,6 +26,7 @@ import { criarControlesTabela } from '../ui/tabela-controles.ts';
 import { TIPO_BLOCO } from '../constants.ts';
 import { normalizarAutores, adicionarAutor, removerAutor } from '../perfis/pretextuais-ita.mts';
 import { noModoColaborativo } from '../cola/modo.ts';
+import { confirmar } from '../ui/persistencia.mts';
 import { registrarDiagnostico } from '../diagnostico.mts';
 import { criarListasDeBlocos } from '../ui/listas.ts';
 import { criarModosEstrutura } from '../ui/estrutura-modos.mts';
@@ -269,10 +270,18 @@ elInspetor.addEventListener('click', (e) => {
 });
 
 // A lista da Estrutura não mostra o bloco pré-textual: quem o remove é o painel dele.
-elInspetor.addEventListener('click', (e) => {
+elInspetor.addEventListener('click', async (e) => {
   if (!(e.target as HTMLElement).closest('[data-pretextual-remover]') || !st.selecao) return;
   if (noModoColaborativo() && !estado.salaColaborativa?.editavel) return;
-  st.removeBlock(st.selecao);
+  const alvo = st.selecao;
+  // Apaga capa, resumo, listas e o que foi digitado nelas: pede confirmação.
+  const ok = await confirmar({
+    titulo: 'Remover as páginas pré-textuais?',
+    texto: 'Capa, folha de rosto, resumo, listas e tudo o que foi preenchido nelas saem do documento. Dá para desfazer com Ctrl+Z.',
+    botoes: [{ valor: false, rotulo: 'cancelar' }, { valor: true, rotulo: 'remover', principal: true }],
+  });
+  if (!ok || st.selecao !== alvo) return;
+  st.removeBlock(alvo);
   deps.colaboracao.publicarEstruturaColaborativa();
   deps.renderizar({ inspetor: true });
 });
