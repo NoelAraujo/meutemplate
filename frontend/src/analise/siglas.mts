@@ -1,5 +1,5 @@
 // Siglas: detecção, definição na 1ª ocorrência e Lista de Abreviaturas e Siglas.
-import { textoPlano, type BlocoAnalise } from './comum.mts';
+import { capitalizarInicio, textoPlano, type BlocoAnalise } from './comum.mts';
 
 export interface Sigla {
   sigla: string;
@@ -323,6 +323,6 @@ export function gerarListaSiglas(siglas: readonly Sigla[], descricoes: Readonly<
   // "SIGLA — " vazia não serve de lista. As demais aparecem no aviso de siglas sem definição.
   return [...siglas].filter((s) => (descricoes[s.sigla] ?? s.definicao ?? '').trim())
     .sort((a, b) => a.sigla.localeCompare(b.sigla, 'pt-BR'))
-    .map((s) => `${s.sigla} — ${descricoes[s.sigla] ?? s.definicao ?? ''}`.trimEnd())
+    .map((s) => `${s.sigla} — ${descricoes[s.sigla] ?? capitalizarInicio(s.definicao ?? '')}`.trimEnd())
     .join('\n');
 }

@@ -34,6 +34,8 @@ test('os dois erros reais: "SIGLA (detalhado na Seção)" e "por meio da … (SI
   assert.equal(por.PCA.definicao, 'Análise de Componentes Principais');
   assert.equal(por.PCA.semDefinicao, false);
   assert.equal(gerarListaSiglas(s), 'PCA — Análise de Componentes Principais');
+  assert.equal(gerarListaSiglas([{ sigla: 'RNC', definicao: 'rede neural convolucional' }]), 'RNC — Rede neural convolucional');
+  assert.equal(gerarListaSiglas([{ sigla: 'RNC', definicao: 'rede' }], { RNC: 'minha rede' }), 'RNC — minha rede');
 });
 
 test('direções: Expansão (SIGLA), SIGLA (Expansão), vírgula, travessão, dois-pontos, significa', () => {

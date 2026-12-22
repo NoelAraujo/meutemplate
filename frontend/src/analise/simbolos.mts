@@ -1,5 +1,5 @@
 // Mapa de símbolos das equações: 1ª ocorrência e conflitos entre capítulos distantes.
-import type { BlocoAnalise } from './comum.mts';
+import { capitalizarInicio, type BlocoAnalise } from './comum.mts';
 
 export interface Simbolo {
   /** LaTeX do símbolo, ex.: `\alpha`, `R_0`, `k`, `x^2`. */
@@ -42,6 +42,15 @@ const PREPOSICOES = new Set(['de', 'do', 'da', 'dos', 'das', 'em', 'no', 'na', '
 const CONECTIVOS = new Set(['e', 'ou', 'que', 'se', 'mas', 'porém', 'pois', 'onde', 'quando', 'cujo', 'cuja', 'é', 'são', 'foi', 'and', 'or', 'is', 'are', 'that', 'which', 'where', 'não', 'também', 'já']);
 const VERBO = '(?:é|são|denota|denotam|representa|representam|indica|indicam|designa|designam|significa|simboliza|expressa|mede|corresponde(?:m)?(?:\\s+(?:a|ao|à|aos|às))?|refere-se\\s+(?:a|ao|à)|is|are|denotes|represents|indicates|stands\\s+for|refers\\s+to)';
 const INICIO_RUIM = /^(?:calculad|obtid|dad[oa]s?\b|definid|aplicad|usad|utilizad|feit|medid|realizad|escolhid|treinad|igual|iguais|maior|menor|proporcional|apenas|somente|sempre|também|não|muito|bem|então|já|ainda|computed|obtained|given|defined|applied|used|equal|only|always|not)/i;
+const GENERICAS = new Set(['parâmetro', 'parâmetros', 'valor', 'valores', 'variável', 'variáveis', 'constante', 'constantes', 'função', 'funções', 'termo', 'termos', 'fator', 'fatores', 'coeficiente', 'coeficientes', 'número', 'números', 'quantidade', 'quantidades', 'grandeza', 'grandezas', 'parameter', 'value', 'variable', 'constant', 'function', 'term', 'factor', 'coefficient', 'number', 'quantity']);
+// particípios/adjetivos verbais que abrem fragmentos ("reduzidos a duas dimensões…")
+const NAO_PARTICIPIO = new Set(['dados', 'estados', 'resultados', 'lados', 'mercados', 'ruídos', 'sentidos', 'pedidos', 'partidos', 'fluidos', 'sólidos', 'líquidos', 'saídas', 'medidas', 'camadas', 'entradas', 'partidas', 'corridas', 'coordenadas', 'ordenadas', 'abscissas', 'candidatas', 'candidatos', 'unidos', 'vidas', 'idas']);
+const PARTICIPIOS = new Set(['reduzido', 'reduzida', 'corrigido', 'corrigida', 'calculado', 'calculada', 'obtido', 'obtida', 'normalizado', 'normalizada', 'ajustado', 'ajustada', 'estimado', 'estimada', 'treinado', 'treinada', 'gerado', 'gerada', 'projetado', 'projetada', 'amostrado', 'amostrada', 'transformado', 'transformada', 'fixado', 'fixada', 'considerado', 'considerada', 'adotado', 'adotada', 'selecionado', 'selecionada', 'testado', 'testada', 'comparado', 'comparada', 'aplicado', 'aplicada', 'feito', 'feita', 'feitos', 'feitas', 'dito', 'dita', 'ditos', 'ditas', 'escrito', 'escrita', 'escritos', 'escritas', 'aberto', 'aberta', 'abertos', 'abertas', 'visto', 'vista', 'vistos', 'vistas', 'posto', 'posta', 'postos', 'postas', 'exposto', 'exposta', 'expostos', 'expostas']);
+function ehParticipio(p: string): boolean {
+  const l = p.toLowerCase();
+  if (NAO_PARTICIPIO.has(l)) return false;
+  return PARTICIPIOS.has(l) || /^\p{L}{3,}(?:ados|adas|idos|idas)$/u.test(l);
+}
 const ANAFORA = /\b(?:seu|sua|seus|suas|dele|dela|deles|delas|esse|essa|esses|essas|este|esta|estes|estas|isso|isto|aquele|aquela|seguinte|seguintes|abaixo|acima|anterior|its|their|this|these|those|following)\b|\b(?:Seç|Cap[ií]tulo|Figura|Tabela|Equaç|Eq\.|detalhad|descrit[oa]\s+(?:em|na|no))/i;
 const ANTES_RUIM = /(?:^|\s)(?:se|quando|caso|enquanto|porque|pois|que|como|if|when|whether|since)\s*$/i;
 
@@ -76,6 +85,9 @@ function prepararTexto(bruto: string): { texto: string; maths: string[] } {
   return { texto: t, maths };
 }
 
+const VERBOS_COMUNS = new Set(['controla', 'controlam', 'define', 'definem', 'determina', 'determinam', 'depende', 'dependem', 'vale', 'valem', 'indica', 'representa', 'denota', 'mede', 'regula', 'ajusta', 'penaliza', 'pondera', 'assume', 'varia', 'limita', 'fixa', 'especifica', 'caracteriza', 'descreve', 'quantifica', 'is', 'are', 'controls', 'denotes', 'represents', 'determines', 'defines', 'é', 'são', 'foi']);
+function ehVerbo(w: string): boolean { return VERBOS_COMUNS.has(w.toLowerCase()); }
+
 /** Corta a descrição bruta no fim da oração. */
 function cortarOracao(resto: string): { desc: string; porVirgula: boolean; sobra: string } {
   let depth = 0;
@@ -93,6 +105,11 @@ function cortarOracao(resto: string): { desc: string; porVirgula: boolean; sobra
   const corte = new RegExp(`\\s(?:(?:e|ou)\\s+)?${MARCA}\\d+${MARCA}\\s+${VERBO}(?=\\s|$)|\\s[—–]\\s|\\s(?:onde|em\\s+que|sendo|que|cujo|cuja|ou\\s+seja|isto\\s+é|mas|porém|enquanto|dado\\s+que|pois|logo|portanto|então|where|which|so\\s+that)(?=\\s|$)`, 'i');
   const m = corte.exec(desc);
   if (m) { desc = desc.slice(0, m.index); porVirgula = true; }
+  // definição encadeada: "função logística e $\gamma > 0$ controla …" → corta antes do " e $…$"
+  const encad = new RegExp(`\\s(?:e|ou)\\s+${MARCA}\\d+${MARCA}\\s+(\\p{L}+)`, 'gu');
+  for (const e of desc.matchAll(encad)) {
+    if (ehVerbo(e[1])) { desc = desc.slice(0, e.index); porVirgula = true; break; }
+  }
   return { desc: desc.trim(), porVirgula, sobra };
 }
 
@@ -122,6 +139,8 @@ function limparDescricao(bruta: string, simbolo: string, porVirgula: boolean, so
     w = d.split(/\s+/);
   }
   if (PREPOSICOES.has(primeira) || CONECTIVOS.has(primeira) || INICIO_RUIM.test(d)) return null;
+  if (ehParticipio(primeira)) return null;
+  if (w.length === 1 && GENERICAS.has(primeira)) return null;
   const ultima = (w[w.length - 1] ?? '').toLowerCase().replace(/[.,;:]+$/, '');
   if (PREPOSICOES.has(ultima) || CONECTIVOS.has(ultima) || ARTIGOS.has(ultima)) return null;
   if (ANAFORA.test(d)) return null;
@@ -132,6 +151,7 @@ function limparDescricao(bruta: string, simbolo: string, porVirgula: boolean, so
   const mats = [...d.matchAll(RE_MARCA)].map((x) => maths[Number(x[1])] ?? '');
   if (mats.some((c) => /\\(?:text|label|tag|begin|end)\b/.test(c) || c.length > 30)) return null;
   d = d.replace(RE_MARCA, (_m, n: string) => `$${(maths[Number(n)] ?? '').trim()}$`);
+  if ((d.match(/\$/g) ?? []).length % 2) return null;
   return d;
 }
 
@@ -295,11 +315,11 @@ const LIMITE_LISTA = 30;
 export function gerarListaSimbolos(simbolos: readonly Simbolo[], descricoes: Readonly<Record<string, string>> = {}): string {
   const chave = (s: string) => (s.startsWith('\\') ? `\uffff${s}` : s);
   const base = (s: string) => s.replace(/[_^].*$/, '');
-  const com = simbolos.map((s) => ({ s, d: (descricoes[s.simbolo] ?? s.descricao ?? '').trim() })).filter((x) => x.d);
+  const com = simbolos.map((s) => ({ s, manual: descricoes[s.simbolo] !== undefined, d: (descricoes[s.simbolo] ?? s.descricao ?? '').trim() })).filter((x) => x.d);
   const bases = new Set(com.map((x) => x.s.simbolo));
   const relevancia = (x: { s: Simbolo }) => x.s.ocorrencias + 2 * x.s.capitulos.length;
   const escolhidos = com.filter((x) => base(x.s.simbolo) === x.s.simbolo || !bases.has(base(x.s.simbolo)))
     .sort((a, b) => relevancia(b) - relevancia(a)).slice(0, LIMITE_LISTA);
   return escolhidos.sort((a, b) => chave(a.s.simbolo).localeCompare(chave(b.s.simbolo), 'en', { sensitivity: 'variant' }))
-    .map((x) => `$${x.s.simbolo}$ — ${x.d}`).join('\n');
+    .map((x) => `$${x.s.simbolo}$ — ${x.manual ? x.d : capitalizarInicio(x.d)}`).join('\n');
 }

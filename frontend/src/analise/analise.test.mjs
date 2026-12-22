@@ -56,7 +56,7 @@ test('siglas: definida vs. não definida na 1ª ocorrência', () => {
   assert.equal(por.ABNT.primeiraOcorrencia.blocoId, 'p2');
   assert.deepEqual(siglasSemDefinicao(blocos).map((x) => x.sigla).sort(), ['ABNT', 'API']);
   assert.equal(gerarListaSiglas(s, { ABNT: 'Associação Brasileira de Normas Técnicas' }),
-    'ABNT — Associação Brasileira de Normas Técnicas\nAPI — Application Programming Interface\nCNN — convolutional neural network');
+    'ABNT — Associação Brasileira de Normas Técnicas\nAPI — Application Programming Interface\nCNN — Convolutional neural network');
 });
 
 test('siglas: sem significado conhecido ficam fora da lista; palavras comuns e BibTeX não viram sigla', () => {
@@ -99,5 +99,5 @@ test('símbolos: 1ª ocorrência e conflito entre capítulos distantes', () => {
   assert.equal(c[0].simbolo, 'k');
   assert.match(c[0].motivo, /diferentes/);
   const lista = gerarListaSimbolos(m).split('\n');
-  assert.deepEqual(lista, ['$k$ — constante elástica']);
+  assert.deepEqual(lista, ['$k$ — Constante elástica']);
 });
