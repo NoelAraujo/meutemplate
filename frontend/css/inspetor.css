@@ -308,15 +308,17 @@
 /* Botões em forma de link: "Traduzir do resumo", "+ Apêndice", "Realçar…". */
 #inspetor .pm-link {
   border: 0; background: none; padding: 2px 0; font: inherit; font-size: 12px;
-  color: var(--ui-acento-texto, var(--ui-acento)); cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+  color: var(--ui-acento); cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
 }
 #inspetor .pm-link:disabled { color: var(--ui-suave); cursor: not-allowed; text-decoration: none; }
 #inspetor .pm-abrir {
   margin-top: 2px; padding: 2px 8px; font: inherit; font-size: 12px; cursor: pointer;
   border: 1px solid var(--ui-linha-forte); border-radius: 6px; background: var(--ui-painel); color: var(--ui-texto);
 }
-#inspetor .pm-traducao { display: block; margin-top: 1px; }
+#inspetor .pm-traducao { display: inline; margin-left: 6px; }
 #inspetor .pm-traducao-status { display: block; margin: 2px 0 0; font-size: 11px; color: var(--ui-suave); }
+/* Parado, o status fica vazio (a explicação vai no title do link); só aparece durante a tradução. */
+#inspetor .pm-traducao-status:empty { display: none; }
 
 /* Interruptor: o checkbox com data-key continua sendo o controle (o handler genérico lê ele). */
 #inspetor .pm-sw { position: relative; flex: none; width: 30px; height: 18px; display: inline-block; margin: 0; }
