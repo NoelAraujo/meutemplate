@@ -53,6 +53,6 @@ export const pretextuaisUnifesp: DefinicaoBloco = {
   // A UNIFESP não tem classe oficial em LaTeX (a norma 4.1 sai em Word): as
   // folhas são NOSSAS, medidas do CSS do perfil — ver
   // `perfis/pretextuais-unifesp-tex.mts`. É uma APROXIMAÇÃO declarada.
-  toTeX: (b) => texDosPretextuaisUnifesp((b.dados || {}) as DadosPretextuaisUnifesp),
+  toTeX: (b, ctx) => texDosPretextuaisUnifesp((b.dados || {}) as DadosPretextuaisUnifesp, (ctx.documento?.blocks || []) as never),
   resumo: () => 'Capa, folha de rosto, ficha, identificação, aprovação, resumos, listas e sumário',
 };

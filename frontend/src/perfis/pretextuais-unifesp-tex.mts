@@ -9,7 +9,7 @@
 // Imprimir / PDF.
 //
 // As folhas, na ordem da norma 4.1: capa (não conta fólio), folha de rosto,
-// ficha catalográfica, errata (opcional), folha de identificação, folha de
+// ficha catalográfica, errata (se ligada), folha de identificação, folha de
 // aprovação, dedicatória/agradecimentos/declaração de IA/epígrafe (opcionais),
 // resumo ESTRUTURADO, abstract estruturado, listas e sumário.
 //
@@ -19,7 +19,7 @@
 
 import { paraLaTeX } from '../inline.ts';
 import { temCoorientadorAtivo } from './pretextuais-ita.mts';
-import { naturezaDoTrabalho } from './pretextuais-tese-unifesp.mts';
+import { itensDaListaCombinada, listaAbreviaturasAtiva, naturezaDoTrabalho } from './pretextuais-tese-unifesp.mts';
 import {
   autoresDe,
   blocoDireita,
@@ -185,7 +185,18 @@ function resumoEstruturado(dados: DadosPretextuaisUnifesp, ingles: boolean): str
 }
 
 /** Os pré-textuais da UNIFESP em TeX, na ordem da norma 4.1. */
-export function texDosPretextuaisUnifesp(dados: DadosPretextuaisUnifesp = {}): string {
+/** Lista de abreviaturas, siglas e símbolos: viva (texto + inspetor), só leitura. */
+function listaDeAbreviaturas(dados: DadosPretextuaisUnifesp, blocos: readonly unknown[]): string {
+  const itens = itensDaListaCombinada(blocos, dados);
+  if (!listaAbreviaturasAtiva(dados, itens.length)) return '';
+  const linha = ({ codigo, descricao, simbolo }: { codigo: string; descricao: string; simbolo: boolean }): string => (
+    `  \\item[${simbolo ? `$${codigo}$` : paraLaTeX(codigo)}] ${paraLaTeX(descricao)}\n`);
+  return tituloDeFolha('Lista de abreviaturas, siglas e símbolos')
+    + (itens.length ? `\\begin{description}\n${itens.map(linha).join('')}\\end{description}\n` : '')
+    + '\\clearpage\n';
+}
+
+export function texDosPretextuaisUnifesp(dados: DadosPretextuaisUnifesp = {}, blocos: readonly unknown[] = []): string {
   return '% ===== pré-textuais da UNIFESP (folhas nossas, medidas do CSS) =====\n'
     + '% APROXIMACAO DECLARADA: nao existe classe oficial em LaTeX (norma 4.1).\n'
     + capaOuRosto(dados, false)
@@ -201,5 +212,6 @@ export function texDosPretextuaisUnifesp(dados: DadosPretextuaisUnifesp = {}): s
     + resumoEstruturado(dados, true)
     // A ordem da folha: sumário e DEPOIS as listas, cada um em página própria.
     + '\\tableofcontents\n\\clearpage\n'
-    + '\\listoffigures\n\\clearpage\n\\listoftables\n\\clearpage\n';
+    + '\\listoffigures\n\\clearpage\n\\listoftables\n\\clearpage\n'
+    + listaDeAbreviaturas(dados, blocos);
 }

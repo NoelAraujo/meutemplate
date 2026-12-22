@@ -169,3 +169,13 @@ test('o apêndice e o anexo saem numerados em arábico, como a norma da UNIFESP'
   // Desligados, não geram página nenhuma.
   assert.deepEqual(gerarPaginasPosTextuaisUnifesp({ id: 'b', dados: {} }), []);
 });
+
+test('a lista de abreviaturas, siglas e símbolos é viva, só leitura e sem "(opcional)"', () => {
+  const blocks = [{ id: 'p1', tipo: 'paragrafo', dados: { texto: 'A Agência Nacional de Águas (ANA) publicou.' } }];
+  const paginas = gerarPaginasPretextuaisTeseUnifesp({ id: 'b', blocks, dados: { temAbreviaturas: true, temDedicatoria: true, temEpigrafe: true } });
+  const lista = paginas.find((p) => p.id === 'lista-de-abreviaturas');
+  assert.ok(lista);
+  assert.doesNotMatch(lista.paginaEspecial.html, /contenteditable/);
+  const todas = paginas.map((p) => p.paginaEspecial.html).join('');
+  assert.doesNotMatch(todas, /opcional/i);
+});

@@ -23,7 +23,9 @@ import { entradasListasIta, normalizarAutores, temCoorientadorAtivo } from './pr
 import type { BlocoIta, DadosIta, PaginaIta } from './pretextuais-ita.mts';
 import { dividirListaIta } from './pretextuais-ita-listas.mts';
 import type { RenderizarEntrada } from './entrada-de-lista.mts';
-import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, itemSumario as itemSumarioComum, texto } from './pretextuais-comum.mts';
+import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, htmlCodigoLista as htmlCodigoListaComum, itemSumario as itemSumarioComum, texto } from './pretextuais-comum.mts';
+import { listaDeSiglasViva, listaDeSimbolosViva } from '../analise/siglas-revisao.mts';
+import { htmlMatematica } from '../matematica.ts';
 
 export interface OpcoesTeseUnifesp {
   id?: string;
@@ -159,6 +161,34 @@ function declaracaoIA(id: unknown, dados: DadosIta): string {
     + '</div>';
 }
 
+
+export interface ItemDaListaCombinada { codigo: string; descricao: string; simbolo: boolean }
+
+/**
+ * Os itens da "Lista de abreviaturas, siglas e símbolos": as siglas vivas e depois os
+ * símbolos vivos. Sem nenhum item vivo, o texto legado `abreviaturas` ainda é lido.
+ */
+export function itensDaListaCombinada(blocks: readonly unknown[], dados: DadosIta): ItemDaListaCombinada[] {
+  const siglas = listaDeSiglasViva(blocks as never, dados as never).map((s) => ({ codigo: s.sigla, descricao: s.significado, simbolo: false }));
+  const simbolos = listaDeSimbolosViva(blocks as never, dados as never).map((s) => ({ codigo: s.simbolo, descricao: s.descricao, simbolo: true }));
+  const vivos = [...siglas, ...simbolos];
+  if (vivos.length) return vivos;
+  return String(dados.abreviaturas ?? '').split(/\r?\n/u).filter((l) => l.trim()).map((linha) => {
+    const [codigo, ...resto] = linha.split(/\s*[—–]\s*|\s+-\s+/u);
+    return { codigo: codigo.trim(), descricao: resto.join(' — ').trim(), simbolo: false };
+  });
+}
+
+/** A lista combinada sai se o autor liga; sem escolha, quando há algum item. */
+export function listaAbreviaturasAtiva(dados: DadosIta, quantos: number): boolean {
+  return dados.temAbreviaturas === true || (dados.temAbreviaturas == null && quantos > 0);
+}
+
+/** As listas de figuras e de tabelas (norma 4.1.15): ligadas pelo autor, ou automáticas com cinco ou mais. */
+export function listaFigurasTabelasAtiva(dados: DadosIta, chave: 'temListaFiguras' | 'temListaTabelas', quantas: number): boolean {
+  return dados[chave] === true || (dados[chave] == null && quantas >= 5);
+}
+
 /**
  * As folhas pré-textuais da tese, na ordem da norma 4.1.
  *
@@ -285,7 +315,7 @@ export function gerarPaginasPretextuaisTeseUnifesp({
   // --- 4.1.8 a 4.1.11: folhas opcionais e a declaração obrigatória ----------
   if (dados.temDedicatoria === true) {
     paginas.push(pagina('dedicatoria',
-      `<p class="unifesp-dedicatoria">${editavel(id, 'dedicatoria', dados.dedicatoria, 'Dedicatória — opcional', { tag: 'span' })}</p>`,
+      `<p class="unifesp-dedicatoria">${editavel(id, 'dedicatoria', dados.dedicatoria, 'Dedicatória', { tag: 'span' })}</p>`,
       'unifesp-dedicatoria'));
   }
   if (dados.temAgradecimentos === true) {
@@ -303,7 +333,7 @@ export function gerarPaginasPretextuaisTeseUnifesp({
     // "entre aspas, com indicação de autoria, na metade inferior da página e
     // alinhada à direita" (norma 4.1.11).
     paginas.push(pagina('epigrafe',
-      `<div class="unifesp-epigrafe"><blockquote>${editavel(id, 'epigrafe', dados.epigrafe, 'Epígrafe — opcional')}`
+      `<div class="unifesp-epigrafe"><blockquote>${editavel(id, 'epigrafe', dados.epigrafe, 'Epígrafe')}`
       + `<cite>${editavel(id, 'autorEpigrafe', dados.autorEpigrafe, 'Autor da citação', { unica: true })}</cite></blockquote></div>`,
       'unifesp-epigrafe'));
   }
@@ -331,19 +361,18 @@ export function gerarPaginasPretextuaisTeseUnifesp({
   // "Devem ser elaboradas quando houver cinco ou mais figuras ou tabelas"
   // (4.1.15) — daí o `>= 5` no lugar do "tem conteúdo" das outras listas.
   const listas = entradasListasIta({ blocks, dados, numeros, renderizar });
-  const temCinco = (entradas: string[]): boolean => entradas.length >= 5;
-  if (dados.temListaFiguras === true || (dados.temListaFiguras == null && temCinco(listas.listaFiguras))) {
+  if (listaFigurasTabelasAtiva(dados, 'temListaFiguras', listas.listaFiguras.length)) {
     paginas.push(...paginasDeLista('lista-de-figuras', 'Lista de figuras', listas.listaFiguras));
   }
-  if (dados.temListaTabelas === true || (dados.temListaTabelas == null && temCinco(listas.listaTabelas))) {
+  if (listaFigurasTabelasAtiva(dados, 'temListaTabelas', listas.listaTabelas.length)) {
     paginas.push(...paginasDeLista('lista-de-tabelas', 'Lista de tabelas', listas.listaTabelas));
   }
-  const abreviaturas = String(dados.abreviaturas ?? '').split(/\r?\n/u).filter((l) => l.trim())
-    .map((linha) => {
-      const [codigo, ...resto] = linha.split(/\s*[—–]\s*|\s+-\s+/u);
-      return `<li><b>${esc(codigo.trim())}</b><span class="pontilhado"></span><span>${esc(resto.join(' — ').trim())}</span></li>`;
-    });
-  if (dados.temAbreviaturas === true || (dados.temAbreviaturas == null && abreviaturas.length > 0)) {
+  // Siglas e símbolos são VIVOS (do texto + significados do inspetor): lista só leitura na folha.
+  const abreviaturas = itensDaListaCombinada(blocks, dados).map(({ codigo, descricao, simbolo }) => {
+    const cod = simbolo ? htmlCodigoListaComum(`$${codigo}$`, 'simbolos', htmlMatematica) : esc(codigo);
+    return `<li><b>${cod}</b><span class="pontilhado"></span><span>${esc(descricao)}</span></li>`;
+  });
+  if (listaAbreviaturasAtiva(dados, abreviaturas.length)) {
     paginas.push(...paginasDeLista('lista-de-abreviaturas', 'Lista de abreviaturas, siglas e símbolos', abreviaturas));
   }
 
