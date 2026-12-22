@@ -74,6 +74,7 @@ import { criarCartaoDeImagem } from './inspetor-imagem.ts';
 import { htmlDasLacunas, removerLacuna, trocarLacuna } from './inspetor-lacunas.mts';
 import { acaoDoEvento, aoMudarEquacao } from './figura-controles.mts';
 import { criarControleFigura } from './inspetor-figura.mts';
+import { TIPOS_PRETEXTUAIS } from '../perfis/pretextual-do-perfil.mts';
 
 export function sincronizarCatalogos(painel: HTMLElement, perfil: string, bloco: BlocoInspetor, campoMudado: string): void {
   for (const select of painel.querySelectorAll<HTMLSelectElement>('[data-catalogo-campo]')) {
@@ -276,12 +277,15 @@ export function criarInspetor({
       + `<div class="insp-titulo"><span class="insp-nome"><b>${esc(figuraComposta ? 'Figura composta' : def.label)}</b>`
       + (temInline && def.dicaInline && !figuraComposta ? infoDe(String(def.dicaInline)) : '') + '</span>'
       + `<span class="insp-meta">${pagina ? `Página ${esc(pagina)} · ` : ''}bloco ${posicao + 1} de ${total}</span></div>`
-      + '<div class="insp-acoes" role="group" aria-label="Ações do bloco">'
-      + `<button type="button" data-ins-bloco="up" title="Mover o bloco para cima" aria-label="Mover o bloco para cima"${posicao <= 0 ? ' disabled' : ''}>↑</button>`
-      + `<button type="button" data-ins-bloco="down" title="Mover o bloco para baixo" aria-label="Mover o bloco para baixo"${posicao >= total - 1 ? ' disabled' : ''}>↓</button>`
-      + '<button type="button" data-ins-bloco="dup" title="Duplicar o bloco" aria-label="Duplicar o bloco">⧉</button>'
-      + '<button type="button" data-ins-bloco="del" class="insp-perigo" title="Excluir o bloco" aria-label="Excluir o bloco">✕</button>'
-      + '</div></div>';
+      // O bloco pré-textual é fixo no início e único: mover/duplicar não se aplicam,
+      // e excluir mora no rodapé do mapa ("Remover páginas pré-textuais", com confirmação).
+      + (TIPOS_PRETEXTUAIS.has(b.tipo) ? '' : '<div class="insp-acoes" role="group" aria-label="Ações do bloco">'
+        + `<button type="button" data-ins-bloco="up" title="Mover o bloco para cima" aria-label="Mover o bloco para cima"${posicao <= 0 ? ' disabled' : ''}>↑</button>`
+        + `<button type="button" data-ins-bloco="down" title="Mover o bloco para baixo" aria-label="Mover o bloco para baixo"${posicao >= total - 1 ? ' disabled' : ''}>↓</button>`
+        + '<button type="button" data-ins-bloco="dup" title="Duplicar o bloco" aria-label="Duplicar o bloco">⧉</button>'
+        + '<button type="button" data-ins-bloco="del" class="insp-perigo" title="Excluir o bloco" aria-label="Excluir o bloco">✕</button>'
+        + '</div>')
+      + '</div>';
     html += '<div class="campo ocultar-bloco-opcao">'
       + `<label class="rotulo-checkbox campo-opcao"><input type="checkbox" data-key="_oculto"${b.dados._oculto === true ? ' checked' : ''}>`
       + '<span>Ocultar este bloco da impressão</span></label>'
