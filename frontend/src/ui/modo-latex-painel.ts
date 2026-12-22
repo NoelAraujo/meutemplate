@@ -53,7 +53,7 @@ import { criarVisualizador } from './latex-visualizador.ts';
 import {
   avisoRapido, baixarBytes, baixarProjetoLatex, confirmar, gravarImagemNaPastaDoProjeto, lerArquivoGuardado,
 } from './persistencia.mts';
-import { CITACAO_ABERTA, adicionarReferenciasDoBibtex } from './colar-bibtex.mts';
+import { CITACAO_ABERTA, adicionarReferenciasDaFonte, adicionarReferenciasDoBibtex, pareceFonteRemota } from './colar-bibtex.mts';
 
 const CHAVE_ARVORE = 'meutemplate-latex-largura-arvore';
 const CHAVE_PAINEL_RECOLHIDO = 'meutemplate-latex-recolheu-painel';
@@ -339,12 +339,25 @@ export function iniciarModoLatex(deps: Dependencias): void {
   editor.aoColarBibtex((texto, antes) => {
     const aberta = CITACAO_ABERTA.exec(antes);
     if (!aberta || vivo.ativo()) return null;
+    const finalizar = (chaves: string[]): string => {
+      const bib = gerarBib({ ...st.doc, nocite: true });
+      if (bib) fontes.set(ARQUIVO_BIB, bib);
+      desenharArvore();
+      const ja = aberta[2].split(',').map((k) => k.trim()).filter(Boolean);
+      const novas = chaves.filter((k, i) => !ja.includes(k) && chaves.indexOf(k) === i);
+      if (!novas.length) return '';
+      return (aberta[2].trim() && !/[,\s]$/u.test(aberta[2]) ? ',' : '') + novas.join(',');
+    };
+    if (!/^\s*@/u.test(texto)) {
+      if (!pareceFonteRemota(texto)) return null;
+      definirEstado('Buscando referência…');
+      return adicionarReferenciasDaFonte(texto).then(chaves => {
+        definirEstado(chaves ? '' : 'Não consegui buscar essa referência.');
+        return chaves ? finalizar(chaves) : null;
+      }, () => { definirEstado('Não consegui buscar essa referência.'); return null; });
+    }
     const chaves = adicionarReferenciasDoBibtex(texto);
-    if (!chaves) return null;
-    const bib = gerarBib({ ...st.doc, nocite: true });
-    if (bib) fontes.set(ARQUIVO_BIB, bib);
-    desenharArvore();
-    return (aberta[2].trim() && !/[,\s]$/u.test(aberta[2]) ? ',' : '') + chaves.join(',');
+    return chaves ? finalizar(chaves) : null;
   });
   // URL colada ou fechada com `}` entre as chaves de um `\cite{}`: consulta metadados (ou reaproveita obra já cadastrada).
   editor.aoCitarUrl((urlBruta, de, ate, antes) => {
@@ -355,9 +368,10 @@ export function iniciarModoLatex(deps: Dependencias): void {
     try { url = linkPublico(urlBruta); } catch { return false; }
     const sep = aberta[2].trim() && !/[,\s]$/u.test(aberta[2]) ? ',' : '';
 
+    const jaCitadas = aberta[2].split(',').map((k) => k.trim()).filter(Boolean);
     const existenteAgora = encontrarReferenciaExistente(st.doc.blocks, { url });
     if (existenteAgora) {
-      editor.substituirTrecho(de, ate, sep + existenteAgora);
+      editor.substituirTrecho(de, ate, jaCitadas.includes(existenteAgora) ? '' : sep + existenteAgora);
       definirEstado(`Referência “${existenteAgora}” reaproveitada.`);
       return true;
     }

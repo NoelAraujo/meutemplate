@@ -7,6 +7,7 @@
  * com `definirTexto`, que altera só o trecho diferente e não conta como digitação.
  */
 import { campoFaixas, definirFaixas, type DobraPilha, ordenarDobras, grupoTextual, type GrupoTextual, dobrarLatex, nivelTitulo } from './latex-dobras.mts';
+import { reconhecerFonte } from '../bibliografia/resolver-fonte.mts';
 import { contextoNoCursor, opcoesDoContexto, type CatalogoCompletar } from './latex-completar.mts';
 import type { Faixa as FaixaDeBloco } from '../latex/faixas.mts';
 import { Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction, type Extension, type StateCommand } from '@codemirror/state';
@@ -565,7 +566,7 @@ export interface EditorLatex {
   aoPerderFoco(fn: () => void): void;
   aoAndarCursor(fn: (mouse: boolean) => void): void;
   /** BibTeX colado: devolve o texto que entra no lugar (as chaves) ou `null` para colar como veio. */
-  aoColarBibtex(fn: (texto: string, antesDoCursor: string) => string | null): void;
+  aoColarBibtex(fn: (texto: string, antesDoCursor: string) => string | null | Promise<string | null>): void;
   /** URL colada ou fechada com `}` dentro de `\cite{...}`: devolve `true` se assumiu a substituição. */
   aoCitarUrl(fn: (url: string, de: number, ate: number, antesDoCursor: string) => boolean): void;
   /** Substitui um intervalo no documento do editor como uma edição do usuário. */
@@ -656,18 +657,18 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
         const texto = evento.clipboardData?.getData('text/plain') ?? '';
         const { from, to } = vista.state.selection.main;
         const antes = vista.state.doc.sliceString(Math.max(0, from - 300), from);
-        if (/^\s*https?:\/\//iu.test(texto)) {
+        if (/^\s*https?:\/\//iu.test(texto) && !reconhecerFonte(texto)) {
           if (citarUrl(texto.trim(), from, to, antes)) {
             evento.preventDefault();
             return true;
           }
-          return false;
         }
-        if (!/^\s*@/u.test(texto)) return false;
         const troca = colarBibtex(texto, antes);
         if (troca === null) return false;
         evento.preventDefault();
-        vista.dispatch({ changes: { from, to, insert: troca }, selection: { anchor: from + troca.length }, userEvent: 'input.paste', scrollIntoView: true });
+        const aplicar = (t: string) => vista.dispatch({ changes: { from, to, insert: t }, selection: { anchor: from + t.length }, userEvent: 'input.paste', scrollIntoView: true });
+        if (typeof troca === 'string') aplicar(troca);
+        else void troca.then(t => { if (t !== null && vista.state.doc.length >= to) aplicar(t); });
         return true;
       },
     }),
@@ -699,7 +700,7 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
       if (u.docChanged && !u.transactions.some((t) => t.annotation(externa))) aoMudar(u.startState, u.state);
     }),
   ];
-  let colarBibtex: (texto: string, antesDoCursor: string) => string | null = () => null;
+  let colarBibtex: (texto: string, antesDoCursor: string) => string | null | Promise<string | null> = () => null;
   let citarUrl: (url: string, de: number, ate: number, antesDoCursor: string) => boolean = () => false;
   let selecionou: (de: number, ate: number) => void = () => undefined;
   let timerMarca: ReturnType<typeof setTimeout> | undefined;

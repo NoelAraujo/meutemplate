@@ -7,7 +7,9 @@ import { consultarPagina, encontrarReferenciaExistente, entradaDosMetadados, lin
 import { chaveUnica, entradasBibtex, serializar } from './foco-inserir-referencias.ts';
 import { comandosFolha, itensDosBlocos } from './latex-completar.mts';
 import type { Rotulo } from '../paginar.ts';
-import { CITACAO_ABERTA, adicionarReferenciasDoBibtex } from './colar-bibtex.mts';
+import { CITACAO_ABERTA, adicionarReferenciasDaFonte, adicionarReferenciasDoBibtex, pareceFonteRemota } from './colar-bibtex.mts';
+import { avisoRapido } from './persistencia.mts';
+import { acharCitacoesAdjacentes, alternarEstiloCitacao, mesclarCitacoesAdjacentes } from '../citacoes/transformar.mts';
 import './completar-folha.css';
 
 type Item = { chave: string; detalhe: string };
@@ -382,29 +384,87 @@ export function completarFolha(paginas: HTMLElement, area: HTMLElement, rotulos:
     if (!c || !s?.isCollapsed || !(no instanceof Text) || no.parentElement?.closest('[data-ref],[data-cite]')) return;
     const m = CITACAO_ABERTA.exec(no.data.slice(0, s.anchorOffset));
     const texto = e.clipboardData?.getData('text/plain') ?? '';
-    if (m && !m[2].trim() && /^https?:\/\//iu.test(texto.trim())
+    if (m && !m[2].trim() && /^https?:\/\//iu.test(texto.trim()) && !pareceFonteRemota(texto)
         && consultarCitacao(s, no, c, m, texto.trim())) {
       e.preventDefault();
       e.stopImmediatePropagation();
       return;
     }
-    if (!m || !/^\s*@/.test(texto)) return;
-    const chaves = adicionarReferenciasDoBibtex(texto);
-    if (!chaves) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
+    if (!m) return;
+    const bibtex = /^\s*@/.test(texto);
+    if (!bibtex && !pareceFonteRemota(texto)) return;
     const faixa = document.createRange();
     faixa.setStart(no, m.index);
     faixa.setEnd(no, no.data[s.anchorOffset] === '}' ? s.anchorOffset + 1 : s.anchorOffset);
-    const antes = m[2].split(',').map(k => k.trim()).filter(Boolean);
-    const mapa = rotulos();
-    const refs = new Map<string, Referencia>();
-    for (const b of st.doc.blocks) if (b.tipo === 'referencia') refs.set(String(b.dados.chave), b.dados as Referencia);
-    const caixa = document.createElement('template');
-    caixa.innerHTML = html(analisar('\\' + m[1] + '{' + [...antes, ...chaves].join(',') + '}').pedacos, { rotulos: mapa, citacoes: refs });
-    const elemento = caixa.content.querySelector<HTMLElement>('[data-cite]');
-    if (elemento) trocar(c, faixa, elemento);
+    const inserir = (chaves: string[]) => {
+      const antes = m[2].split(',').map(k => k.trim()).filter(Boolean);
+      const refs = new Map<string, Referencia>();
+      for (const b of st.doc.blocks) if (b.tipo === 'referencia') refs.set(String(b.dados.chave), b.dados as Referencia);
+      const caixa = document.createElement('template');
+      caixa.innerHTML = html(analisar('\\' + m[1] + '{' + [...antes, ...chaves.filter((k, i) => !antes.includes(k) && chaves.indexOf(k) === i)].join(',') + '}').pedacos, { rotulos: rotulos(), citacoes: refs });
+      const elemento = caixa.content.querySelector<HTMLElement>('[data-cite]');
+      if (elemento) trocar(c, faixa, elemento);
+    };
+    if (bibtex) {
+      const chaves = adicionarReferenciasDoBibtex(texto);
+      if (!chaves) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      inserir(chaves);
+      return;
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    avisoRapido('Buscando referência…');
+    const posColagem = s.anchorOffset;
+    const deixarTexto = () => {
+      avisoRapido('Não consegui buscar essa referência.');
+      if (!no.isConnected) return;
+      no.insertData(Math.min(posColagem, no.length), texto.trim());
+      c.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }));
+    };
+    void adicionarReferenciasDaFonte(texto).then(chaves => {
+      if (!chaves) { deixarTexto(); return; }
+      if (no.isConnected) inserir(chaves);
+    }, deixarTexto);
   }, true);
+  /** Sugestão discreta: citações coladas (`(A, 2020) (B, 2021)`) viram uma só (`(A, 2020; B, 2021)`). */
+  function juntarAdjacentes(el: HTMLElement, c: HTMLElement) {
+    const vazio = (n: Node | null) => n instanceof Text && /^[ \t~\u00a0\u200b]*$/.test(n.data);
+    const ehCit = (n: Node | null): n is HTMLElement => n instanceof HTMLElement && n.matches('[data-cite]');
+    const corrida = [el];
+    for (const dir of ['previousSibling', 'nextSibling'] as const) {
+      let n = el[dir];
+      for (;;) {
+        const alvo = vazio(n) ? n![dir] : n;
+        if (!ehCit(alvo)) break;
+        if (dir === 'previousSibling') corrida.unshift(alvo); else corrida.push(alvo);
+        n = alvo[dir];
+      }
+    }
+    if (corrida.length < 2) return;
+    const texto = corrida.map(x => '\\' + (x.dataset.citeonline ? 'citeonline' : 'cite') + '{' + (x.dataset.cite ?? '') + '}').join(' ');
+    const [sug] = acharCitacoesAdjacentes(texto);
+    if (!sug || sug.inicio !== 0 || sug.fim !== texto.length) return;
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.className = 'completar-alternar';
+    botao.textContent = `Juntar ${corrida.length} citações em uma`;
+    botao.addEventListener('click', ev => {
+      ev.preventDefault();
+      const refs = new Map<string, Referencia>();
+      for (const b of st.doc.blocks) if (b.tipo === 'referencia') refs.set(String(b.dados.chave), b.dados as Referencia);
+      const caixa = document.createElement('template');
+      caixa.innerHTML = html(analisar(mesclarCitacoesAdjacentes(texto, [sug])).pedacos, { rotulos: rotulos(), citacoes: refs });
+      const elemento = caixa.content.querySelector<HTMLElement>('[data-cite]');
+      if (!elemento) return;
+      const faixa = document.createRange();
+      faixa.setStartBefore(corrida[0]);
+      faixa.setEndAfter(corrida[corrida.length - 1]);
+      trocar(c, faixa, elemento);
+    });
+    menu.append(botao);
+  }
   paginas.addEventListener('click', e => {
     const el = (e.target as Element).closest<HTMLElement>('[data-ref],[data-cite]');
     const c = campo(el);
@@ -415,6 +475,25 @@ export function completarFolha(paginas: HTMLElement, area: HTMLElement, rotulos:
       : (el.dataset.citeonline ? 'citeonline' : 'cite');
     const linha = [...el.getClientRects()].findIndex(r => e.clientY >= r.top && e.clientY <= r.bottom);
     abrir(c, faixa, cmd, '', () => el.getClientRects()[linha] ?? el.getBoundingClientRect(), '', true);
+    if (cmd === 'ref' || cmd === 'eqref' || menu.hidden) return;
+    // Alterna (Autor, 2020) ↔ Autor (2020) sem redigitar a citação.
+    const alternar = document.createElement('button');
+    alternar.type = 'button';
+    alternar.className = 'completar-alternar';
+    alternar.textContent = cmd === 'cite' ? 'Mudar para Autor (ano)' : 'Mudar para (Autor, ano)';
+    alternar.addEventListener('click', ev => {
+      ev.preventDefault();
+      const refs = new Map<string, Referencia>();
+      for (const b of st.doc.blocks) if (b.tipo === 'referencia') refs.set(String(b.dados.chave), b.dados as Referencia);
+      const caixa = document.createElement('template');
+      // alternarEstiloCitacao troca só o comando e preserva chaves/opcionais.
+      const trocada = alternarEstiloCitacao('\\' + cmd + '{' + (el.dataset.cite ?? '') + '}');
+      caixa.innerHTML = html(analisar(trocada).pedacos, { rotulos: rotulos(), citacoes: refs });
+      const elemento = caixa.content.querySelector<HTMLElement>('[data-cite]');
+      if (elemento) trocar(c, faixa, elemento);
+    });
+    menu.append(alternar);
+    juntarAdjacentes(el, c);
   });
   document.addEventListener('pointerdown', e => {
     if (!menu.contains(e.target as Node)) fechar();

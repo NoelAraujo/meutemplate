@@ -15,7 +15,7 @@ if (paginas && gatilho) {
     #paginas .revisao-citacao-ok:not(.bloco:focus-within):not([data-arrasto="1"]) { outline: 3px solid #16834a; }
     #paginas .revisao-citacao-pendente:not(.bloco:focus-within):not([data-arrasto="1"]) { outline: 3px solid #c83232; }
     #paginas .revisao-citacao-ok, #paginas .revisao-citacao-pendente { outline-offset: 3px; }
-    #painel-revisao-citacoes { position: fixed; z-index: 1200; top: 76px; right: 18px; bottom: 18px; width: min(360px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; padding: 18px; overflow: auto; color: var(--texto, #202124); background: var(--fundo-painel, #fff); border: 1px solid #c9cdd2; border-radius: 12px; box-shadow: 0 12px 38px #0003; font: 14px/1.45 system-ui, sans-serif; }
+    #painel-revisao-citacoes { position: fixed; z-index: 1200; top: 110px; right: 76px; bottom: 18px; width: min(360px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; padding: 18px; overflow: auto; color: var(--texto, #202124); background: var(--fundo-painel, #fff); border: 1px solid #c9cdd2; border-radius: 12px; box-shadow: 0 12px 38px #0003; font: 14px/1.45 system-ui, sans-serif; }
     #painel-revisao-citacoes[hidden] { display: none; }
     #painel-revisao-citacoes header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     #painel-revisao-citacoes h2 { margin: 0; font-size: 18px; }
@@ -118,7 +118,12 @@ if (paginas && gatilho) {
     aberto = !aberto;
     painel.hidden = !aberto;
     gatilho.setAttribute('aria-pressed', String(aberto));
-    if (aberto) renderizar();
+    if (aberto) { document.dispatchEvent(new CustomEvent('painel-flutuante:abrir', { detail: { id: 'citacoes' } })); renderizar(); }
+  });
+  document.addEventListener('painel-flutuante:abrir', (e) => {
+    if ((e as CustomEvent).detail?.id === 'citacoes' || !aberto) return;
+    aberto = false; painel.hidden = true; gatilho.setAttribute('aria-pressed', 'false');
+    for (const elemento of paginas.querySelectorAll('.revisao-citacao-ok, .revisao-citacao-pendente')) elemento.classList.remove('revisao-citacao-ok', 'revisao-citacao-pendente');
   });
   painel.querySelector('[data-revisao-fechar]')!.addEventListener('click', () => {
     aberto = false;

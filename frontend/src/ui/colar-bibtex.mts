@@ -7,6 +7,7 @@ import * as st from '../state.ts';
 import { dadosDaEntradaBibTeX } from '../bibtex.mts';
 import { entradasBibtex, serializar } from './foco-inserir-referencias.ts';
 import { encontrarReferenciaExistente } from './referencia-web.mts';
+import { reconhecerFonte, resolverFonte, type FetchLike } from '../bibliografia/resolver-fonte.mts';
 
 const PARECE_BIBTEX = /^\s*@[a-z]+\s*[({]/iu;
 /** Antes do cursor: um comando de citação com a chave ainda aberta. */
@@ -52,4 +53,18 @@ export function adicionarReferenciasDoBibtex(texto: string): string[] | null {
   st.selecionar(selecionado);
   if (novas) st.salvar();
   return chaves;
+}
+
+/** Texto parece DOI/arXiv/URL de DOI: o chamador pode usar `adicionarReferenciasDaFonte`. */
+export const pareceFonteRemota = (texto: string): boolean => reconhecerFonte(texto) !== null;
+
+/**
+ * Como `adicionarReferenciasDoBibtex`, mas também aceita DOI, link do arXiv e URL de DOI
+ * (busca o BibTeX e reaproveita o mesmo fluxo). `null` se não for fonte ou a busca falhar.
+ */
+export async function adicionarReferenciasDaFonte(texto: string, buscar: FetchLike = (u, i) => fetch(u, i)): Promise<string[] | null> {
+  const direto = adicionarReferenciasDoBibtex(texto);
+  if (direto) return direto;
+  const bibtex = await resolverFonte(texto, buscar);
+  return bibtex ? adicionarReferenciasDoBibtex(bibtex) : null;
 }

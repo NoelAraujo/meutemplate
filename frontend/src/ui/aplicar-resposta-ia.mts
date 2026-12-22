@@ -12,6 +12,11 @@ export function definirAtualizadorDaInterface(atualizar: () => void): void {
   atualizarInterface = atualizar;
 }
 
+/** Pede ao editor para redesenhar a folha depois de uma mudança feita por fora dele. */
+export function atualizarInterfaceDoEditor(): void {
+  atualizarInterface?.();
+}
+
 export function aplicarRespostaIA(
   idsDoTrecho: readonly string[],
   novos: readonly BlocoEstado[],
