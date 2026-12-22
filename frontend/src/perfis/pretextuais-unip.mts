@@ -7,6 +7,7 @@ import { formatarNomeReferencia } from './pretextuais-ita-folhas.mts';
 import { defaultsDoTipo } from '../blocks/catalogo.mts';
 import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, htmlCodigoLista as htmlCodigoListaComum, texto } from './pretextuais-comum.mts';
 import { dividirLinhasTabela } from './pretextuais-tabela-paginas.mts';
+import { listaDeSiglasViva, listaDeSimbolosViva, larguraColunaSimbolosMm } from '../analise/siglas-revisao.mts';
 
 /** Dados do bloco pré-textual UNIP. O schema é dinâmico; os campos de
  *  orientação têm tipo próprio porque `apresentacaoOrientador` os consome. */
@@ -229,21 +230,24 @@ function htmlCodigoLista(valor: unknown, campo: string): string {
   return htmlCodigoListaComum(valor, campo, htmlMatematica);
 }
 
-interface TabelaListaUnip { nome: string; linhas: string[]; classeTabela: string; botao: string }
-function linhasDaTabelaListaUnip(id: string, campo: string, conteudo: unknown): TabelaListaUnip {
+interface TabelaListaUnip { nome: string; linhas: string[]; classeTabela: string; estilo: string; botao: string }
+function linhasDaTabelaListaUnip(id: string, campo: string, conteudo: unknown, somenteLeitura = false, larguraSimbolosMm = 18): TabelaListaUnip {
   const nome = campo === 'siglas' ? 'sigla' : campo === 'abreviaturas' ? 'abreviatura' : campo === 'errata' ? 'correção' : 'símbolo';
   const itens = String(conteudo || '').split(/\r?\n/u).filter((linha) => linha.trim()).map((linha) => {
     const partes = linha.split(/\s*[—–]\s*|\s+-\s+/u);
     return [partes.shift() || '', partes.join(' — ') || ''];
   });
   if (!itens.length) itens.push(['', '']);
-  const linhas = itens.map(([codigo, descricao], indice) => `<tr>`
+  const linhas = itens.map(([codigo, descricao], indice) => somenteLeitura
+    ? `<tr><td>${htmlCodigoLista(codigo, campo)}</td><td>${htmlDescricaoLista(descricao)}</td></tr>`
+    : `<tr>`
     + `<td data-id="${esc(id)}" data-campo="${campo}.${indice}.codigo" aria-label="${nome} ${indice + 1}" contenteditable="true" spellcheck="false">${htmlCodigoLista(codigo, campo)}</td>`
     + `<td data-id="${esc(id)}" data-campo="${campo}.${indice}.descricao" aria-label="Descrição de ${nome} ${indice + 1}" contenteditable="true" spellcheck="false">${htmlDescricaoLista(descricao)}</td>`
     + '</tr>');
   return {
     nome, linhas, classeTabela: `tabela-lista-unip ${campo}`,
-    botao: `<button type="button" class="pretextual-adicionar-linha-lista" data-pretextual-act="adicionar-linha-lista" data-id="${esc(id)}" data-campo-lista="${campo}">+ Adicionar ${nome}</button>`,
+    estilo: campo === 'simbolos' ? `--unip-largura-simbolos:${larguraSimbolosMm}mm` : '',
+    botao: somenteLeitura ? '' : `<button type="button" class="pretextual-adicionar-linha-lista" data-pretextual-act="adicionar-linha-lista" data-id="${esc(id)}" data-campo-lista="${campo}">+ Adicionar ${nome}</button>`,
   };
 }
 
@@ -253,8 +257,9 @@ function tabelaListaEditavel(id: string, campo: string, conteudo: unknown): stri
 }
 
 /** Abreviaturas, siglas e símbolos em quantas folhas forem precisas. */
-function paginasTabelaListaUnip(id: string, chave: string, titulo: string, conteudo: unknown): PaginaPretextualUnip[] {
-  const t = linhasDaTabelaListaUnip(id, chave, conteudo);
+function paginasTabelaListaUnip(id: string, chave: string, titulo: string, conteudo: unknown, somenteLeitura = false, larguraSimbolosMm = 18): PaginaPretextualUnip[] {
+  const t = linhasDaTabelaListaUnip(id, chave, conteudo, somenteLeitura, larguraSimbolosMm);
+  const estiloTabela = t.estilo ? ` style="${t.estilo}"` : '';
   const cabecalho = `<h1>${titulo}</h1>`;
   const grupos = dividirLinhasTabela({
     linhas: t.linhas, classesArtigo: 'unip-lista-pagina unip-lista-textual', classeTabela: t.classeTabela,
@@ -262,7 +267,7 @@ function paginasTabelaListaUnip(id: string, chave: string, titulo: string, conte
   });
   return grupos.map((grupo, i) => pagina(
     i === 0 ? `lista-de-${chave}` : `lista-de-${chave}-${i + 1}`, id,
-    `${i === 0 ? cabecalho : ''}<div class="unip-lista-editavel"><table class="${t.classeTabela}"><tbody>${grupo.join('')}</tbody></table>${i === grupos.length - 1 ? t.botao : ''}</div>`,
+    `${i === 0 ? cabecalho : ''}<div class="unip-lista-editavel"><table class="${t.classeTabela}"${estiloTabela}><tbody>${grupo.join('')}</tbody></table>${i === grupos.length - 1 ? t.botao : ''}</div>`,
     i === 0 ? 'unip-lista-pagina unip-lista-textual' : 'unip-lista-pagina unip-lista-textual unip-lista-continuacao',
     i === 0 ? undefined : 'qualquer',
   ));
@@ -463,7 +468,19 @@ export function gerarPaginasPretextuaisUnip({ id = '', blocks = [], dados = {}, 
     ['simbolos', 'LISTA DE SÍMBOLOS'],
   ]) {
     if (!dados[`tem${chave[0].toUpperCase()}${chave.slice(1)}`]) continue;
-    paginas.push(...paginasTabelaListaUnip(id, chave, titulo, dados[chave]));
+    if (chave === 'abreviaturas') {
+      paginas.push(...paginasTabelaListaUnip(id, chave, titulo, dados[chave]));
+      continue;
+    }
+    // Siglas e símbolos são VIVOS: calculados do texto + significados do inspetor; só leitura na folha.
+    if (chave === 'siglas') {
+      const conteudo = listaDeSiglasViva(blocks as never, dados as never).map((x) => `${x.sigla} — ${x.significado}`).join('\n');
+      paginas.push(...paginasTabelaListaUnip(id, chave, titulo, conteudo, true));
+    } else {
+      const vivos = listaDeSimbolosViva(blocks as never, dados as never);
+      const conteudo = vivos.map((x) => `$${x.simbolo}$ — ${x.descricao}`).join('\n');
+      paginas.push(...paginasTabelaListaUnip(id, chave, titulo, conteudo, true, larguraColunaSimbolosMm(vivos.map((x) => x.simbolo))));
+    }
   }
 
   // O indicativo fica na COLUNA e o título no texto — como o template compila

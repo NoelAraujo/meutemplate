@@ -98,3 +98,14 @@ test('sumário longo continua na folha seguinte, sem forçar outro anverso', () 
   assert.match(sumarios[1].paginaEspecial.html, /Seção 28/);
   assert.match(sumarios[1].paginaEspecial.html, /Seção 39/);
 });
+
+test('siglas e símbolos são vivos e só leitura, sem "(opcional)"', () => {
+  const blocks = [{ id: 'c1', tipo: 'capitulo', dados: { titulo: 'Intro', texto: 'A API (Application Programming Interface) é usada.' } }];
+  const paginas = gerarPaginasPretextuaisUnip({
+    id: 'b', blocks, dados: { temSiglas: true, temSimbolos: true, siglas: 'XYZ — legado' },
+  });
+  const siglas = paginas.find((p) => p.id === 'lista-de-siglas').paginaEspecial.html;
+  assert.doesNotMatch(siglas, /contenteditable|opcional|Adicionar/);
+  const simbolos = paginas.find((p) => p.id === 'lista-de-simbolos').paginaEspecial.html;
+  assert.doesNotMatch(simbolos, /contenteditable|opcional/);
+});

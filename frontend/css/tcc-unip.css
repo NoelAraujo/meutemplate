@@ -483,7 +483,7 @@ html[data-perfil-documento="tcc-unip"] .tabela-lista-unip td {
   background: transparent;
 }
 html[data-perfil-documento="tcc-unip"] .tabela-lista-unip td:first-child { width: 38mm; }
-html[data-perfil-documento="tcc-unip"] .tabela-lista-unip.simbolos td:first-child { width: 18mm; }
+html[data-perfil-documento="tcc-unip"] .tabela-lista-unip.simbolos td:first-child { width: var(--unip-largura-simbolos, 18mm); }
 html[data-perfil-documento="tcc-unip"] .tabela-lista-unip td[contenteditable="true"]:focus {
   outline: .25mm dotted #555;
   outline-offset: 1px;
