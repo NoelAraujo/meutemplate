@@ -2,6 +2,7 @@ import { normalizarFigura } from '../math/figuras.ts';
 import { htmlFolhasIniciaisIta, htmlFolhaRegistroIta } from './pretextuais-ita-folhas.mts';
 import type { EditorFolha } from './pretextuais-ita-folhas.mts';
 import { dividirListaIta } from './pretextuais-ita-listas.mts';
+import { dividirLinhasTabela } from './pretextuais-tabela-paginas.mts';
 import { atributosDaParte, classeDaParte, dividirTextoIta, estiloDoResumoNoRegistro } from './texto-em-folhas-ita.mts';
 import { tituloDaFiguraComposta } from './figura-composta-ita.mts';
 import { registrarDiagnostico } from '../diagnostico.mts';
@@ -161,7 +162,9 @@ function htmlCodigoLista(valor: unknown, campo: string): string {
     return esc(valor);
   }
 }
-function tabelaEditavelLista(id: unknown, campo: string, conteudo: unknown, dados: DadosIta = {}): string {
+interface TabelaLista { nome: string; linhas: string[]; classeTabela: string; estiloTabela: string; botao: string }
+/** As linhas `<tr>` da tabela editável (cada célula leva o índice GLOBAL da linha) e o que a envolve. */
+function linhasDaTabelaLista(id: unknown, campo: string, conteudo: unknown, dados: DadosIta = {}): TabelaLista {
   // A mesma tabela de duas colunas serve siglas, símbolos e errata: à esquerda
   // a chave, à direita o texto. Na errata a chave é a LOCALIZAÇÃO do erro
   // ("Folha 32, linha 3") e o texto é a correção — é o que a UNIP pede em
@@ -177,14 +180,36 @@ function tabelaEditavelLista(id: unknown, campo: string, conteudo: unknown, dado
       return [partes.shift() || '', partes.join(' — ') || ''];
     });
   if (!linhasConteudo.length) linhasConteudo.push(['', '']);
-  const html = linhasConteudo.map(([codigo, descricao], indice) => (
+  const linhas = linhasConteudo.map(([codigo, descricao], indice) => (
     `<tr><td data-id="${esc(id)}" data-campo="${campo}.${indice}.codigo" aria-label="${nome} ${indice + 1}" contenteditable="true" spellcheck="false">${htmlCodigoLista(codigo, campo)}</td>`
       + `<td data-id="${esc(id)}" data-campo="${campo}.${indice}.descricao" aria-label="Descrição do ${nome} ${indice + 1}" contenteditable="true" spellcheck="false">${esc(descricao)}</td></tr>`
-  )).join('');
+  ));
   const larguraSimbolos = Math.min(50, Math.max(8, Number(dados.larguraColunaSimbolosMm) || 12.5));
   const fonteSiglas = Math.min(20, Math.max(8, Number(dados.tamanhoFonteSiglasPt) || 12));
-  return `<table class="tabela-lista-sem-bordas ${campo}" style="--ita-largura-coluna-simbolos:${larguraSimbolos}mm;--ita-tamanho-fonte-siglas:${fonteSiglas}pt"><tbody>${html}</tbody></table>`
-    + `<button type="button" class="pretextual-adicionar-linha-lista" data-pretextual-act="adicionar-linha-lista" data-id="${esc(id)}" data-campo-lista="${campo}">+ Adicionar ${nome}</button>`;
+  return {
+    nome, linhas,
+    classeTabela: `tabela-lista-sem-bordas ${campo}`,
+    estiloTabela: `--ita-largura-coluna-simbolos:${larguraSimbolos}mm;--ita-tamanho-fonte-siglas:${fonteSiglas}pt`,
+    botao: `<button type="button" class="pretextual-adicionar-linha-lista" data-pretextual-act="adicionar-linha-lista" data-id="${esc(id)}" data-campo-lista="${campo}">+ Adicionar ${nome}</button>`,
+  };
+}
+function tabelaEditavelLista(id: unknown, campo: string, conteudo: unknown, dados: DadosIta = {}): string {
+  const t = linhasDaTabelaLista(id, campo, conteudo, dados);
+  return `<table class="${t.classeTabela}" style="${t.estiloTabela}"><tbody>${t.linhas.join('')}</tbody></table>${t.botao}`;
+}
+/** Siglas/símbolos em quantas folhas forem precisas (o que não cabe segue na próxima). */
+function paginasDeTabelaLista(lista: { id: string; titulo: string; classes: string }, id: unknown, campo: string, conteudo: unknown, dados: DadosIta = {}): PaginaIta[] {
+  const t = linhasDaTabelaLista(id, campo, conteudo, dados);
+  const titulo = `<h1>${esc(lista.titulo)} <span class="lista-opcional">(opcional)</span></h1>`;
+  const grupos = dividirLinhasTabela({
+    linhas: t.linhas, classesArtigo: lista.classes, classeTabela: t.classeTabela, estiloTabela: t.estiloTabela, htmlTitulo: titulo,
+    classesPapel: 'papel-medicao-pretextual',
+  });
+  return grupos.map((grupo, i) => emPagina(
+    i === 0 ? lista.id : `${lista.id}-${i + 1}`,
+    `${i === 0 ? titulo : ''}<table class="${t.classeTabela}" style="${t.estiloTabela}"><tbody>${grupo.join('')}</tbody></table>${i === grupos.length - 1 ? t.botao : ''}`,
+    i === 0 ? lista.classes : `${lista.classes} lista-continuacao`,
+  ));
 }
 function linhas(textoMultilinha: unknown): string[] {
   return String(textoMultilinha ?? '').split(/\r?\n/u).map((linha) => linha.trim()).filter(Boolean);
@@ -547,8 +572,7 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
     if (!listaOpcionalAtiva(dados, lista.chave, entradas)) continue;
     if (lista.chave === 'listaSiglas' || lista.chave === 'listaSimbolos') {
       const campo = lista.chave === 'listaSiglas' ? 'siglas' : 'simbolos';
-      const tabela = tabelaEditavelLista(id, campo, dados[campo], dados);
-      paginas.push(emPagina(lista.id, `<h1>${esc(lista.titulo)} <span class="lista-opcional">(opcional)</span></h1>${tabela}`, lista.classes));
+      paginas.push(...paginasDeTabelaLista(lista, id, campo, dados[campo], dados));
     } else if (entradas.length) {
       paginas.push(...paginasDeLista(lista.id, lista.titulo, entradas, lista.classes));
     } else {

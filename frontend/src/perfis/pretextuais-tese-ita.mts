@@ -90,15 +90,17 @@ function itemSumario(bloco: { id?: string; tipo?: string }, numero: unknown, tit
   });
 }
 
-function paginasDeLista(id: string, titulo: string, entradas: string[], classes: string): PaginaIta[] {
+function paginasDeLista(id: string, titulo: string, entradas: string[], classes: string, ul: { classe?: string; h1?: boolean } = {}): PaginaIta[] {
   return dividirListaIta({ entradas, titulo, classes }).map((grupo, i) => {
     const indice = i + 1;
     const continuacao = indice > 1 ? ' (continuação)' : '';
     // Mesmo cabeçalho das outras folhas sem indicativo: é o `.capitulo`
     // centralizado que o CSS do perfil já mediu contra o modelo.
     const cabecalho = indice > 1 ? ''
-      : `<header class="capitulo capitulo-pos-textual"><span class="tit">${esc(titulo + continuacao)}</span></header>`;
-    return emPagina(indice === 1 ? id : `${id}-${indice}`, `${cabecalho}<ul>${grupo.join('')}</ul>`, classes);
+      : ul.h1 ? `<h1>${esc(titulo)}</h1>`
+        : `<header class="capitulo capitulo-pos-textual"><span class="tit">${esc(titulo + continuacao)}</span></header>`;
+    return emPagina(indice === 1 ? id : `${id}-${indice}`,
+      `${cabecalho}<ul${ul.classe ? ` class="${ul.classe}"` : ''}>${grupo.join('')}</ul>`, classes);
   });
 }
 
@@ -254,11 +256,7 @@ export function gerarPaginasPretextuaisTeseIta({
     const entradas = listas[lista.chave] || [];
     if (!listaAtiva(dados, lista.chave, entradas)) continue;
     if (lista.chave === 'listaSiglas' || lista.chave === 'listaSimbolos') {
-      const campo = lista.chave === 'listaSiglas' ? 'siglas' : 'simbolos';
-      paginas.push(emPagina(lista.id,
-        `<h1>${esc(lista.titulo)}</h1><ul class="ita-lista-dupla">${entradas.join('')}</ul>`,
-        lista.classes));
-      void campo;
+      paginas.push(...paginasDeLista(lista.id, lista.titulo, entradas, lista.classes, { classe: 'ita-lista-dupla', h1: true }));
     } else if (entradas.length) {
       paginas.push(...paginasDeLista(lista.id, lista.titulo, entradas, lista.classes));
     }
