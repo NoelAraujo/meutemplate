@@ -223,7 +223,7 @@ function etiquetaAutomatica(tipo: string): string | null {
 function renomearCitacoes(etiquetaAntiga: string, etiquetaNova: string): Map<BlocoEstado, Set<string>> {
   const alteracoes = new Map<BlocoEstado, Set<string>>();
   if (!etiquetaAntiga || etiquetaAntiga === etiquetaNova) return alteracoes;
-  const comando = /\\(eqref|ref)\{([^{}]*)\}/gu;
+  const comando = /\\(eqref|autoref|pageref|ref)\{([^{}]*)\}/gu;
   const trocar = (valor: unknown, bloco: BlocoEstado, campoRaiz: string): unknown => {
     if (typeof valor === 'string') return valor.replace(comando, (chamada, tipo: string, etiqueta: string) => {
       if (etiqueta !== etiquetaAntiga) return chamada;
@@ -240,8 +240,9 @@ function renomearCitacoes(etiquetaAntiga: string, etiquetaNova: string): Map<Blo
   };
   for (const bloco of doc.blocks) {
     for (const [campo, valor] of Object.entries(bloco.dados)) {
-      if (campo.startsWith('_revisao_') || campo.startsWith('_revisaoResposta_')) continue;
-      trocar(valor, bloco, campo);
+      if (campo.startsWith('_revisao')) continue;
+      const novo = trocar(valor, bloco, campo);
+      if (novo !== valor) bloco.dados[campo] = novo;
     }
   }
   return alteracoes;
@@ -344,9 +345,10 @@ function linhasDe(b: BlocoEstado): LinhaPranchaEstado[] {
 
 export function updateDados(id: string | null | undefined, campo: string, valor: unknown, { remoto = false }: { remoto?: boolean } = {}) {
   const blocoAntes = blocoPorId(id);
-  const etiquetaAntiga = campo === 'etiqueta' ? String(blocoAntes?.dados.etiqueta ?? '').trim() : '';
+  const ehEtiqueta = campo === 'etiqueta' || /^linhas\.[^.]+\.figura\.etiqueta$/u.test(campo);
+  const etiquetaAntiga = ehEtiqueta && blocoAntes ? String(lerDados(blocoAntes, campo) ?? '').trim() : '';
   const atualizado = aplicarDados(id, campo, valor);
-  if (atualizado && !remoto && campo === 'etiqueta') {
+  if (atualizado && !remoto && ehEtiqueta) {
     const alteracoes = renomearCitacoes(etiquetaAntiga, String(valor ?? '').trim());
     for (const [bloco, campos] of alteracoes) {
       for (const campoAlterado of campos) {
