@@ -300,9 +300,9 @@ Confirme a sintaxe completa em `README.md`, seção **Marcação inline**. Não 
 - **Linha do tempo** (bloco editável `"T":"L"`, não é figura TikZ): insira com
   `artbook.py inserir --tipo linha-do-tempo --depois ID --dados-arquivo linha.json`.
   Em `d.eventos` vai **uma linha por evento**: `Rótulo | data | marco` (o
-  `marco` é opcional e vira losango; 2 a 12 eventos). `escala` é `sequencia` ou
+  `marco` é opcional e vira círculo cheio; 2 a 12 eventos). `escala` é `sequencia` ou
   `proporcional` (pela data: `2024`, `2025-1`, `2025-02-15`, `mar/2025`,
-  `2025-S2`, `08:30`); `orientacao` é `horizontal`/`vertical`; `mostrarDatas`
+  `2025-S2`, `08:30`); `orientacao` é `horizontal`/`vertical`/`datas-a-esquerda`; `mostrarDatas`
   liga/desliga as datas. O Python **não desenha** — o site gera o SVG e o TikZ;
   nunca grave imagem ou TikZ nesse bloco.
 - **Diagramas por JSON**: `artbook.py diagrama --dados d.json --largura-mm 80`

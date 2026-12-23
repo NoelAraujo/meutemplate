@@ -171,30 +171,33 @@ Aba **Inserir** do ribbon → **Figuras, tabelas e código → Linha do tempo** 
 
 | Campo | O que faz |
 |---|---|
-| **Eventos** | uma linha por evento: `Rótulo | data | marco`. O `marco` é opcional e vira losango |
-| **Escala** | `Sequência` (posição pela ordem) ou `Proporcional` (posição pelo **ano** da data) |
-| **Orientação** | reta na horizontal ou na vertical |
-| **Mostrar as datas** | liga e desliga as datas sob os rótulos |
+| **Eventos** | uma linha por evento: `Rótulo | data | marco`. O `marco` é opcional e vira círculo cheio |
+| **Escala** | `Sequência` (distância igual, pela ordem) ou `Proporcional` (distância conforme as datas) |
+| **Desenho** | reta na horizontal, na vertical ou na vertical com as datas numa coluna à esquerda |
+| **Mostrar as datas** | liga e desliga as datas |
+| **Não imprimir o aviso de espaçamento** | tira da figura a frase "Espaçamento ilustrativo; sem escala temporal" |
 | **Título / Legenda / Crédito / Etiqueta** | identificação da figura (numeração automática: *Figura 1*) |
 | **Descrição acessível** | texto alternativo do SVG; vazio usa a lista de eventos |
 
-**Edição visual na folha** (sem abrir o inspetor):
+**Edição no painel ao lado da figura** (abre quando a figura é selecionada):
 
-- **Sequência / Proporcional** — troca a escala; com anos legíveis, os eventos se
-  aproximam ou se afastam conforme a data;
-- **Horizontal / Vertical** — gira a reta;
-- **Datas** — mostra ou esconde as datas;
-- **+ Evento** — acrescenta no fim (o ano sugerido é o último + 1) e já põe o
-  cursor no rótulo para digitar;
-- **na lista**, cada evento tem **◆** (marcar como marco), **↑ ↓** (mover) e **×**
-  (remover, com o mínimo de 2 eventos); **clique no rótulo** e digite para
-  renomear — o desenho acompanha na hora.
+- **Desenho** e **Distância** — as opções ficam todas à vista;
+- **tabela de eventos** — uma linha por evento, com data e nome; **Enter** na data
+  vai para o nome, e no nome abre o próximo evento;
+- **círculo** — marca o evento como marco; **alça** — arraste para mover (ou
+  **Alt + ↑ ↓**); **×** — apaga, com **Desfazer** (o mínimo é 2 eventos);
+- **colar várias linhas** (de uma planilha, por exemplo) cria um evento por linha;
+- **Editar como texto** — a lista inteira no formato `Rótulo | data | marco`;
+- **clique num evento da figura** para ir direto à linha dele;
+- **Legenda** e **Crédito** também ficam no painel.
 
 **Estilo:** reta fina com ponta de seta, traço curto em cada evento, **ponto com
-anel branco** (lê em preto e branco) e **losango** nos marcos. Os rótulos
-alternam acima e abaixo da reta para não se sobreporem, e a data fica sempre do
-lado do rótulo, mais perto do traço. Na impressão a barra e a lista somem: sai só
-o desenho, a legenda e o crédito.
+anel branco** (lê em preto e branco) e **círculo cheio** nos marcos. Na horizontal
+os rótulos alternam acima e abaixo da reta para não se sobreporem. Na impressão o
+painel some: sai só o desenho, a legenda e o crédito.
+
+**Datas muito próximas:** a figura abre espaço entre elas para dar leitura e
+**avisa** que o espaçamento é ilustrativo. O aviso pode ser dispensado no painel.
 
 **Escala proporcional sem ano:** se algum evento não tem ano na data (`2024`,
 `mar/2025`, `2026-03`), a figura **avisa** e sai em sequência — nunca inventa

@@ -19,7 +19,6 @@ import * as st from '../state.ts';
 import { novaLinhaPrancha } from '../blocks/prancha.mts';
 import type { LinhaPrancha } from '../blocks/prancha.mts';
 import { criarEdicaoCronograma } from './cronograma.ts';
-import { criarEdicaoLinhaDoTempo } from './linha-do-tempo.ts';
 import { criarPainelLinhaDoTempo } from '../ui/linha-tempo-painel.ts';
 import { executarAcaoDaTabela } from '../blocks/tabela.mts';
 import { criarControlesTabela } from '../ui/tabela-controles.ts';
@@ -335,11 +334,12 @@ elPaginas.addEventListener('focusin', (e) => {
 });
 
 criarEdicaoCronograma(elPaginas, () => deps.renderizar({ inspetor: true }));
-criarEdicaoLinhaDoTempo(elPaginas, () => deps.renderizar({ inspetor: true }));
-// A barra e a lista da linha do tempo vivem num card flutuante, fora da folha.
+// O painel da linha do tempo flutua ao lado da figura, fora da folha.
 criarPainelLinhaDoTempo({
   paginas: elPaginas,
   area: elPaginas.closest<HTMLElement>('.area') ?? document.body,
+  renderizar: () => deps.renderizar({ inspetor: true }),
+  podeEditar: () => !noModoColaborativo() || !!estado.salaColaborativa?.editavel,
 });
 
 function executarAcaoTabela(id: string | undefined, acao: string): void {

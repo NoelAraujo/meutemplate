@@ -1,6 +1,6 @@
 @layer tema {
 /* ============================================================================
-   LINHA DO TEMPO — o desenho, a barra de edição e a lista de eventos.
+   LINHA DO TEMPO — o desenho na folha e o painel de edição.
 
    O desenho é um SVG com viewBox em "milímetros da coluna" (160 de largura), que
    escala junto com a mancha. Por isso as fontes são declaradas em unidades do
@@ -49,6 +49,10 @@
   fill: #666;
 }
 
+/* O evento em edição no painel. Some na impressão, como o painel. */
+.lt-svg .lt-evento { cursor: pointer; }
+.lt-svg .lt-escolhido .lt-alvo { fill: rgb(20 86 204 / 12%); }
+
 .lt-aviso {
   margin: 0 0 3pt;
   font-size: var(--pequeno, 9pt);
@@ -63,164 +67,6 @@
   text-align: left;
 }
 
-/* --- card flutuante (a barra e a lista NÃO ficam na folha) ----------------- */
-.lt-painel {
-  position: absolute;
-  z-index: 40;
-  width: 340px;
-  max-width: calc(100% - 24px);
-  box-sizing: border-box;
-  padding: 12px;
-  border: 1px solid var(--ui-linha-forte);
-  border-radius: 12px;
-  background: var(--ui-painel);
-  color: var(--ui-texto);
-  color-scheme: light;
-  box-shadow: 0 10px 26px rgb(0 0 0 / 20%);
-  overflow: auto;
-  overscroll-behavior: contain;
-  font-family: var(--ui-font, system-ui, sans-serif);
-}
-.lt-painel[hidden] { display: none; }
-
-/* --- barra de edição ------------------------------------------------------ */
-.lt-ferramentas { margin: 0; text-align: left; }
-.lt-barra {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3pt;
-  align-items: center;
-}
-.lt-barra button {
-  font: inherit;
-  font-size: 11px;
-  line-height: 1.1;
-  padding: 2pt 6pt;
-  border: 1px solid #d9d2c4;
-  border-radius: 3pt;
-  background: #fff;
-  color: #37332c;
-  cursor: pointer;
-}
-.lt-barra button[aria-pressed="true"] { background: #37332c; color: #fff; border-color: #37332c; }
-.lt-barra button:hover { border-color: #b3a894; }
-.lt-barra .lt-adicionar { margin-left: auto; font-weight: 600; }
-
-/* --- lista de eventos (o editor visual) ----------------------------------- */
-.lt-lista {
-  list-style: none;
-  margin: 5px 0 0;
-  padding: 0;
-  display: grid;
-  gap: 2pt;
-}
-.lt-linha {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 4px;
-  align-items: center;
-  padding: 2pt 4pt;
-  border: 1px solid #ece5d8;
-  border-radius: 3pt;
-  background: #fdfbf6;
-  font-size: 12px;
-  line-height: 1.25;
-}
-.lt-linha:hover { border-color: #d9d2c4; }
-.lt-rotulo-campo {
-  min-width: 0;
-  padding: 1pt 2pt;
-  border-radius: 2pt;
-  outline: none;
-  text-align: left;
-}
-.lt-rotulo-campo:focus { background: #fff; box-shadow: 0 0 0 1px #c9a961 inset; }
-.lt-rotulo-campo:empty::before { content: attr(data-placeholder); color: #a09580; }
-.lt-data-campo {
-  color: #7a7264;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.lt-acoes { display: inline-flex; gap: 1pt; }
-.lt-acoes button {
-  width: 15pt;
-  height: 15pt;
-  display: inline-grid;
-  place-items: center;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 2pt;
-  background: transparent;
-  color: #6f6657;
-  font-size: 9pt;
-  line-height: 1;
-  cursor: pointer;
-}
-.lt-acoes button:hover:not(:disabled) { background: #f0e9da; border-color: #d9d2c4; }
-.lt-acoes button[aria-pressed="true"] { color: #8a6a1e; background: #f6edd8; }
-.lt-acoes button:disabled { opacity: .35; cursor: default; }
-
-/* Controles usam o tema da aplicação; a folha conserva as cores de impressão. */
-:root[data-tema="escuro"] .lt-painel { color-scheme: dark; }
-.lt-painel .lt-barra { gap: 6px; }
-.lt-painel .lt-barra button {
-  min-height: 32px;
-  padding: 5px 8px;
-  background: var(--ui-painel-2);
-  border-color: var(--ui-linha);
-  color: var(--ui-texto);
-  font: 12px/1.3 var(--ui-font, system-ui, sans-serif);
-}
-.lt-painel .lt-barra button[aria-pressed="true"],
-.lt-painel .lt-acoes button[aria-pressed="true"] {
-  background: var(--ui-acento-fraco);
-  border-color: var(--ui-acento);
-  color: var(--ui-texto);
-}
-.lt-painel .lt-lista { gap: 10px; margin-top: 12px; }
-.lt-painel .lt-linha {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-  padding: 8px;
-  background: var(--ui-painel-2);
-  border-color: var(--ui-linha);
-}
-.lt-painel .lt-rotulo-campo {
-  min-height: 30px;
-  padding: 5px 6px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  color: var(--ui-texto);
-  font: 13px/1.5 var(--ui-font, system-ui, sans-serif);
-}
-.lt-painel .lt-data-campo {
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  min-height: 34px;
-  max-height: 120px;
-  field-sizing: content;
-  resize: vertical;
-  padding: 6px;
-  border: 1px solid var(--ui-linha-forte);
-  border-radius: 4px;
-  background: var(--ui-painel);
-  color: var(--ui-texto);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font: 12px/1.5 var(--ui-font, system-ui, sans-serif);
-}
-.lt-painel .lt-acoes { justify-content: flex-end; gap: 4px; }
-.lt-painel .lt-acoes button { width: 30px; height: 30px; color: var(--ui-suave); }
-.lt-painel .lt-acoes button:hover:not(:disabled),
-.lt-painel .lt-barra button:hover { background: var(--ui-acento-fraco); border-color: var(--ui-acento); }
-.lt-painel .lt-rotulo-campo:focus { background: var(--ui-painel); box-shadow: none; }
-.lt-painel :is(button,textarea,[contenteditable]):focus-visible {
-  outline: 2px solid var(--ui-acento);
-  outline-offset: 2px;
-}
-
 .linha-do-tempo figcaption {
   text-align: left;
   font-size: var(--pequeno, 9pt);
@@ -232,11 +78,99 @@
 
 }
 
+/* --- painel flutuante: interface do editor, nunca entra na folha ---------- */
+@layer componentes {
+.lt-painel {
+  position: absolute;
+  z-index: 40;
+  width: 410px;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  border: 1px solid var(--ui-linha-forte);
+  border-radius: 12px;
+  background: var(--ui-painel);
+  color: var(--ui-texto);
+  color-scheme: light;
+  box-shadow: 0 10px 26px rgb(0 0 0 / 20%);
+  overflow: auto;
+  overscroll-behavior: contain;
+  text-align: left;
+  font: 13px/1.4 var(--ui-font, system-ui, sans-serif);
+}
+.lt-painel[hidden] { display: none; }
+:root[data-tema="escuro"] .lt-painel { color-scheme: dark; }
+.lt-painel *, .lt-painel *::before { box-sizing: border-box; }
+.lt-painel :is(button, input, textarea) { margin: 0; font: inherit; color: inherit; }
+.lt-painel button { cursor: pointer; }
+.lt-painel button:disabled { opacity: .4; cursor: default; }
+.lt-painel :is(button, input):focus-visible,
+.lt-painel textarea:focus-visible { outline: 2px solid var(--ui-acento); outline-offset: 1px; }
+
+.lt-topo { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 6px 14px; font-size: 14px; }
+.lt-icone { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; }
+.lt-icone:hover:not(:disabled) { background: var(--ui-acento-fraco); }
+
+.lt-opcoes { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; padding: 4px 14px 12px; }
+.lt-nome { color: var(--ui-suave); }
+.lt-escolha { display: flex; flex-wrap: wrap; min-width: 0; padding: 2px; border: 1px solid var(--ui-linha); border-radius: 9px; background: var(--ui-painel-2); }
+.lt-escolha button { flex: 1 1 auto; display: flex; gap: 4px; align-items: center; justify-content: center; min-height: 30px; padding: 3px 4px; border: 0; border-radius: 7px; background: none; white-space: nowrap; }
+.lt-escolha button[aria-checked="true"] { background: var(--ui-painel); box-shadow: 0 0 0 1px var(--ui-acento); color: var(--ui-acento); font-weight: 600; }
+.lt-caixa { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.lt-opcoes > .lt-caixa { grid-column: 2; justify-self: start; }
+.lt-caixa input { width: 16px; height: 16px; accent-color: var(--ui-acento); }
+
+.lt-cabecalho, .lt-linha { display: grid; grid-template-columns: 20px 30px 100px minmax(0, 1fr) 30px; gap: 2px; align-items: start; }
+.lt-cabecalho { padding: 8px 10px 2px 6px; border-top: 1px solid var(--ui-linha); color: var(--ui-suave); font-size: 12px; }
+.lt-cabecalho span:nth-child(2) { text-align: center; }
+.lt-cabecalho span:nth-child(n + 3) { padding-left: 7px; }
+.lt-tabela { padding: 0 10px 4px 6px; }
+.lt-linha { padding: 1px 0; border-radius: 8px; }
+.lt-linha.lt-atual { background: var(--ui-acento-fraco); }
+.lt-linha.lt-arrastando { position: relative; z-index: 2; background: var(--ui-painel); box-shadow: 0 4px 14px rgb(0 0 0 / 25%); }
+.lt-linha :is(input[type="text"], textarea) { width: 100%; min-width: 0; min-height: 30px; padding: 5px 6px; border: 1px solid transparent; border-radius: 6px; background: none; line-height: 18px; }
+.lt-linha textarea { display: block; field-sizing: content; resize: none; overflow: hidden; }
+.lt-linha input[type="text"] { font-variant-numeric: tabular-nums; }
+.lt-linha:hover :is(input[type="text"], textarea) { border-color: var(--ui-linha); }
+.lt-linha :is(input[type="text"], textarea):focus { border-color: var(--ui-acento); background: var(--ui-painel); outline: none; }
+.lt-alca { display: grid; place-items: center; width: 20px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: none; touch-action: none; }
+.lt-painel .lt-alca { color: var(--ui-suave); cursor: grab; }
+.lt-apagar { opacity: 0; }
+.lt-linha:is(:hover, :focus-within) .lt-apagar { opacity: 1; }
+.lt-linha:is(:hover, :focus-within) .lt-apagar:disabled { opacity: .4; }
+/* No celular o navegador de páginas (z-index 55) cobriria a tabela. */
+@media (max-width: 700px) { .lt-painel { z-index: 56; } }
+@media (hover: none) { .lt-apagar { opacity: 1; } }
+.lt-linha-aviso { grid-column: 3 / -1; padding: 0 6px 5px; color: #7a4b00; font-size: 12px; }
+
+.lt-texto { padding: 10px 14px 0; border-top: 1px solid var(--ui-linha); }
+.lt-texto p { margin: 6px 0 0; color: var(--ui-suave); }
+.lt-texto textarea, .lt-identificacao input { width: 100%; padding: 6px 8px; border: 1px solid var(--ui-linha-forte); border-radius: 8px; background: var(--ui-painel); }
+.lt-texto textarea { display: block; resize: vertical; line-height: 22px; }
+
+.lt-rodape { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; padding: 6px 12px 12px; }
+.lt-botao { min-height: 32px; padding: 4px 12px; border: 1px solid var(--ui-linha-forte); border-radius: 8px; background: var(--ui-painel); }
+.lt-botao:hover:not(:disabled) { border-color: var(--ui-acento); background: var(--ui-acento-fraco); }
+.lt-painel .lt-link { padding: 6px 4px; border: 0; background: none; color: var(--ui-acento); }
+.lt-link:hover { text-decoration: underline; }
+
+.lt-recado { margin: 0 12px 10px; padding: 8px 10px; border-radius: 8px; background: #fdf3df; color: #7a4b00; }
+.lt-recado .lt-caixa { margin-top: 6px; color: var(--ui-texto); }
+.lt-painel .lt-recado .lt-link { padding: 0 2px; }
+.lt-desfazer { display: flex; align-items: center; justify-content: space-between; margin: 0 12px 10px; padding: 4px 6px 4px 10px; border-radius: 8px; background: var(--ui-texto); color: var(--ui-painel); }
+.lt-desfazer button { padding: 5px; border: 0; background: none; text-decoration: underline; }
+:root[data-tema="escuro"] .lt-linha-aviso { color: #f0c67a; }
+:root[data-tema="escuro"] .lt-recado { background: #3d3119; color: #f5d79b; }
+
+.lt-identificacao { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; align-items: center; padding: 10px 14px 14px; border-top: 1px solid var(--ui-linha); }
+.lt-identificacao label { color: var(--ui-suave); }
+}
+
 /* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
 @layer utilidades {
 /* --- impressão: a folha leva o DESENHO, não a interface de edição --------- */
 @media print {
   .lt-painel { display: none; }
+  .lt-svg .lt-escolhido .lt-alvo { fill: none; }
   .lt-aviso { color: #333; }
   .lt-svg .lt-eixo, .lt-svg .lt-ponto, .lt-svg .lt-marco { stroke: #000; }
   .lt-svg .lt-marco { fill: #000; }

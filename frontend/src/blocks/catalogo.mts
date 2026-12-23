@@ -149,8 +149,9 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
     campos: [
       campo('eventos', 'area', 'Um evento por linha: Rótulo | data | marco (o "marco" é opcional e desenha o círculo preenchido).'),
       campo('escala', 'texto', 'Posição dos eventos: sequência (ordem) ou proporcional (ano, mês e dia da data).', { valores: ['sequencia', 'proporcional'] }),
-      campo('orientacao', 'texto', 'Reta na horizontal ou na vertical.', { valores: ['horizontal', 'vertical'] }),
+      campo('orientacao', 'texto', 'Reta na horizontal, na vertical ou na vertical com as datas numa coluna à esquerda.', { valores: ['horizontal', 'vertical', 'datas-a-esquerda'] }),
       campo('mostrarDatas', 'booleano', 'Mostra a data de cada evento.'),
+      campo('ocultarAviso', 'booleano', 'Não imprime o aviso de que o espaçamento é ilustrativo.', { obrigatorio: false }),
       campo('titulo', 'texto', 'Título acima do desenho.'),
       campo('legenda', 'texto', 'Legenda da figura.'),
       campo('credito', 'texto', 'Crédito da figura.'),

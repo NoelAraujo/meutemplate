@@ -13,11 +13,17 @@
 // para o TikZ do `.tex`, que é o que impede o PDF de divergir da tela.
 // ============================================================================
 
-/** Um evento já interpretado. */
-export interface EventoDaLinha {
+/** Um evento como está escrito no documento. */
+export interface EventoSalvo {
   rotulo: string;
   data: string;
   marco: boolean;
+}
+
+/** Um evento já interpretado. */
+export interface EventoDaLinha extends EventoSalvo {
+  /** Lugar na lista do autor (o desenho pode reordenar pela data). */
+  indice: number;
   /** Posição normalizada na reta: 0 no início, 1 no fim. */
   posicao: number;
   /** O rótulo sai acima (`true`) ou abaixo da reta. */
@@ -25,7 +31,7 @@ export interface EventoDaLinha {
 }
 
 export type EscalaDaLinha = 'sequencia' | 'proporcional';
-export type OrientacaoDaLinha = 'horizontal' | 'vertical';
+export type OrientacaoDaLinha = 'horizontal' | 'vertical' | 'datas-a-esquerda';
 
 export interface ModeloLinhaDoTempo {
   eventos: EventoDaLinha[];
@@ -34,6 +40,10 @@ export interface ModeloLinhaDoTempo {
   mostrarDatas: boolean;
   /** Aviso para o autor (não é erro: o desenho sai assim mesmo). */
   aviso: string;
+  /** As distâncias foram ajustadas para leitura: não medem o tempo. */
+  ilustrativo: boolean;
+  /** O que sai impresso junto da figura: o aviso, menos o que o autor dispensou. */
+  avisoNaFigura: string;
   /** Erro que impede o desenho. */
   erro: string;
 }
@@ -42,7 +52,7 @@ export const MINIMO_DE_EVENTOS = 2;
 export const MAXIMO_DE_EVENTOS = 12;
 
 /** `Rótulo | data | marco` -> partes. O separador é a barra vertical. */
-export function partesDaLinha(linha: string): { rotulo: string; data: string; marco: boolean } {
+export function partesDaLinha(linha: string): EventoSalvo {
   const [rotuloBruto = '', ...resto] = String(linha ?? '').split('|');
   const campos = resto.map((parte) => parte.trim());
   // O último campo só é "marco" quando ele é exatamente isso (ou "marco:sim").
@@ -53,7 +63,7 @@ export function partesDaLinha(linha: string): { rotulo: string; data: string; ma
 }
 
 /** Lê o campo `eventos` (texto com uma linha por evento). */
-export function lerEventos(texto: unknown): Array<{ rotulo: string; data: string; marco: boolean }> {
+export function lerEventos(texto: unknown): Array<EventoSalvo> {
   return String(texto ?? '')
     .split(/\r?\n/u)
     .map((linha) => linha.trim())
@@ -63,7 +73,7 @@ export function lerEventos(texto: unknown): Array<{ rotulo: string; data: string
 }
 
 /** O inverso de `lerEventos`: o que a folha e o inspetor editam. */
-export function serializarEventos(eventos: ReadonlyArray<{ rotulo: string; data: string; marco: boolean }>): string {
+export function serializarEventos(eventos: ReadonlyArray<EventoSalvo>): string {
   return eventos
     .map(({ rotulo, data, marco }) => [rotulo, data, marco ? 'marco' : '']
       .filter((parte, indice) => parte || indice === 0)
@@ -147,7 +157,7 @@ export function instanteDaData(data: string): number | null {
  * sequência com um aviso — nunca inventa posição.
  */
 export function posicoesDosEventos(
-  eventos: ReadonlyArray<{ rotulo: string; data: string; marco: boolean }>,
+  eventos: ReadonlyArray<EventoSalvo>,
   escala: EscalaDaLinha,
 ): { posicoes: number[]; aviso: string } {
   const total = eventos.length;
@@ -217,11 +227,12 @@ export function posicoesLegiveis(posicoes: readonly number[]): { posicoes: numbe
 
 export function modeloLinhaDoTempo(dados: Record<string, unknown> = {}): ModeloLinhaDoTempo {
   const escala: EscalaDaLinha = String(dados.escala) === 'proporcional' ? 'proporcional' : 'sequencia';
-  const orientacao: OrientacaoDaLinha = String(dados.orientacao) === 'vertical' ? 'vertical' : 'horizontal';
+  const orientacao: OrientacaoDaLinha = dados.orientacao === 'vertical' || dados.orientacao === 'datas-a-esquerda'
+    ? dados.orientacao : 'horizontal';
   const mostrarDatas = dados.mostrarDatas !== false;
   const brutos = lerEventos(dados.eventos);
   const base: ModeloLinhaDoTempo = {
-    eventos: [], escala, orientacao, mostrarDatas, aviso: '', erro: '',
+    eventos: [], escala, orientacao, mostrarDatas, aviso: '', ilustrativo: false, avisoNaFigura: '', erro: '',
   };
   if (brutos.length < MINIMO_DE_EVENTOS) {
     return { ...base, erro: `A linha do tempo precisa de pelo menos ${MINIMO_DE_EVENTOS} eventos (um por linha: Rótulo | data).` };
@@ -232,56 +243,66 @@ export function modeloLinhaDoTempo(dados: Record<string, unknown> = {}): ModeloL
   const { posicoes, aviso } = posicoesDosEventos(brutos, escala);
   const legiveis = escala === 'proporcional' && !aviso
     ? posicoesLegiveis(posicoes) : { posicoes, ajustadas: false };
+  const ilustrativo = legiveis.ajustadas
+    || (orientacao === 'horizontal' && brutos.length > 4 && escala === 'proporcional' && !aviso);
+  const avisoFinal = ilustrativo ? 'Espaçamento ilustrativo; sem escala temporal.' : aviso;
   return {
     ...base,
-    aviso: legiveis.ajustadas || (orientacao === 'horizontal' && brutos.length > 4 && escala === 'proporcional' && !aviso)
-      ? 'Espaçamento ilustrativo; sem escala temporal.' : aviso,
+    aviso: avisoFinal,
+    ilustrativo,
+    avisoNaFigura: ilustrativo && dados.ocultarAviso === true ? '' : avisoFinal,
     eventos: brutos.map((evento, indice) => ({
       ...evento,
+      indice,
       posicao: legiveis.posicoes[indice] ?? indice / Math.max(1, brutos.length - 1),
       acima: ladoDoRotulo(indice, brutos.length),
     })),
   };
 }
 
-/** Acrescenta um evento vazio no fim (o autor escreve na folha). */
-export function adicionarEvento(dados: Record<string, unknown>): string | null {
-  const eventos = lerEventos(dados.eventos);
-  if (eventos.length >= MAXIMO_DE_EVENTOS) return null;
-  const ultimoAno = eventos.length ? anoDaData(eventos[eventos.length - 1].data) : null;
-  const proximo = ultimoAno === null ? '' : String(ultimoAno + 1);
-  return serializarEventos([...eventos, { rotulo: 'Novo evento', data: proximo, marco: false }]);
+/** Uma data no começo ou no fim de uma linha colada, sem a barra vertical. */
+const DATA_SOLTA = String.raw`(?:\d{4}-\d{1,2}-\d{1,2}[T ]\d{1,2}:\d{2}(?::\d{2})?|\d{1,2}\/\d{1,2}\/\d{4}|\d{1,2}\/\d{4}|\d{4}-[Ss][12]|\d{4}-\d{1,2}(?:-\d{1,2})?|\d{1,2}:\d{2}(?::\d{2})?|[A-Za-zç]{3,9}\/\d{4}|\d{4})`;
+const DATA_NO_COMECO = new RegExp(String.raw`^(${DATA_SOLTA})(?:\s*[:;,–—-]\s*|\s+)(\S.*)$`, 'u');
+const DATA_NO_FIM = new RegExp(String.raw`^(.*?\S)(?:\s*[:;,–—-]\s*|\s+)(${DATA_SOLTA})$`, 'u');
+
+/** Uma linha digitada ou colada: aceita o formato do documento, colunas de
+ * planilha (separadas por tabulação) e `25/02/1991 Falha`, em qualquer ordem. */
+function eventoDaLinhaLivre(linha: string): EventoSalvo {
+  if (linha.includes('|')) return partesDaLinha(linha);
+  const celulas = linha.split('\t').map((celula) => celula.trim()).filter(Boolean);
+  if (celulas.length > 1) {
+    const marco = /^marco$/iu.test(celulas[celulas.length - 1]);
+    if (marco) celulas.pop();
+    const daData = celulas.findIndex((celula) => instanteDaData(celula) !== null);
+    const data = daData < 0 ? '' : celulas.splice(daData, 1)[0];
+    return { rotulo: celulas.join(' '), data, marco };
+  }
+  const texto = linha.trim();
+  const antes = DATA_NO_COMECO.exec(texto);
+  if (antes && instanteDaData(antes[1]) !== null) return { rotulo: antes[2], data: antes[1], marco: false };
+  const depois = DATA_NO_FIM.exec(texto);
+  if (depois && instanteDaData(depois[2]) !== null) return { rotulo: depois[1], data: depois[2], marco: false };
+  return { rotulo: texto, data: '', marco: false };
 }
 
-export function removerEvento(dados: Record<string, unknown>, indice: number): string | null {
-  const eventos = lerEventos(dados.eventos);
-  if (eventos.length <= MINIMO_DE_EVENTOS || indice < 0 || indice >= eventos.length) return null;
-  return serializarEventos(eventos.filter((_, posicao) => posicao !== indice));
+export function lerEventosLivres(texto: string): EventoSalvo[] {
+  return texto.split(/\r?\n/u).filter((linha) => linha.trim())
+    .map(eventoDaLinhaLivre).filter((evento) => evento.rotulo || evento.data);
 }
 
-export function moverEvento(dados: Record<string, unknown>, indice: number, direcao: 'subir' | 'descer'): string | null {
-  const eventos = lerEventos(dados.eventos);
-  const destino = direcao === 'subir' ? indice - 1 : indice + 1;
-  if (indice < 0 || indice >= eventos.length || destino < 0 || destino >= eventos.length) return null;
-  const copia = eventos.slice();
-  [copia[indice], copia[destino]] = [copia[destino], copia[indice]];
-  return serializarEventos(copia);
+/** O texto do modo "Editar como texto". Sem data, a barra fica no fim da linha:
+ * é ela que impede "Copa 2014" de ser relido como um evento de 2014. */
+export function textoDosEventos(eventos: readonly EventoSalvo[]): string {
+  return eventos.map((evento) => {
+    const linha = serializarEventos([evento]);
+    return linha.includes('|') ? linha : `${linha} |`;
+  }).join('\n');
 }
 
-/** Renomeia o rótulo de um evento, preservando data e marca de marco. */
-export function renomearEvento(dados: Record<string, unknown>, indice: number, rotulo: string): string | null {
-  const eventos = lerEventos(dados.eventos);
-  if (indice < 0 || indice >= eventos.length) return null;
-  const limpo = String(rotulo ?? '').replace(/\s*\n+\s*/gu, ' ').trim();
-  if (!limpo) return null;
-  const copia = eventos.map((evento, posicao) => (posicao === indice ? { ...evento, rotulo: limpo } : evento));
-  return serializarEventos(copia);
-}
-
-/** Troca um evento entre ponto e marco (o círculo preenchido das entregas). */
-export function alternarMarco(dados: Record<string, unknown>, indice: number): string | null {
-  const eventos = lerEventos(dados.eventos);
-  if (indice < 0 || indice >= eventos.length) return null;
-  const copia = eventos.map((evento, posicao) => (posicao === indice ? { ...evento, marco: !evento.marco } : evento));
-  return serializarEventos(copia);
+/** Os eventos em ordem de data; `null` se já estão em ordem ou se falta data. */
+export function emOrdemDeData<T extends { data: string }>(eventos: readonly T[]): T[] | null {
+  const comData = eventos.map((evento) => ({ evento, instante: instanteDaData(evento.data) }));
+  if (comData.some(({ instante }) => instante === null)) return null;
+  const ordenados = [...comData].sort((a, b) => a.instante! - b.instante!);
+  return ordenados.every((item, indice) => item === comData[indice]) ? null : ordenados.map(({ evento }) => evento);
 }

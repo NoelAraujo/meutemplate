@@ -87,13 +87,15 @@ linha.json:
    "escala": "sequencia", "orientacao": "horizontal", "mostrarDatas": true,
    "legenda": "Linha do tempo do projeto.", "credito": "Autoria Própria", "etiqueta": "fig:tempo"}
   - "eventos": UMA LINHA POR EVENTO, no formato "Rótulo | data | marco". O terceiro
-    campo é opcional: "marco" desenha o losango (entrega, defesa, publicação).
+    campo é opcional: "marco" desenha o círculo cheio (entrega, defesa, publicação).
     Mínimo 2 e máximo 12 eventos; o rótulo aceita a marcação inline do editor.
   - "escala": "sequencia" (posição pela ordem) ou "proporcional" (pela DATA).
     A proporcional entende 2024, 2025-1, 2025-02-15, 15/02/2025, mar/2025,
     2025-S2, 08:30 e "2025-02-10 08:30"; se alguma data não for reconhecida, a
     figura avisa e sai em sequência (nunca inventa posição).
-  - "orientacao": "horizontal" ou "vertical"; "mostrarDatas" liga/desliga as datas.
+  - "orientacao": "horizontal", "vertical" ou "datas-a-esquerda" (vertical com as
+    datas numa coluna à esquerda); "mostrarDatas" liga/desliga as datas.
+  - "ocultarAviso": true tira da figura o aviso de espaçamento ilustrativo (opcional).
   - O Python NÃO desenha: o site gera o SVG da folha e o TikZ do .tex a partir
     destes campos. Não grave imagem nem TikZ à mão neste bloco.
 

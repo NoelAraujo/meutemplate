@@ -8,12 +8,12 @@ import { instalarDomFalso } from '../test-dom.mts';
 
 instalarDomFalso();
 const {
-  adicionarEvento, alternarMarco, anoDaData, lerEventos, MAXIMO_DE_EVENTOS, MINIMO_DE_EVENTOS,
-  modeloLinhaDoTempo, moverEvento, partesDaLinha, posicoesDosEventos, removerEvento, renomearEvento,
-  serializarEventos, instanteDaData, posicoesLegiveis,
+  anoDaData, emOrdemDeData, lerEventos, lerEventosLivres, MAXIMO_DE_EVENTOS, MINIMO_DE_EVENTOS,
+  modeloLinhaDoTempo, partesDaLinha, posicoesDosEventos, serializarEventos, instanteDaData, posicoesLegiveis,
+  textoDosEventos,
 } = await import('./linha-do-tempo.mts');
 const { blocks } = await import('./registry.ts');
-const { htmlDasFerramentas, quebrarRotulo } = await import('./registry/blocos/linha-do-tempo.ts');
+const { quebrarRotulo } = await import('./registry/blocos/linha-do-tempo.ts');
 const { CATALOGO } = await import('./catalogo.mts');
 
 const def = blocks['linha-do-tempo'];
@@ -174,20 +174,70 @@ test('os rótulos alternam de lado e o marco é por evento', () => {
   assert.deepEqual(modelo.eventos.map((e) => e.marco), [false, true, false]);
 });
 
-test('editar eventos: acrescentar, remover, mover, renomear e virar marco', () => {
-  const base = dados({ eventos: 'A | 2024\nB | 2025' });
-  const comTerceiro = adicionarEvento(base);
-  assert.equal(comTerceiro, 'A | 2024\nB | 2025\nNovo evento | 2026');
-  // As funções recebem o `dados` do bloco e devolvem o NOVO texto de `eventos`.
-  const tres = { ...base, eventos: comTerceiro };
-  assert.equal(removerEvento(base, 0), null, 'com 2 eventos não dá para remover');
-  assert.equal(removerEvento(tres, 0), 'B | 2025\nNovo evento | 2026');
-  assert.equal(moverEvento(tres, 0, 'descer'), 'B | 2025\nA | 2024\nNovo evento | 2026');
-  assert.equal(moverEvento(tres, 0, 'subir'), null);
-  assert.equal(renomearEvento(tres, 1, '  Renomeado  '), 'A | 2024\nRenomeado | 2025\nNovo evento | 2026');
-  assert.equal(renomearEvento(tres, 1, '   '), null, 'rótulo vazio não apaga o evento');
-  assert.equal(alternarMarco(tres, 0), 'A | 2024 | marco\nB | 2025\nNovo evento | 2026');
-  assert.equal(adicionarEvento(dados({ eventos: Array.from({ length: MAXIMO_DE_EVENTOS }, (_, i) => `E${i}`).join('\n') })), null);
+test('colar aceita o formato do documento, planilha e data solta', () => {
+  const evento = (rotulo, data, marco = false) => ({ rotulo, data, marco });
+  assert.deepEqual(lerEventosLivres([
+    'Entrega | 2026 | marco', '25/02/1991\tFalha', 'Defesa\t12/2026\tmarco', '25/02/1991 Falha', '2025-02-10 08:30 — Ensaio',
+    'Protótipo: mar/2025', 'Reunião às pressas', '31/02/1991 Data impossível', '',
+  ].join('\n')), [
+    evento('Entrega', '2026', true), evento('Falha', '25/02/1991'), evento('Defesa', '12/2026', true), evento('Falha', '25/02/1991'),
+    evento('Ensaio', '2025-02-10 08:30'), evento('Protótipo', 'mar/2025'), evento('Reunião às pressas', ''),
+    evento('31/02/1991 Data impossível', ''),
+  ]);
+});
+
+test('o modo texto devolve os mesmos eventos, mesmo com ano no nome', () => {
+  const eventos = lerEventos('Copa 2014\nEntrega | 2026 | marco\nDefesa | marco\n| 2020\n2001 no cinema');
+  assert.deepEqual(lerEventosLivres(textoDosEventos(eventos)), eventos);
+});
+
+test('ordenar pelas datas só quando todas são reconhecidas e estão fora de ordem', () => {
+  assert.deepEqual(emOrdemDeData(lerEventos('B | 2025\nA | mar/2024')).map((e) => e.rotulo), ['A', 'B']);
+  assert.equal(emOrdemDeData(lerEventos('A | 2024\nB | 2025')), null);
+  assert.equal(emOrdemDeData(lerEventos('B | 2025\nA | xx')), null);
+});
+
+test('o aviso de espaçamento pode sair da figura; o de data não reconhecida, não', () => {
+  const perto = { eventos: 'A | 2020\nB | 2021\nC | 2030', escala: 'proporcional' };
+  const folha = (d) => def.fatias({ id: 'lt', dados: d }, { numeros: new Map() })[0].html;
+  for (const [extra, sai] of [[{}, true], [{ ocultarAviso: true }, false]]) {
+    const d = dados({ ...perto, ...extra });
+    assert.equal(modeloLinhaDoTempo(d).ilustrativo, true);
+    assert.equal(folha(d).includes('Espaçamento ilustrativo'), sai);
+    assert.equal(def.toTeX({ id: 'lt', dados: d }, {}).includes('Espaçamento ilustrativo'), sai);
+  }
+  assert.match(folha(dados({ eventos: 'A | 2020\nB | xx', escala: 'proporcional', ocultarAviso: true })), /data reconhecível/u);
+});
+
+test('datas à esquerda: coluna própria na folha e no .tex; sem datas, vira a vertical', () => {
+  const b = { id: 'lt', dados: dados({ eventos: 'A | 25/02/1991\nB | 26/02/1991 | marco', orientacao: 'datas-a-esquerda' }) };
+  const html = def.fatias(b, { numeros: new Map() })[0].html;
+  assert.equal((html.match(/class="lt-data"[^>]*text-anchor="end"/gu) || []).length, 2);
+  assert.equal((def.toTeX(b, {}).match(/anchor=east/gu) || []).length, 2);
+  b.dados.mostrarDatas = false;
+  assert.doesNotMatch(def.fatias(b, { numeros: new Map() })[0].html, /class="lt-data"/u);
+  assert.doesNotMatch(def.toTeX(b, {}), /anchor=east/u);
+});
+
+test('cada evento do desenho aponta para o seu lugar na lista, mesmo reordenado', () => {
+  const html = def.fatias({ id: 'lt', dados: dados({ eventos: 'E | 2025\nA | 2021\nB | 2022\nC | 2023\nD | 2024', escala: 'proporcional' }) },
+    { numeros: new Map() })[0].html;
+  assert.match(html, /data-lt-evento="0"><title>E — 2025/u);
+  assert.match(html, /data-lt-evento="1"><title>A — 2021/u);
+});
+
+test('o .tex só usa pontas de seta que o TikZ tem sem biblioteca extra', () => {
+  for (const orientacao of ['horizontal', 'vertical', 'datas-a-esquerda']) {
+    const tex = def.toTeX({ id: 'lt', dados: dados({ orientacao }) }, {});
+    assert.match(tex, /\\draw\[-latex,/u);
+    assert.doesNotMatch(tex, /Latex\[/u);
+  }
+});
+
+test('no .tex a vertical cresce com o número de eventos', () => {
+  const y = (n) => Number(def.toTeX({ id: 'lt', dados: dados({ orientacao: 'vertical',
+    eventos: Array.from({ length: n }, (_, i) => `E${i} | ${2000 + i}`).join('\n') }) }, {}).match(/\(0,0\) -- \(0,-([\d.]+)\)/u)[1]);
+  assert.equal(y(12) - y(5), 7 * 11.5);
 });
 
 test('o rótulo quebra em duas linhas e corta com reticências', () => {
@@ -219,22 +269,6 @@ test('a vertical desenha a reta para baixo, com o mesmo modelo', () => {
     { numeros: new Map() })[0].html;
   assert.match(html, /lt-svg lt-vertical/u);
   assert.match(html, /class="lt-eixo" d="M12 8 V/u);
-});
-
-test('a barra de edição vive no card (fora da folha) e desabilita o que não cabe', () => {
-  const bloco = { id: 'lt1', dados: dados({ eventos: 'A | 2024\nB | 2025' }) };
-  // A FOLHA não leva a barra: só o desenho e a legenda (igual à impressão).
-  const folha = def.fatias(bloco, { numeros: new Map() })[0].html;
-  assert.doesNotMatch(folha, /data-lt-act=/u);
-  assert.match(folha, /<svg class="lt-svg"/u);
-  // A barra e a lista são o conteúdo do card flutuante.
-  const html = htmlDasFerramentas(bloco, modeloLinhaDoTempo(bloco.dados));
-  assert.match(html, /data-lt-act="adicionar"/u);
-  assert.match(html, /data-evento-rotulo="0"/u);
-  assert.match(html, /data-evento-rotulo="1"/u);
-  // Com dois eventos, remover fica desabilitado (o mínimo é 2).
-  assert.match(html, /data-lt-act="remover" data-lt-indice="0" aria-label="Remover evento" disabled/u);
-  assert.match(html, /data-lt-act="subir" data-lt-indice="0" aria-label="Mover evento para cima" disabled/u);
 });
 
 test('o .tex usa TikZ, numeração dinâmica e a etiqueta', () => {

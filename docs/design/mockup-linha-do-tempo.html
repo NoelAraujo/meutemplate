@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · Linha do tempo</title>
+<style>
+:root{--canvas:#e6e6e6;--panel:#fff;--soft:#f4f6f9;--text:#262c35;--muted:#596574;--line:#dedede;--line2:#b9bfc8;--acc:#1456cc;--sel:#e5efff;--warn:#7a4b00;--warnbg:#fdf3df;--r:10px;
+ --serif:"Times New Roman","Liberation Serif",serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--text);font:15px/1.5 "Hanken Grotesk","Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:36px 24px 80px}
+h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h2{font-size:21px;line-height:1.25;margin:0 0 6px}
+p{margin:0 0 10px;max-width:70ch}
+.toc{display:flex;flex-wrap:wrap;gap:4px 20px;margin:18px 0 44px}
+.toc a{color:var(--acc)}
+section{margin:0 0 64px;scroll-margin-top:20px}
+.stage{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;background:var(--canvas);border-radius:14px;padding:24px;margin:16px 0}
+.paper{position:relative;flex:1 1 380px;min-width:0;background:#fff;padding:34px 36px;font:17px/1.5 var(--serif);color:#1a1a1a;box-shadow:0 1px 5px rgb(24 38 55/19%)}
+.paper p{text-align:justify;hyphens:auto;margin:0 0 14px}
+.fig{position:relative;margin:0 0 16px}
+.fig svg{display:block;width:100%;height:auto;overflow:visible}
+.fig figcaption{font-size:15px;color:#555;margin-top:6px}
+.fig .nota{font-size:14px;color:#6b5a2e;margin:4px 0 0;text-align:left}
+figure{margin:0}
+.ev{cursor:pointer}
+.ev .hit{fill:transparent}
+.ev:hover .hit{fill:rgb(20 86 204/6%)}
+.ev.on .hit{fill:rgb(20 86 204/12%)}
+.ev:focus-visible{outline:none}.ev:focus-visible .hit{stroke:var(--acc);stroke-width:.6}
+.dois{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 40px}
+.dois h3{font-size:15px;margin:8px 0 4px}
+ul{margin:0;padding-left:20px}li{margin:3px 0}
+
+/* painel */
+.pn{flex:0 1 410px;max-width:100%;min-width:0;background:var(--panel);border:1px solid var(--line2);border-radius:12px;box-shadow:0 10px 26px rgb(0 0 0/16%);font-size:13px;line-height:1.4}
+.pn button,.pn input,.pn textarea,.bar button,.pop button,.pop input{font:inherit;color:inherit}
+.hd{display:flex;align-items:center;justify-content:space-between;padding:10px 10px 6px 14px}
+.hd b{font-size:14px}
+.ic{width:30px;height:30px;display:inline-grid;place-items:center;border:0;border-radius:8px;background:none;cursor:pointer;color:var(--muted)}
+.ic:hover:not(:disabled){background:var(--sel);color:var(--text)}
+.ic:disabled{opacity:.3;cursor:default}
+.ic svg,.sg svg{display:block}
+:is(button,input,textarea):focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.op{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center;padding:4px 14px 12px}
+.op>span{color:var(--muted)}
+.sg{display:flex;flex-wrap:wrap;min-width:0;background:var(--soft);border:1px solid var(--line);border-radius:9px;padding:2px}
+.sg button{flex:1 1 auto;display:flex;gap:4px;align-items:center;justify-content:center;min-height:30px;border:0;border-radius:7px;background:none;cursor:pointer;padding:3px 4px;white-space:nowrap}
+.bar .sg button{padding:3px 8px}
+.sg button[aria-checked=true]{background:#fff;box-shadow:0 0 0 1px var(--acc);color:var(--acc);font-weight:600}
+.ck{display:flex;gap:8px;align-items:center;cursor:pointer}
+.ck input{width:16px;height:16px;accent-color:var(--acc);margin:0}
+.th,.rw{display:grid;grid-template-columns:20px 30px 92px minmax(0,1fr) 30px;gap:2px;align-items:start}
+.th{padding:8px 10px 2px 6px;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}
+.th span:nth-child(n+3){padding-left:7px}
+.rs{padding:0 10px 4px 6px}
+.rw{border-radius:8px;padding:1px 0}
+.rw.on{background:var(--sel)}
+.rw.drag{background:#fff;box-shadow:0 4px 14px rgb(0 0 0/20%);position:relative;z-index:2}
+.rw input,.rw textarea{width:100%;border:1px solid transparent;background:none;border-radius:6px;padding:5px 6px;margin:0;min-height:30px;resize:none;overflow:hidden;line-height:18px}
+.rw textarea{field-sizing:content}
+.rw input{font-variant-numeric:tabular-nums}
+.rw:hover :is(input,textarea){border-color:var(--line)}
+.rw :is(input,textarea):focus{background:#fff;border-color:var(--acc);outline:none}
+.gr{width:20px;height:30px;border:0;background:none;cursor:grab;color:#9aa3af;display:grid;place-items:center;padding:0;touch-action:none}
+.rw .x{opacity:0}.rw:is(:hover,:focus-within) .x{opacity:1}
+@media(hover:none){.rw .x{opacity:1}}
+.er{grid-column:3/-1;color:var(--warn);font-size:12px;padding:0 6px 5px}
+.ft{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:6px 12px 12px}
+.bt{border:1px solid var(--line2);background:#fff;border-radius:8px;min-height:32px;padding:4px 12px;cursor:pointer}
+.bt:hover{background:var(--sel);border-color:var(--acc)}
+.pn .lk,.pop .lk,.lk{border:0;background:none;color:var(--acc);padding:6px 4px;cursor:pointer}
+.lk:hover{text-decoration:underline}
+.av{margin:0 12px 10px;padding:8px 10px;border-radius:8px;background:var(--warnbg);color:var(--warn);max-width:none}
+.av .ck{margin-top:6px;color:var(--text)}
+.un{margin:0 12px 10px;padding:4px 6px 4px 10px;border-radius:8px;background:var(--text);color:#fff;display:flex;justify-content:space-between;align-items:center}
+.pn .un button,.un button{border:0;background:none;color:#a9c8ff;cursor:pointer;padding:5px}
+.lg{border-top:1px solid var(--line);padding:10px 14px 14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:center}
+.lg label{color:var(--muted)}
+.lg input,.tx{width:100%;border:1px solid var(--line2);border-radius:8px;padding:6px 8px;background:#fff}
+.tx{display:block;margin:0 12px;width:calc(100% - 24px);min-height:170px;resize:vertical;line-height:22px;font-variant-numeric:tabular-nums}
+.st{padding:8px 14px 0;color:var(--muted);max-width:none;margin:0}
+
+/* B */
+.bar{position:relative;display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:max-content;max-width:100%;background:#fff;border:1px solid var(--line2);border-radius:10px;padding:4px;margin:0 0 14px;box-shadow:0 4px 14px rgb(0 0 0/12%);font:13px/1.4 "Hanken Grotesk","Segoe UI",system-ui,sans-serif;color:var(--text)}
+.bar .sg{border:0}
+.bar .ck{padding:0 8px}
+.pop{position:absolute;z-index:5;width:290px;max-width:100%;background:#fff;border:1px solid var(--line2);border-radius:12px;padding:12px;box-shadow:0 10px 26px rgb(0 0 0/20%);font:13px/1.4 "Hanken Grotesk","Segoe UI",system-ui,sans-serif;color:var(--text)}
+.pop input:not([type=checkbox]){width:100%;border:1px solid var(--line2);border-radius:8px;padding:6px 8px;margin-bottom:8px}
+.pop .ln{display:flex;align-items:center;justify-content:space-between}
+.mais{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;border:1px solid var(--acc);background:#fff;color:var(--acc);cursor:pointer;font:16px/1 system-ui;padding:0}
+.mais:is(:hover,:focus-visible){background:var(--acc);color:#fff}
+[data-m=B]{justify-content:center}
+[data-m=B] .paper{flex:0 1 600px}
+
+/* hoje */
+.hj{padding:10px;width:340px;flex:none}
+.hj .tb{display:flex;gap:6px;flex-wrap:wrap}
+.hj .tb span{border:1px solid var(--acc);background:var(--sel);border-radius:9px;padding:4px 10px;font-weight:600}
+.hj .tb span.ad{margin-left:auto;background:var(--soft);border-color:var(--line);font-weight:400}
+.hj .cd{background:var(--soft);border:1px solid var(--line);padding:12px 8px 8px;margin-top:10px}
+.hj .cd div{border:1px solid var(--line);background:#fff;border-radius:9px;height:54px;padding:5px 9px;margin:8px 0 6px;font-size:12px}
+.hj .cd p{text-align:right;margin:0;color:var(--muted);letter-spacing:10px;padding-right:0}
+.hj .cr{height:420px;overflow:auto}
+@media(max-width:560px){.wrap{padding:24px 14px 60px}.stage{padding:12px}.paper{padding:22px 18px;flex-basis:100%}.hj{width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Linha do tempo: três jeitos de editar</h1>
+<p>As alternativas abaixo funcionam: digite, arraste, apague e veja a figura mudar. Os dados são os da sua captura.</p>
+<nav class="toc"><a href="#hoje">Como é hoje</a><a href="#a">A. Tabela (recomendada)</a><a href="#b">B. Direto na figura</a><a href="#c">C. Texto</a><a href="#decidir">O que decidir</a></nav>
+
+<section id="hoje">
+<h2>Como é hoje</h2>
+<div class="stage"><div class="pn hj"><div class="tb"><span>Pelas datas</span><span>Vertical</span><span>Datas</span><span class="ad">+ Evento</span></div><div class="cr" id="cr" tabindex="0" aria-label="Lista atual de eventos"></div></div>
+<div style="flex:1 1 280px;min-width:0"><ul>
+<li><b>Muita altura para pouca informação.</b> Cada evento usa cerca de 154 px. Com cinco, já é preciso rolar.</li>
+<li><b>Botões ambíguos.</b> “Vertical” mostra o estado atual, mas é clicando nele que se troca para horizontal. A outra opção não aparece.</li>
+<li><b>O nome não parece editável.</b> A data tem caixa grande; o nome, que é o principal, parece um título fixo.</li>
+<li><b>Reordenar é lento.</b> Uma posição por clique, e um evento novo só entra no fim.</li>
+<li><b>O círculo preto não se explica.</b> Só passando o mouse se descobre que ele marca o evento como marco.</li>
+<li><b>Aviso impresso.</b> “Espaçamento ilustrativo; sem escala temporal” sai na folha e no PDF, sem opção de tirar.</li>
+<li><b>Eventos próximos se encostam.</b> Na figura, 25/02 e 26/02 ficam colados.</li>
+<li><b>Legenda e crédito ficam em outro lugar,</b> no Inspetor.</li>
+</ul></div></div>
+</section>
+
+<section id="a">
+<h2>A. Tabela</h2>
+<p>Uma linha por evento, com data e nome lado a lado. Clique em um evento da figura para ir até a linha dele.</p>
+<div class="stage" data-m="A"></div>
+<div class="dois"><div><h3>O que melhora</h3><ul><li>Os cinco eventos cabem sem rolar.</li><li>Enter cria o próximo evento; colar várias linhas cria vários de uma vez.</li><li>Arraste pela alça, ou use Alt com as setas ↑ e ↓.</li><li>Apagar tem “Desfazer”.</li><li>O aviso de espaçamento fica no painel, e você escolhe se ele sai impresso.</li></ul></div>
+<div><h3>O que custa</h3><ul><li>O painel fica mais largo: 410 px em vez de 340.</li><li>Nomes longos ocupam duas linhas.</li></ul></div></div>
+</section>
+
+<section id="b">
+<h2>B. Direto na figura</h2>
+<p>Sem painel lateral. Clique em um evento para editar e em “+” para inserir entre dois eventos.</p>
+<div class="stage" data-m="B"></div>
+<div class="dois"><div><h3>O que melhora</h3><ul><li>Você edita olhando para o resultado, sem cobrir a outra página.</li><li>Dá para inserir no ponto exato.</li></ul></div>
+<div><h3>O que custa</h3><ul><li>Preencher muitos eventos é mais lento: um de cada vez.</li><li>O cartão cobre os eventos vizinhos.</li><li>Em celular, os alvos ficam pequenos.</li></ul></div></div>
+</section>
+
+<section id="c">
+<h2>C. Texto</h2>
+<p>Um evento por linha: a data, depois o nome. Um asterisco no fim marca o evento como marco.</p>
+<div class="stage" data-m="C"></div>
+<div class="dois"><div><h3>O que melhora</h3><ul><li>É o mais rápido para quem já tem a lista em outro lugar.</li><li>Reordenar é recortar e colar.</li></ul></div>
+<div><h3>O que custa</h3><ul><li>É preciso aprender o formato.</li><li>Um erro de digitação na data só aparece no resumo.</li></ul></div></div>
+</section>
+
+<section id="decidir">
+<h2>O que decidir</h2>
+<p>Eu faria a <b>A</b>. Ela já traz o melhor das outras: o clique na figura, da B, e o botão “Editar como texto”, da C. Faltam três respostas suas:</p>
+<ol><li>O aviso de espaçamento ilustrativo deve vir <b>desligado</b> na figura? No mockup ele vem ligado, como hoje, porque informa o leitor de que as distâncias não são exatas.</li>
+<li>Quer o desenho novo, com as <b>datas à esquerda</b> da reta? Ele separa melhor os eventos próximos, mas precisa ser feito também no PDF.</li>
+<li>Legenda e crédito podem aparecer <b>também</b> neste painel, além do Inspetor?</li></ol>
+</section>
+</div>
+
+<script>
+const BASE=[['11/02/1991','Israel relata desvio no radar'],['16/02/1991','Software corrigido é liberado'],['21/02/1991','Usuários recebem um aviso'],['25/02/1991','Falha em Dhahran',1],['26/02/1991','Correção chega a Dhahran']];
+let uid=0;
+const novo=(d='',r='',m=false)=>({id:++uid,d,r,m:!!m});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MAX=12,MIN=2;
+document.getElementById('cr').innerHTML=BASE.map(([d,r])=>`<div class="cd">${r}<div>${d}</div><p>●↑↓×</p></div>`).join('');
+
+function inst(t){t=t.trim();let m;
+ if(m=/^(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?$/.exec(t))return chk(+m[1],+(m[2]||1),+(m[3]||1));
+ if(m=/^(?:(\d{1,2})\/)?(\d{1,2})\/(\d{4})$/.exec(t))return chk(+m[3],+m[2],+(m[1]||1));
+ return null}
+function chk(a,b,c){const d=new Date(Date.UTC(a,b-1,c));return d.getUTCMonth()===b-1&&d.getUTCDate()===c?d/864e5:null}
+const DATA=/(\d{1,2}\/\d{1,2}\/\d{4}|\d{1,2}\/\d{4}|\d{4}-\d{1,2}-\d{1,2}|\d{4}-\d{1,2}|\d{4})/;
+function lerLinha(l){let m=/(\*|\|\s*marco)\s*$/i.test(l);l=l.replace(/(\*|\|\s*marco)\s*$/i,'').trim();
+ let x=new RegExp('^'+DATA.source+'(?=$|[\\s|:;,–-])[\\s|:;,–-]*(.*)$').exec(l);if(x)return novo(x[1],x[2],m);
+ x=new RegExp('^(.*?)[\\s|:;,–-]+'+DATA.source+'$').exec(l);if(x)return novo(x[2],x[1],m);
+ return novo('',l,m)}
+const ler=t=>t.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(lerLinha).slice(0,MAX);
+const texto=e=>e.map(v=>[v.d,v.r].filter(Boolean).join('  ')+(v.m?' *':'')).join('\n');
+
+/* posições: 0..1, com distância mínima entre vizinhos */
+function pos(s){const n=s.ev.length,ig=s.ev.map((_,i)=>n<2?.5:i/(n-1));
+ if(s.esc==='igual'||n<2)return{p:ig,ord:s.ev.map((_,i)=>i),aj:false};
+ const t=s.ev.map(e=>inst(e.d));if(t.some(v=>v===null))return{p:ig,ord:s.ev.map((_,i)=>i),aj:false,falta:t.filter(v=>v===null).length};
+ const ord=s.ev.map((_,i)=>i).sort((a,b)=>t[a]-t[b]||a-b),a=t[ord[0]],z=t[ord[n-1]];
+ if(a===z)return{p:ig,ord,aj:false};
+ const q=ord.map(i=>(t[i]-a)/(z-a)),min=.8/(n-1);let k=0;
+ for(let i=1;i<n;i++){const g=q[i]-q[i-1];if(g<min)k=Math.max(k,(min-g)/(1/(n-1)-g))}
+ const p=[];ord.forEach((i,o)=>p[i]=q[o]*(1-k)+o/(n-1)*k);return{p,ord,aj:k>0}}
+
+function desenho(s){const {p,ord}=pos(s),n=s.ev.length,F='font-family="Times New Roman,Liberation Serif,serif"';let o='',W=120,H;
+ const pt=(e,x,y)=>`<circle cx="${x}" cy="${y}" r="2.3" fill="${e.m?'#2b2b2b':'#fff'}" stroke="#2b2b2b" stroke-width=".55"/>`;
+ const ab=e=>`<g class="ev${s.sel===e.id?' on':''}" data-ev="${e.id}" tabindex="0" role="button" aria-label="Editar ${esc(e.r||'evento sem nome')}">`;
+ if(s.ori==='h'){W=170;const li=Math.ceil(n/4),por=Math.ceil(n/li);H=li*42;
+  ord.forEach((i,k)=>{const e=s.ev[i],l=Math.floor(k/por),c=k%por,q=Math.min(por,n-l*por),y=l*42+19,x=20+(q<2?.5:(li===1?p[i]:c/(q-1)))*126;
+   if(!c)o+=`<path d="M8 ${y}H164" stroke="#2b2b2b" stroke-width=".55"/>`+(l===li-1?`<path d="M163 ${y-2.4}l4.5 2.4-4.5 2.4z" fill="#2b2b2b"/>`:'');
+   const cima=c%2,ls=quebra(e.r||'(sem nome)',19),dt=s.datas&&e.d;
+   const yy=cima?y-5-(dt?4:0)-(ls.length-1)*4.4:y+7.5+(dt?4:0);
+   o+=ab(e)+`<rect class="hit" x="${x-20}" y="${cima?y-19:y-4}" width="40" height="${cima?23:24}" rx="2"/>`+pt(e,x,y)+(dt?`<text ${F} x="${x}" y="${cima?y-4.4:y+7}" font-size="3.6" fill="#666" text-anchor="middle">${esc(e.d)}</text>`:'')+ls.map((t,j)=>`<text ${F} x="${x}" y="${yy+j*4.4}" font-size="4.4" text-anchor="middle">${esc(t)}</text>`).join('')+'</g>'});
+ }else{const esq=s.ori==='e',x=esq?27:8,u=(n-1)*13;H=u+20;
+  o+=`<path d="M${x} 6V${H-5}" stroke="#2b2b2b" stroke-width=".55"/><path d="M${x-2.4} ${H-6}l2.4 4.5 2.4-4.5z" fill="#2b2b2b"/>`;
+  s.ev.forEach((e,i)=>{const y=6+p[i]*u,dt=s.datas&&e.d;
+   o+=ab(e)+`<rect class="hit" x="0" y="${y-4.6}" width="116" height="${dt&&!esq?11:9.2}" rx="2"/>`+pt(e,x,y)
+   +`<text ${F} x="${x+6}" y="${y+1.5}" font-size="4.6"${e.r?'':' fill="#999"'}>${esc(e.r||'(sem nome)')}</text>`
+   +(dt?(esq?`<text ${F} x="${x-5}" y="${y+1.4}" font-size="3.9" fill="#555" text-anchor="end">${esc(e.d)}</text>`:`<text ${F} x="${x+6}" y="${y+5.5}" font-size="3.5" fill="#666">${esc(e.d)}</text>`):'')+'</g>'});}
+ return `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Linha do tempo com ${n} eventos">${o}</svg>`}
+function quebra(t,n){const l=[''];for(const w of t.split(' ')){if((l.at(-1)+' '+w).trim().length>n&&l.at(-1))l.push(w);else l[l.length-1]=(l.at(-1)+' '+w).trim()}if(l.length>2){l.length=2;l[1]=l[1].slice(0,n-1)+'…'}return l}
+
+const I={v:'<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 1v14M8 4h7M8 12h7"/><circle cx="4" cy="4" r="1.8" fill="#fff"/><circle cx="4" cy="12" r="1.8" fill="#fff"/></svg>',
+e:'<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M7 1v14M10.5 4H16M10.5 12H16M0 4h3.5M0 12h3.5"/><circle cx="7" cy="4" r="1.8" fill="#fff"/><circle cx="7" cy="12" r="1.8" fill="#fff"/></svg>',
+h:'<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1 6h14M2 11h4M10 11h4"/><circle cx="4" cy="6" r="1.8" fill="#fff"/><circle cx="12" cy="6" r="1.8" fill="#fff"/></svg>',
+x:'<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 3l8 8M11 3l-8 8"/></svg>',
+g:'<svg width="8" height="14" fill="currentColor"><circle cx="2" cy="3" r="1.1"/><circle cx="6" cy="3" r="1.1"/><circle cx="2" cy="7" r="1.1"/><circle cx="6" cy="7" r="1.1"/><circle cx="2" cy="11" r="1.1"/><circle cx="6" cy="11" r="1.1"/></svg>'};
+const bola=m=>`<svg width="16" height="16"><circle cx="8" cy="8" r="5" fill="${m?'currentColor':'none'}" stroke="currentColor" stroke-width="1.5"/></svg>`;
+const seg=(k,v,ops,rot)=>`<div class="sg" role="radiogroup" aria-label="${rot}">${ops.map(([c,t,i])=>`<button role="radio" data-set="${k}" data-v="${c}" aria-checked="${v===c}">${i?I[i]:''}${t}</button>`).join('')}</div>`;
+const ck=(k,v,t)=>`<label class="ck"><input type="checkbox" data-ck="${k}"${v?' checked':''}>${t}</label>`;
+
+document.querySelectorAll('[data-m]').forEach(el=>{
+ const M=el.dataset.m,s={ev:BASE.map(b=>novo(...b)),esc:'datas',ori:'v',datas:true,nota:true,leg:'Os quinze dias em torno da falha.',cred:'Adaptado de [1]',sel:null,txt:M==='C',undo:null,aberto:true};
+ el.innerHTML=`<div class="paper"><div class="bx"></div><figure class="fig"></figure><p>O problema era conhecido e a correção já existia. Ela chegou um dia depois. O aviso de 21 de fevereiro falava em tempos de operação “muito longos”, sem dizer quantas horas eram muito [1].</p></div>`+(M==='B'?'':'<div class="pn" role="region" aria-label="Editar linha do tempo"></div>');
+ const fig=el.querySelector('.fig'),pn=el.querySelector('.pn'),bx=el.querySelector('.bx'),q=x=>el.querySelector(x),ev=id=>s.ev.find(e=>e.id===+id);
+ const opcoes=()=>`<div class="op"><span>Desenho</span>${seg('ori',s.ori,[['v','Vertical','v'],['e','Datas à esquerda','e'],['h','Horizontal','h']],'Desenho')}<span>Distância</span>${seg('esc',s.esc,[['igual','Igual entre eventos'],['datas','Conforme as datas']],'Distância entre eventos')}<span></span>${ck('datas',s.datas,'Mostrar as datas')}</div>`;
+
+ function figura(){const r=pos(s);fig.innerHTML=desenho(s)+(r.aj&&s.nota?'<p class="nota">Espaçamento ilustrativo; sem escala temporal.</p>':'')+`<figcaption>Figura 1: ${esc(s.leg)}${s.cred?' — '+esc(s.cred):''}</figcaption>`;if(M==='B')extras()}
+ function avisos(){const c=pn&&pn.querySelector('.avs');if(!c)return;const r=pos(s),t=s.ev.map(e=>inst(e.d)),fora=s.esc==='datas'&&t.every(v=>v!==null)&&t.some((v,i)=>i&&v<t[i-1]);
+  c.innerHTML=(s.undo?`<div class="un" role="status">Evento apagado<button data-a="undo">Desfazer</button></div>`:'')
+  +(r.falta?`<p class="av">${r.falta===1?'Um evento está':r.falta+' eventos estão'} sem data reconhecida. Enquanto isso, a distância fica igual entre todos.</p>`:'')
+  +(fora?`<p class="av">A lista não está na ordem das datas. <button class="lk" data-a="ordenar">Ordenar</button></p>`:'')
+  +(r.aj?`<div class="av">Há datas muito próximas. Abri espaço entre elas para dar leitura.${ck('nota',s.nota,'Avisar isso na figura impressa')}</div>`:'');
+  pn.querySelectorAll('.rw').forEach(w=>{const e=ev(w.dataset.id),x=w.querySelector('.er'),b=s.esc==='datas'&&inst(e.d)===null;x.hidden=!b;x.textContent=e.d?'Não reconheci esta data. Use 25/02/1991, 02/1991 ou 1991.':'Falta a data.'})}
+ function resumo(){const p=q('.st');if(p){const c=s.ev.filter(e=>inst(e.d)!==null).length,m=s.ev.filter(e=>e.m).length;p.textContent=`${s.ev.length} eventos, ${c} com data reconhecida, ${m} ${m===1?'marco':'marcos'}.`}}
+ function painel(){if(M==='B')return figura();
+  if(!s.aberto){pn.innerHTML='<div class="ft"><span>Painel fechado.</span><button class="bt" data-a="abrir">Editar linha do tempo</button></div>';return figura()}
+  pn.innerHTML=`<div class="hd"><b>Linha do tempo</b><button class="ic" data-a="fechar" aria-label="Fechar painel">${I.x}</button></div>`+opcoes()
+  +(s.txt?`<textarea class="tx" spellcheck="false" aria-label="Eventos, um por linha">${esc(texto(s.ev))}</textarea><p class="st" role="status"></p>`
+  :`<div class="th"><span></span><span title="Marco">●</span><span>Data</span><span>Evento</span><span></span></div><div class="rs">${s.ev.map((e,i)=>`<div class="rw${s.sel===e.id?' on':''}" data-id="${e.id}"><button class="gr" aria-label="Mover ${esc(e.r)}: arraste ou use Alt com as setas" title="Arraste para mover">${I.g}</button><button class="ic" data-a="marco" aria-pressed="${e.m}" aria-label="Marco" title="${e.m?'Marco: círculo cheio. Clique para voltar a evento comum':'Destacar como marco (círculo cheio)'}">${bola(e.m)}</button><input data-c="d" value="${esc(e.d)}" placeholder="Data" aria-label="Data do evento ${i+1}"><textarea data-c="r" rows="1" placeholder="Nome do evento" aria-label="Nome do evento ${i+1}">${esc(e.r)}</textarea><button class="ic x" data-a="del" aria-label="Apagar ${esc(e.r)}"${s.ev.length<=MIN?' disabled title="A figura precisa de pelo menos 2 eventos"':' title="Apagar"'}>${I.x}</button><div class="er" hidden></div></div>`).join('')}</div>`)
+  +`<div class="ft">${s.txt?'<span></span>':`<button class="bt" data-a="add"${s.ev.length>=MAX?' disabled':''}>+ Evento</button>`}${M==='A'?`<button class="lk" data-a="txt">${s.txt?'Voltar para a tabela':'Editar como texto'}</button>`:''}</div><div class="avs"></div>`
+  +`<div class="lg"><label for="l${M}">Legenda</label><input id="l${M}" data-t="leg" value="${esc(s.leg)}"><label for="k${M}">Crédito</label><input id="k${M}" data-t="cred" value="${esc(s.cred)}"></div>`;
+  avisos();resumo();figura()}
+ function foco(id,c='r'){const f=q(`.rw[data-id="${id}"] [data-c="${c}"]`);if(f){f.focus({preventScroll:true});f.select()}}
+ function inserir(i,e=novo()){if(s.ev.length>=MAX)return null;s.ev.splice(i,0,e);s.undo=null;return e}
+ function sel(id){s.sel=id;el.querySelectorAll('.rw').forEach(r=>r.classList.toggle('on',+r.dataset.id===id));el.querySelectorAll('.ev').forEach(r=>r.classList.toggle('on',+r.dataset.ev===id))}
+ function apagar(id){if(s.ev.length<=MIN)return;const i=s.ev.findIndex(e=>e.id===+id);s.undo={i,e:s.ev[i]};s.ev.splice(i,1);s.sel=null;painel()}
+
+ /* B: barra, botões “+” e cartão */
+ function barra(){bx.innerHTML=`<div class="bar">${seg('ori',s.ori,[['v','Vertical','v'],['h','Horizontal','h']],'Desenho')}${seg('esc',s.esc,[['igual','Igual'],['datas','Pelas datas']],'Distância')}${ck('datas',s.datas,'Datas')}</div>`+(s.undo?'<div class="un" style="font:13px system-ui" role="status">Evento apagado<button data-a="undo">Desfazer</button></div>':'')}
+ function extras(){barra();const F=fig.getBoundingClientRect(),c=id=>{const r=fig.querySelector(`[data-ev="${id}"] circle`).getBoundingClientRect();return[r.left+r.width/2-F.left,r.top+r.height/2-F.top]};
+  const or=pos(s).ord;if(s.ev.length<MAX)or.slice(1).forEach((i,k)=>{const a=c(s.ev[or[k]].id),b=c(s.ev[i].id);if(s.ori==='h'&&Math.abs(a[1]-b[1])>5)return;fig.insertAdjacentHTML('beforeend',`<button class="mais" data-a="entre" data-i="${i}" style="left:${(a[0]+b[0])/2}px;top:${(a[1]+b[1])/2}px" aria-label="Inserir evento aqui" title="Inserir evento aqui">+</button>`)});
+  const e=ev(s.sel);if(e){const [x,y]=c(e.id);fig.insertAdjacentHTML('beforeend',`<div class="pop" role="dialog" aria-label="Editar evento" style="left:${Math.max(0,Math.min(x+(s.ori==='h'?-60:14),F.width-290))}px;top:${y+(s.ori==='h'?50:30)}px"><input data-p="r" value="${esc(e.r)}" placeholder="Nome do evento" aria-label="Nome"><input data-p="d" value="${esc(e.d)}" placeholder="Data, como 25/02/1991" aria-label="Data"><div class="ln">${ck('m',e.m,'Marco')}<span><button class="lk" data-a="pdel"${s.ev.length<=MIN?' disabled':''}>Apagar</button><button class="bt" data-a="ok">Pronto</button></span></div></div>`)}}
+ function focoPop(){const f=q('.pop input');if(f){f.focus({preventScroll:true});f.select()}}
+
+ el.addEventListener('click',x=>{
+  const b=x.target.closest('[data-set]');if(b){s[b.dataset.set]=b.dataset.v;painel();q(`[data-set="${b.dataset.set}"][data-v="${b.dataset.v}"]`)?.focus();return}
+  const g=x.target.closest('.ev');if(g){abrirEv(+g.dataset.ev);return}
+  const a=x.target.closest('[data-a]');if(!a){if(M==='B'&&s.sel&&!x.target.closest('.pop')){s.sel=null;figura()}return}
+  const id=+a.closest('.rw')?.dataset.id;
+  ({marco(){const e=ev(id);e.m=!e.m;painel();q(`.rw[data-id="${id}"] [data-a=marco]`).focus()},del(){apagar(id)},
+   add(){const e=inserir(s.ev.length);if(e){s.sel=e.id;painel();foco(e.id,'d')}},
+   undo(){s.ev.splice(s.undo.i,0,s.undo.e);s.undo=null;painel()},
+   ordenar(){s.ev=pos(s).ord.map(i=>s.ev[i]);painel()},
+   txt(){s.txt=!s.txt;painel();q(s.txt?'.tx':'[data-a=add]').focus()},
+   fechar(){s.aberto=false;s.sel=null;painel();q('[data-a=abrir]').focus()},abrir(){s.aberto=true;painel();q('[data-a=fechar]').focus()},
+   entre(){const i=+a.dataset.i,o=pos(s).ord,k=o.indexOf(i),t1=inst(s.ev[o[k-1]].d),t2=inst(s.ev[i].d);let d='';if(t1!==null&&t2!==null){const z=new Date(Math.floor((t1+t2)/2)*864e5);d=[z.getUTCDate(),z.getUTCMonth()+1].map(v=>String(v).padStart(2,'0')).join('/')+'/'+z.getUTCFullYear()}
+    const e=inserir(i,novo(d,''));if(e){s.sel=e.id;figura();focoPop()}},
+   pdel(){apagar(s.sel)},ok(){s.sel=null;figura()}})[a.dataset.a]?.()});
+ function abrirEv(id){if(M==='B'){s.sel=id;figura();focoPop();return}if(!s.aberto){s.aberto=true;painel()}sel(id);if(!s.txt)foco(id);else{const t=q('.tx'),i=s.ev.findIndex(e=>e.id===id),l=t.value.split('\n'),a=l.slice(0,i).join('\n').length+(i?1:0);t.focus({preventScroll:true});t.setSelectionRange(a,a+(l[i]||'').length)}}
+ el.addEventListener('focusin',x=>{const r=x.target.closest('.rw');if(r)sel(+r.dataset.id)});
+ el.addEventListener('change',x=>{const k=x.target.dataset.ck;if(!k)return;if(k==='m'){ev(s.sel).m=x.target.checked;figura();q('.pop [data-ck]').focus()}else{s[k]=x.target.checked;figura();avisos();if(M==='B')q(`[data-ck=${k}]`).focus()}});
+ el.addEventListener('input',x=>{const t=x.target,c=t.dataset.c;
+  if(c){ev(t.closest('.rw').dataset.id)[c]=t.value.replace(/\n/g,' ');figura();avisos()}
+  else if(t.dataset.t){s[t.dataset.t]=t.value;figura()}
+  else if(t.matches('.tx')){const n=ler(t.value);s.ev=n.length?n:[novo()];s.sel=null;figura();avisos();resumo()}
+  else if(t.dataset.p){ev(s.sel)[t.dataset.p]=t.value;const p=q('.pop'),k=p.style.cssText,v=t.dataset.p,a=t.selectionStart;figura();const n=q(`.pop [data-p=${v}]`);q('.pop').style.cssText=k;n.focus({preventScroll:true});n.setSelectionRange(a,a)}});
+ el.addEventListener('paste',x=>{const w=x.target.closest('.rw');if(!w)return;const t=x.clipboardData.getData('text');if(!/\n/.test(t.trim()))return;x.preventDefault();const i=s.ev.findIndex(e=>e.id===+w.dataset.id),n=ler(t),vazio=!s.ev[i].r&&!s.ev[i].d;s.ev.splice(vazio?i:i+1,vazio?1:0,...n);s.ev.length=Math.min(s.ev.length,MAX);painel()});
+ el.addEventListener('keydown',x=>{const w=x.target.closest('.rw'),g=x.target.closest('.ev');
+  if(g&&(x.key==='Enter'||x.key===' ')){x.preventDefault();abrirEv(+g.dataset.ev);return}
+  if(M==='B'&&s.sel&&(x.key==='Escape'||(x.key==='Enter'&&x.target.dataset.p))){x.preventDefault();s.sel=null;figura();return}
+  if(x.target.matches('[data-set]')&&/^Arrow(Left|Right)$/.test(x.key)){x.preventDefault();const b=[...x.target.parentNode.children];b[(b.indexOf(x.target)+(x.key==='ArrowRight'?1:b.length-1))%b.length].click();return}
+  if(!w)return;const id=+w.dataset.id,i=s.ev.findIndex(e=>e.id===id);
+  if(x.altKey&&/^Arrow(Up|Down)$/.test(x.key)){x.preventDefault();const j=i+(x.key==='ArrowUp'?-1:1);if(j<0||j>=s.ev.length)return;const c=x.target.dataset.c;[s.ev[i],s.ev[j]]=[s.ev[j],s.ev[i]];painel();c?foco(id,c):q(`.rw[data-id="${id}"] .gr`).focus();return}
+  if(x.key==='Enter'&&x.target.dataset.c){x.preventDefault();if(x.target.dataset.c==='d')return foco(id);const e=inserir(i+1);if(e){s.sel=e.id;painel();foco(e.id,'d')}}});
+ el.addEventListener('pointerdown',x=>{const h=x.target.closest('.gr');if(!h)return;x.preventDefault();const w=h.closest('.rw'),L=w.parentNode;w.classList.add('drag');
+  const mv=y=>{const o=[...L.children].filter(r=>r!==w),d=o.find(r=>{const b=r.getBoundingClientRect();return y.clientY<b.top+b.height/2});if(w.nextElementSibling!==(d||null))L.insertBefore(w,d||null)};
+  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);s.ev=[...L.children].map(r=>ev(r.dataset.id));s.sel=+w.dataset.id;painel()};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
+ painel();if(M==='B')new ResizeObserver(()=>{if(!s.sel)figura()}).observe(el);
+});
+</script>
+</body>
+</html>

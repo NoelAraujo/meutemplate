@@ -2,7 +2,7 @@ import { COLUNA } from '../../../constants.ts';
 import { paraLaTeX } from '../../../inline.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
 import { modeloLinhaDoTempo, type EventoDaLinha, type ModeloLinhaDoTempo } from '../../linha-do-tempo.mts';
-import { attr, comMarcas, esc, editavel, CAMPO_ETIQUETA, type DefinicaoBloco } from '../comum.ts';
+import { attr, comMarcas, esc, CAMPO_ETIQUETA, type DefinicaoBloco } from '../comum.ts';
 
 // ============================================================================
 // O desenho. As medidas são as do viewBox (1 unidade ≈ 1 mm na largura da
@@ -111,8 +111,9 @@ function desenhoHorizontalLinha(modelo: ModeloLinhaDoTempo, continua = false): s
     const ajuste = ancora === 'start' ? 1.5 : ancora === 'end' ? -1.5 : 0;
     const texto = linhas.map((linha, ordem) =>
       `<tspan x="${(x + ajuste).toFixed(2)}" y="${(yPrimeiraLinha + ordem * 3.6).toFixed(2)}">${esc(linha)}</tspan>`).join('');
-    partes.push(`<g class="lt-evento${evento.marco ? ' lt-evento-marco' : ''}">`
-      + `<title>${esc(evento.rotulo)}${evento.data ? ` — ${esc(evento.data)}` : ''}</title>`
+    const larguraAlvo = Math.min(larguraSlot, 40);
+    const xAlvo = ancora === 'start' ? x - 4 : ancora === 'end' ? x + 4 - larguraAlvo : x - larguraAlvo / 2;
+    partes.push(abrirEvento(evento, xAlvo, acima ? EIXO_Y - 14 : EIXO_Y - 4, larguraAlvo, 18)
       + `<line class="lt-traco" x1="${x.toFixed(2)}" y1="${EIXO_Y - 2.4}" x2="${x.toFixed(2)}" y2="${EIXO_Y + 2.4}"/>`
       + marcaDoEvento(evento, Number(x.toFixed(2)), EIXO_Y)
       + `<text class="lt-rotulo" text-anchor="${ancora}">${texto}</text>`
@@ -124,25 +125,43 @@ function desenhoHorizontalLinha(modelo: ModeloLinhaDoTempo, continua = false): s
   return partes.join('');
 }
 
+/** Abre o grupo do evento. O retângulo invisível é a área de clique, que leva
+ * ao evento no painel (`ui/linha-tempo-painel.ts`). */
+function abrirEvento(evento: EventoDaLinha, x: number, y: number, largura: number, altura: number): string {
+  return `<g class="lt-evento${evento.marco ? ' lt-evento-marco' : ''}" data-lt-evento="${evento.indice}">`
+    + `<title>${esc(evento.rotulo)}${evento.data ? ` — ${esc(evento.data)}` : ''}</title>`
+    + `<rect class="lt-alvo" x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${largura.toFixed(2)}" height="${altura}" rx="1.5" fill="none" pointer-events="all"/>`;
+}
+
+/** A reta para baixo. Com as datas à esquerda, elas ganham uma coluna própria. */
 function desenhoVertical(modelo: ModeloLinhaDoTempo): string {
   const total = modelo.eventos.length;
-  const altura = 14 + (total - 1) * 15 + 12;
+  const datasAEsquerda = modelo.orientacao === 'datas-a-esquerda' && modelo.mostrarDatas;
   const topo = 8;
+  const util = (total - 1) * (modelo.orientacao === 'datas-a-esquerda' ? 13 : 15);
   // A reta termina ABAIXO do último evento, com a ponta de seta livre do círculo preenchido.
-  const util = altura - topo - 18;
-  const x = 12;
+  const altura = topo + util + 18;
+  const maiorData = Math.max(0, ...modelo.eventos.map((evento) => evento.data.length));
+  const x = datasAEsquerda ? Math.min(50, Math.max(16, Math.ceil(maiorData * 1.65) + 7)) : 12;
   const partes: string[] = [];
   partes.push(`<path class="lt-eixo" d="M${x} ${topo} V${altura - 8}"/>`);
   partes.push(`<path class="lt-seta" d="M${x - 2.6} ${altura - 12.5} L${x} ${altura - 8} L${x + 2.6} ${altura - 12.5}"/>`);
   modelo.eventos.forEach((evento) => {
     const y = topo + evento.posicao * util;
-    partes.push(`<g class="lt-evento${evento.marco ? ' lt-evento-marco' : ''}">`
-      + `<title>${esc(evento.rotulo)}${evento.data ? ` — ${esc(evento.data)}` : ''}</title>`
+    const temData = modelo.mostrarDatas && !!evento.data;
+    const linhas = modelo.orientacao === 'datas-a-esquerda' ? quebrarRotulo(evento.rotulo, 114 - x) : [evento.rotulo];
+    const yRotulo = datasAEsquerda || !temData ? y + 1.3 - (linhas.length - 1) * 1.9 : y + 1;
+    const rotulo = linhas.length === 1
+      ? `<text class="lt-rotulo" x="${x + 6}" y="${yRotulo.toFixed(2)}">${esc(linhas[0])}</text>`
+      : `<text class="lt-rotulo">${linhas.map((linha, ordem) => `<tspan x="${x + 6}" y="${(yRotulo + ordem * 3.8).toFixed(2)}">${esc(linha)}</tspan>`).join('')}</text>`;
+    partes.push(abrirEvento(evento, 0, y - 4, 120, temData && !datasAEsquerda ? 10.4 : 8)
       + `<line class="lt-traco" x1="${x - 2.2}" y1="${y.toFixed(2)}" x2="${x + 2.2}" y2="${y.toFixed(2)}"/>`
       + marcaDoEvento(evento, x, Number(y.toFixed(2)))
-      + `<text class="lt-rotulo" x="${x + 6}" y="${(y + 1).toFixed(2)}">${esc(evento.rotulo)}</text>`
-      + (modelo.mostrarDatas && evento.data
-        ? `<text class="lt-data" x="${x + 6}" y="${(y + 5.2).toFixed(2)}">${esc(evento.data)}</text>`
+      + rotulo
+      + (temData
+        ? (datasAEsquerda
+          ? `<text class="lt-data" x="${x - 5}" y="${(y + 1.1).toFixed(2)}" text-anchor="end">${esc(evento.data)}</text>`
+          : `<text class="lt-data" x="${x + 6}" y="${(y + 5.2).toFixed(2)}">${esc(evento.data)}</text>`)
         : '')
       + '</g>');
   });
@@ -154,42 +173,6 @@ function desenhoVertical(modelo: ModeloLinhaDoTempo): string {
 function descricao(modelo: ModeloLinhaDoTempo): string {
   const nomes = modelo.eventos.map((evento) => (evento.data ? `${evento.rotulo} (${evento.data})` : evento.rotulo));
   return `Linha do tempo com ${nomes.length} eventos: ${nomes.join('; ')}.`;
-}
-
-/**
- * A barra de edição e a lista de eventos — o "editor visual" da figura.
- *
- * NÃO entra na folha: ela vive num CARD FLUTUANTE (ver `ui/linha-tempo-painel.ts`),
- * porque a barra e a lista ocupavam o espaço do texto enquanto se editava. A
- * folha mostra só o desenho e a legenda — igual à impressão.
- */
-export function htmlDasFerramentas(b: { id?: string; dados?: Record<string, unknown> }, modelo: ModeloLinhaDoTempo): string {
-  const proporcional = modelo.escala === 'proporcional';
-  const vertical = modelo.orientacao === 'vertical';
-  const linhas = modelo.eventos.map((evento, indice) => {
-    const ultimo = indice === modelo.eventos.length - 1;
-    return `<li class="lt-linha" data-lt-indice="${indice}">`
-      + `<span class="lt-rotulo-campo"${editavel(b, 'eventos')} data-evento-rotulo="${indice}" contenteditable="true" spellcheck="false"`
-      + ` role="textbox" aria-label="Rótulo do evento ${indice + 1}" title="Clique para editar o rótulo">${esc(evento.rotulo)}</span>`
-      + `<textarea class="lt-data-campo" rows="1" data-lt-data="${indice}" aria-label="Data do evento ${indice + 1}" placeholder="Data ou horário">${esc(evento.data)}</textarea>`
-      + `<span class="lt-acoes" role="group" aria-label="Organizar evento ${indice + 1}">`
-      + `<button type="button" data-lt-act="marco" data-lt-indice="${indice}" aria-pressed="${evento.marco}" title="Marcar como marco (círculo preenchido)" aria-label="Marcar evento como marco"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="currentColor"/></svg></button>`
-      + `<button type="button" data-lt-act="subir" data-lt-indice="${indice}" aria-label="Mover evento para cima"${indice === 0 ? ' disabled' : ''}>↑</button>`
-      + `<button type="button" data-lt-act="descer" data-lt-indice="${indice}" aria-label="Mover evento para baixo"${ultimo ? ' disabled' : ''}>↓</button>`
-      + `<button type="button" data-lt-act="remover" data-lt-indice="${indice}" aria-label="Remover evento"${modelo.eventos.length <= 2 ? ' disabled' : ''}>×</button>`
-      + '</span></li>';
-  }).join('');
-  // `data-id` na RAIZ: os botões do card ficam fora do papel, e é este atributo
-  // que diz a que bloco eles pertencem (`el.closest('[data-id]')`).
-  return `<div class="lt-ferramentas" contenteditable="false" data-id="${esc(b.id ?? '')}">`
-    + '<div class="lt-barra" role="group" aria-label="Editar linha do tempo">'
-    + `<button type="button" data-lt-act="escala" aria-pressed="${proporcional}" title="Posicionar pelas datas, reservando espaço para leitura, ou pela ordem da lista">${proporcional ? 'Pelas datas' : 'Sequência'}</button>`
-    + `<button type="button" data-lt-act="orientacao" aria-pressed="${vertical}" title="Reta na horizontal ou na vertical">${vertical ? 'Vertical' : 'Horizontal'}</button>`
-    + `<button type="button" data-lt-act="datas" aria-pressed="${modelo.mostrarDatas}" title="Mostrar as datas sob os rótulos">Datas</button>`
-    + '<button type="button" class="lt-adicionar" data-lt-act="adicionar">+ Evento</button>'
-    + '</div>'
-    + `<ul class="lt-lista" aria-label="Eventos da linha do tempo">${linhas}</ul>`
-    + '</div>';
 }
 
 export const linhaDoTempo: DefinicaoBloco = {
@@ -206,27 +189,29 @@ export const linhaDoTempo: DefinicaoBloco = {
       opcoes: [['sequencia', 'Sequência (ordem)'], ['proporcional', 'Datas com espaçamento legível']],
     },
     {
-      key: 'orientacao', label: 'Orientação', tipo: 'escolha',
-      opcoes: [['horizontal', 'Horizontal'], ['vertical', 'Vertical']],
+      key: 'orientacao', label: 'Desenho', tipo: 'escolha',
+      opcoes: [['horizontal', 'Horizontal'], ['vertical', 'Vertical'], ['datas-a-esquerda', 'Vertical, com as datas à esquerda']],
     },
     { key: 'mostrarDatas', label: 'Mostrar as datas', tipo: 'alternancia' },
+    { key: 'ocultarAviso', label: 'Não imprimir o aviso de espaçamento', tipo: 'alternancia',
+      dica: 'O aviso “Espaçamento ilustrativo” sai na figura quando as distâncias não seguem exatamente as datas.' },
     { key: 'titulo', label: 'Título', tipo: 'texto', inline: true },
     { key: 'legenda', label: 'Legenda', tipo: 'texto', inline: true },
     { key: 'credito', label: 'Crédito', tipo: 'texto', inline: true },
     CAMPO_ETIQUETA,
     { key: 'descricao', label: 'Descrição acessível', tipo: 'area', dica: 'Vazio usa a lista de eventos.' },
   ],
-  dicaInline: 'Clique no rótulo para editar. Use a barra para acrescentar, mover, marcar como marco e trocar a escala.',
+  dicaInline: 'Clique num evento da figura para editar no painel ao lado.',
   fatias: (b, ctx) => {
     const modelo = modeloLinhaDoTempo(b.dados ?? {});
     const rotulo = ctx.numeros?.get(b.id) ?? 'Figura';
     const titulo = String(b.dados?.titulo || '').trim();
     const legenda = String(b.dados?.legenda || '').trim();
     const credito = String(b.dados?.credito || '').trim();
-    const aviso = modelo.aviso ? `<p class="lt-aviso" role="status">${esc(modelo.aviso)}</p>` : '';
+    const aviso = modelo.avisoNaFigura ? `<p class="lt-aviso" role="status">${esc(modelo.avisoNaFigura)}</p>` : '';
     const corpo = modelo.erro
       ? `<p class="lt-erro" role="alert">${esc(modelo.erro)}</p>`
-      : (modelo.orientacao === 'vertical' ? desenhoVertical(modelo) : desenhoHorizontal(modelo));
+      : (modelo.orientacao === 'horizontal' ? desenhoHorizontal(modelo) : desenhoVertical(modelo));
     const html = `<figure class="linha-do-tempo"${attr(b, linhaDoTempo)}>`
       + (titulo ? `<strong class="lt-titulo">${esc(titulo)}</strong>` : '')
       + corpo
@@ -245,10 +230,10 @@ export const linhaDoTempo: DefinicaoBloco = {
     const credito = String(b.dados?.credito || '').trim();
     if (modelo.erro) return `\\par\\noindent\\textbf{Linha do tempo não gerada: ${paraLaTeX(modelo.erro)}}\\par\n`;
     const numero = '\\refstepcounter{figure}' + (etiqueta ? `\\label{${etiqueta}}` : '');
-    const corpo = modelo.orientacao === 'vertical'
-      ? tikzVertical(modelo)
-      : tikzHorizontal(modelo);
-    const aviso = modelo.aviso ? `\\par{\\footnotesize\\color{notegray}${paraLaTeX(modelo.aviso)}}` : '';
+    const corpo = modelo.orientacao === 'horizontal'
+      ? tikzHorizontal(modelo)
+      : tikzVertical(modelo);
+    const aviso = modelo.avisoNaFigura ? `\\par{\\footnotesize\\color{notegray}${paraLaTeX(modelo.avisoNaFigura)}}` : '';
     return '\\begin{sidefigure}\n'
       + `  ${numero}\n`
       + '  \\begin{center}\n'
@@ -265,22 +250,24 @@ export const linhaDoTempo: DefinicaoBloco = {
 
 function tikzHorizontal(modelo: ModeloLinhaDoTempo): string {
   const util = 150;
-  const linhas: string[] = ['\\begin{tikzpicture}[x=1mm,y=1mm]'];
+  // `x` é fração da coluna: em milímetros fixos o último evento saía da página.
+  // Os 26 mm são a metade dos rótulos das pontas; por isso os raios levam `mm`.
+  const linhas: string[] = [`\\begin{tikzpicture}[x=\\dimexpr(\\linewidth-26mm)/${util}\\relax,y=1mm]`];
   linhasHorizontais(modelo).forEach((linha, indiceLinha) => {
-  const y = -indiceLinha * 23;
+  const y = -indiceLinha * PASSO_HORIZONTAL;
   const continua = indiceLinha < linhasHorizontais(modelo).length - 1;
-  linhas.push(`  \\draw[${continua ? '' : '-{Latex[length=2mm]},'}line width=.35pt] (0,${y}) -- (${util},${y});`);
+  linhas.push(`  \\draw[${continua ? '' : '-latex,'}line width=.35pt] (0,${y}) -- (${continua ? util : util + 11},${y});`);
   linha.eventos.forEach((evento) => {
     const x = evento.posicao * util;
     const acima = evento.acima;
     const rotulo = `\\node[${acima ? 'above' : 'below'}=${modelo.mostrarDatas && evento.data ? '8mm' : '2.5mm'},`
-      + 'align=center,text width=20mm,font=\\footnotesize,inner sep=1pt]';
+      + 'align=center,text width=25mm,font=\\footnotesize,inner sep=1pt]';
     const data = modelo.mostrarDatas && evento.data
       ? `\\node[${acima ? 'above' : 'below'}=1.2mm,font=\\scriptsize,text=black!55] at (${x.toFixed(2)},${y}) {${paraLaTeX(evento.data)}};`
       : '';
     const marca = evento.marco
-      ? `\\fill[black] (${x.toFixed(2)},${y}) circle (1.15);`
-      : `\\draw[fill=white,line width=.5pt] (${x.toFixed(2)},${y}) circle (1.15);`;
+      ? `\\fill[black] (${x.toFixed(2)},${y}) circle (1.15mm);`
+      : `\\draw[fill=white,line width=.5pt] (${x.toFixed(2)},${y}) circle (1.15mm);`;
     linhas.push(`  \\draw[line width=.5pt] (${x.toFixed(2)},${y - 1.1}) -- (${x.toFixed(2)},${y + 1.1});`);
     linhas.push(`  ${marca}`);
     linhas.push(`  ${rotulo} at (${x.toFixed(2)},${y}) {${paraLaTeX(evento.rotulo)}};`);
@@ -289,7 +276,7 @@ function tikzHorizontal(modelo: ModeloLinhaDoTempo): string {
   if (continua) {
     linhas.push('  % continuação alinhada à reta');
     for (const deslocamento of [3,5,7]) {
-      linhas.push(`  \\fill (${util + deslocamento},${y}) circle (0.4);`);
+      linhas.push(`  \\fill (${util + deslocamento},${y}) circle (0.4mm);`);
     }
   }
   });
@@ -298,22 +285,30 @@ function tikzHorizontal(modelo: ModeloLinhaDoTempo): string {
 }
 
 function tikzVertical(modelo: ModeloLinhaDoTempo): string {
-  const util = 46;
-  const x = 0;
+  // O mesmo passo por evento que a folha usa (lá, 15 ou 13 unidades em 92 mm).
+  const datasAEsquerda = modelo.orientacao === 'datas-a-esquerda' && modelo.mostrarDatas;
+  const util = (modelo.eventos.length - 1) * (modelo.orientacao === 'datas-a-esquerda' ? 10 : 11.5);
   const linhas: string[] = ['\\begin{tikzpicture}[x=1mm,y=1mm]'];
-  linhas.push(`  \\draw[-{Latex[length=2mm]},line width=.35pt] (${x},0) -- (${x},${-util});`);
+  linhas.push(`  \\draw[-latex,line width=.35pt] (0,0) -- (0,${(-util - 7).toFixed(2)});`);
   modelo.eventos.forEach((evento) => {
     const y = -evento.posicao * util;
     const marca = evento.marco
-      ? `\\fill[black] (${x},${y.toFixed(2)}) circle (1.15);`
-      : `\\draw[fill=white,line width=.5pt] (${x},${y.toFixed(2)}) circle (1.15);`;
-    linhas.push(`  \\draw[line width=.5pt] (${x - 1.1},${y.toFixed(2)}) -- (${x + 1.1},${y.toFixed(2)});`);
+      ? `\\fill[black] (0,${y.toFixed(2)}) circle (1.15);`
+      : `\\draw[fill=white,line width=.5pt] (0,${y.toFixed(2)}) circle (1.15);`;
+    linhas.push(`  \\draw[line width=.5pt] (-1.1,${y.toFixed(2)}) -- (1.1,${y.toFixed(2)});`);
     linhas.push(`  ${marca}`);
-    linhas.push(`  \\node[anchor=west,font=\\footnotesize,align=left,text width=44mm,inner sep=1pt] at (${x + 3},${y.toFixed(2)}) {${paraLaTeX(evento.rotulo)}};`);
-    if (modelo.mostrarDatas && evento.data) {
-      linhas.push(`  \\node[anchor=north west,font=\\scriptsize,text=black!55,inner sep=1pt] at (${x + 3},${(y - 1.6).toFixed(2)}) {${paraLaTeX(evento.data)}};`);
+    // `-latex` é ponta do TikZ básico; `Latex` exigiria a biblioteca arrows.meta.
+    const temData = modelo.mostrarDatas && !!evento.data;
+    const rotulo = paraLaTeX(evento.rotulo);
+    const estilo = 'font=\\footnotesize,align=left,text width=62mm,inner sep=1pt';
+    if (temData && !datasAEsquerda) {
+      // No mesmo nó, a data desce junto quando o rótulo ocupa mais de uma linha.
+      linhas.push(`  \\node[anchor=north west,${estilo}] at (3,${(y + 1.9).toFixed(2)}) {${rotulo}\\\\{\\scriptsize\\color{black!55}${paraLaTeX(evento.data)}}};`);
+      return;
     }
+    linhas.push(`  \\node[anchor=west,${estilo}] at (3,${y.toFixed(2)}) {${rotulo}};`);
+    if (temData) linhas.push(`  \\node[anchor=east,font=\\scriptsize,text=black!55,inner sep=1pt] at (-3,${y.toFixed(2)}) {${paraLaTeX(evento.data)}};`);
   });
-  linhas.push('\\end{tikzpicture}'.replace('tikzpicture', 'tikzpicture'));
+  linhas.push('\\end{tikzpicture}');
   return linhas.join('\n  ');
 }

@@ -115,7 +115,7 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
     if (!el || !paginas.contains(el) || el.hasAttribute('data-tex')) return null;
     // Campos com regras próprias continuam como sempre.
     if (el.dataset.nota != null || el.closest('[data-tabela-celula], [data-pretextual-direct], '
-      + '[data-cronograma-atividade], [data-evento-rotulo], [data-pos-textual-campo], .prancha-editor')) return null;
+      + '[data-cronograma-atividade], [data-pos-textual-campo], .prancha-editor')) return null;
     return el;
   }
 
