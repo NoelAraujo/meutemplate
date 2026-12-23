@@ -593,6 +593,26 @@ test('bloco maior que a coluna não some: entra mesmo assim e vira aviso', () =>
   assert.ok(r.paginas.flatMap(idsDaPagina).includes('t1'), 'o texto depois do estouro sumiu');
 });
 
+test('parágrafo com uma linha a mais que a folha é cortado, sem estourar nem perder texto', () => {
+  definirEscalaDeLinha(1);
+  const cabe = 196 * 96 / 25.4; // --mancha-h do livro
+  let passaramPorPouco = 0;
+  for (let n = 300; n <= 900; n += 1) {
+    limparCacheDeMedidas();
+    const r = paginar({
+      blocks: [bloco('t1', 'paragrafo', { texto: Array.from({ length: n }, (_, i) => `p${i}`).join(' ') })],
+      literal: false, nocite: false,
+    }, blocks);
+    const alturas = r.paginas.map((p) => p.texto.itens.reduce((t, { f, gap }) => t + gap + f.altura, 0));
+    assert.ok(alturas.every((a) => a <= cabe + 0.01), `${n} palavras: folha com ${Math.max(...alturas)}px de ${cabe}px`);
+    assert.deepEqual(r.avisos, [], `${n} palavras`);
+    const html = r.paginas.flatMap((p) => p.texto.itens.map(({ f }) => f.html)).join(' ');
+    assert.equal(new Set(html.match(/\bp\d+\b/gu)?.filter((x) => x !== 't1')).size, n, `${n} palavras: texto perdido`);
+    if (alturas.length === 2 && alturas[1] < 2.5 * 16.32) passaramPorPouco += 1;
+  }
+  assert.ok(passaramPorPouco > 0, 'o caso de uma linha a mais não foi exercitado');
+});
+
 test('documento sem capítulo ainda pagina; documento vazio não inventa página', () => {
   definirEscalaDeLinha(1);
   limparCacheDeMedidas();

@@ -219,6 +219,18 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
           esperaAncora = true;
           break;
         }
+        // O parágrafo passa da folha por UMA linha: a regra de viúva recusou o
+        // corte acima, e inteiro ele perderia essa linha na borda. Cede mais uma:
+        // a folha seguinte recebe duas.
+        const comDuasLinhas = cortarParaCaber({
+          fatia: f, pag, gap, espaco: disponivel - gap - (f.linhaAltura || M.linha),
+          largura, linha: M.linha, fatias, indice: i,
+        });
+        if (comDuasLinhas !== null) {
+          if (posicaoPoster) posicoesAplicadas.add(id);
+          i = comDuasLinhas;
+          break;
+        }
         // não cabe nem numa página vazia: coloca assim mesmo (o .cls deixaria
         // estourar a caixa) e avisa — com o caminho da solução quando ele
         // existe: a figura tem campo de largura no painel.
