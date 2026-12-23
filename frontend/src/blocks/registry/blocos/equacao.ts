@@ -10,7 +10,7 @@ import { defaultsDoTipo } from '../../catalogo.mts';
 
 // --- equação em linha própria -------------------------------------------
 // O .cls carrega amsmath; no corpo a equação sai como \[ ... \] e, na coluna
-// estreita, como \sideequation (que encolhe se não couber nos 38,76mm).
+// estreita, como \sideequation (que encolhe se não couber nos 40,2mm).
 // O desenho é estático (MathLive); a edição abre o <math-field> num painel.
 export const equacao: DefinicaoBloco = {
   categoria: 'ilustracao',

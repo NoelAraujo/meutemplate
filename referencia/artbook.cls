@@ -51,9 +51,9 @@
 % isso são macros com o literal: o resultado é o mesmo texto de antes) --------
 \def\bookpaperwidth{176mm}
 \def\bookpaperheight{240mm}
-\def\booktop{24mm}
-\def\bookbottom{20mm}
-\def\bookmargin{20mm}
+\def\booktop{17.5mm}
+\def\bookbottom{17.5mm}
+\def\bookmargin{17.5mm}
 \def\bookheadheight{20pt}
 \def\bookheadsep{4mm}
 \def\bookfootskip{14mm}
@@ -822,7 +822,7 @@
       \noexpand\AddToShipoutPictureBG*{\noexpand\pranchabg{\the\dimexpr\prancha@raio\relax}}}%
   \fi
   \ifprancha@sangrar
-    % A caixa do `\@outputpage` começa na mancha (24mm do topo, 20mm da
+    % A caixa do `\@outputpage` começa na mancha (17,5mm do topo e da
     % esquerda): os saltos negativos ancoram o conteúdo no canto do PAPEL, por
     % baixo das margens. O `\vbox to\paperheight` de dentro fixa a ALTURA da
     % caixa — sem ele o TeX ancora pela linha de base do primeiro pedaço e o
@@ -831,7 +831,7 @@
     \global\setbox\prancha@caixa\vbox to\paperheight\bgroup
       \parskip=0pt
       % A `minipage` abre um parágrafo com o `\hsize` de FORA (a mancha): sem
-      % isto a linha do papel (176mm) estoura os 136mm em 40mm de `Overfull
+      % isto a linha do papel (176mm) estoura os 141mm em 35mm de `Overfull
       % \hbox` — medido. O `\textwidth` acompanha porque é ele que a `minipage`
       % copia para dentro.
       \hsize=\paperwidth \linewidth=\paperwidth \textwidth=\paperwidth

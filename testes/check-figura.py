@@ -895,7 +895,7 @@ DOC_DO_PNG = {
 }
 
 # A largura da coluna de texto em mm (a mesma do CSS) e a resolução pedida.
-COLUNA_MM, DPI = 90.44, 300
+COLUNA_MM, DPI = 93.765, 300
 
 
 def medidas_do_png(dados: bytes) -> tuple[int, int] | None:

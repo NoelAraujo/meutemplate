@@ -95,35 +95,37 @@
   /* --- papel e mancha (l.48-55) ---------------------------------------- */
   --papel-w: 176mm;
   --papel-h: 240mm;
-  --m-topo:  24mm;
-  --m-base:  20mm;
-  --m-lat:   20mm;
-  --mancha-w: 136mm;                    /* 176 - 2*20 */
-  --mancha-h: 196mm;                    /* 240 - 24 - 20 */
+  /* 17,5 mm dos quatro lados. No lado a lado a direita tem 20 mm (ver a regra
+     logo depois deste :root); o PDF usa sempre a folha única. */
+  --m-topo:  17.5mm;
+  --m-base:  17.5mm;
+  --m-lat:   17.5mm;
+  --mancha-w: 141mm;                    /* 176 - 2*17,5 */
+  --mancha-h: 205mm;                    /* 240 - 2*17,5 */
 
   /* --- grade (l.118-120, 955-956) --------------------------------------
-     136mm livres, separados pelo gutter de 0,05\textwidth = 6,8mm.
-     A coluna de LEITURA é a primeira (larga, 0,7 x (136-6,8) = 90,44mm) e a de
-     NOTAS a segunda (estreita, 0,3 = 38,76mm).
-     Conferido no main.pdf: a régua da seção (que mora na coluna de leitura) vai
-     de x=19,9mm a 110,1mm — a margem de 20mm mais os 90,44mm da coluna. */
-  --gutter:     6.8mm;
-  --col-nota:   38.76mm;
-  --col-texto:  90.44mm;
+     141mm livres, separados pelo gutter de 0,05\textwidth = 7,05mm.
+     A coluna de LEITURA é a primeira (larga, 0,7 x (141-7,05) = 93,765mm) e a de
+     NOTAS a segunda (estreita, 0,3 = 40,185mm).
+     As proporções são as do `.cls` (\gridratio e \gridsep). */
+  --gutter:     7.05mm;
+  --col-nota:   40.185mm;
+  --col-texto:  93.765mm;
 
   /* --- fio e fólio (l.94 e l.204-210) ----------------------------------
-     A régua do fólio fica no meio da margem de topo. Medido no PDF:
-     y = 13,71mm do alto do papel; largura 156mm (= mancha 136 + foliobleed 20).
+     A régua do fólio fica na margem de topo. No PDF ela acompanha \booktop:
+     era 13,71mm (medido) com topo de 24mm, é 7,21mm com 17,5mm. Largura
+     158,5mm (= mancha 141 + foliobleed 17,5).
      Em página par ela começa no fio do papel (x=0) e termina onde termina o
-     texto (156mm); em ímpar começa na margem (20mm) e vai até o fio direito. */
+     texto (158,5mm); em ímpar começa na margem (17,5mm) e vai até o fio direito. */
   --fio:          0.3pt;
-  --folio-topo:   13.71mm;
+  --folio-topo:   7.21mm;
   /* `\foliorulesep` (l.96) + o `\parskip` que o TeX insere depois do `\par`
      que fecha a linha da régua (`\bodyparskip` 5pt, l.123). Medido no main.pdf:
      a linha de base do número fica 13,65pt abaixo do fio. */
   --folio-vão:    7pt;
-  --folio-largura: 156mm;
-  --folio-bleed:  20mm;
+  --folio-largura: 158.5mm;
+  --folio-bleed:  17.5mm;
 
   /* --- tipos (l.122-124; extarticle 10pt) ------------------------------
      \normalsize 10pt/12pt, \small 9pt/11pt, \footnotesize 8pt/9,5pt,
@@ -183,6 +185,16 @@
   --viz-pos-strong:         #C68A1E;   /* --mustard */
 }
 
+/* Lado a lado: 17,5mm à esquerda e 20mm à direita = 138,5mm de mancha, com as
+   mesmas proporções da grade. O `app.ts` repagina quando o modo troca. */
+html[data-perfil-documento="artbook"][data-paginas-pares="sim"]:not([data-folha-exercicios]) {
+  --mancha-w: 138.5mm;
+  --gutter: 6.925mm;
+  --col-nota: 39.4725mm;
+  --col-texto: 92.1025mm;
+  --folio-largura: 156mm;
+}
+
 /* ==========================================================================
    A folha de papel
    ========================================================================== */
@@ -205,7 +217,7 @@
   hanging-punctuation: none;
 }
 
-/* A mancha: 24mm de topo, 20mm embaixo e dos lados.
+/* A mancha: 17,5mm de margem em toda a volta.
    É uma coluna flex para o cabeçalho de capítulo (quando existe) empurrar a
    grade sem conta de altura, como o \chapterhead faz antes do paracol. */
 .mancha {
@@ -220,7 +232,7 @@
    modo de exibição:
 
      PÁGINA SIMPLES -> a folha inteira é desenhada como uma PAR: régua sangrando
-       até a borda esquerda do papel (x=0) e terminando a 156mm, número alinhado
+       até a borda esquerda do papel (x=0) e terminando no fim do texto, número alinhado
        à direita, e CADA página leva o PRÓPRIO número (n).
      REVISTA        -> o fólio de abertura do .cls: a PAR leva "n-1--n" e a
        ÍMPAR leva nada (ou "n" na última, ou "n--n+1" quando a seguinte não tem

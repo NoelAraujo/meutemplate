@@ -16,7 +16,7 @@ O que ele prova, em seis frentes:
     4. ESPAÇO     a folha NÃO perde a barra de Espaço para o motor (o texto da
                   folha é `contenteditable`, e o `keydown` do motor só ignora
                   INPUT/SELECT/TEXTAREA);
-    5. LATERAL    na coluna de notas (38,76mm) o desenho cabe: nenhum rótulo de
+    5. LATERAL    na coluna de notas (40,2mm) o desenho cabe: nenhum rótulo de
                   eixo fica fora do quadro — era o defeito do eixo X cortado;
     6. EXPORTAÇÃO `desenharFigura` + `imagemDoQuadro` tiram o PNG do campo (a
                   composição das camadas), e o caminho do Plotly não regride.

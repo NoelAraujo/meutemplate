@@ -145,9 +145,9 @@ MARCADOR_BLOCO = 'artbook:bloco'
 MARCADOR_CAMPO = 'artbook:campo'
 VERSAO_TEXTO = 1
 
-# Largura do código na folha do formato atual. A coluna de leitura tem 90,44mm;
+# Largura do código na folha do formato atual. A coluna de leitura tem ~93mm;
 # o cartão de código gasta 12pt na faixa dos números e 10pt à direita, e a fonte
-# é a monoespaçada de 8pt: sobram ~82mm, o que MEDE ~45 colunas no navegador
+# é a monoespaçada de 8pt: sobram ~85mm, o que dá ao menos ~45 colunas no navegador
 # (frontend/tests/codigo-37.browser.py). Com 37 caracteres de conteúdo sobram
 # ~8 colunas — dois níveis de indentação de 4 espaços — sem quebrar a linha.
 # A opção --limite-codigo N troca o limite para outros formatos; 0 desliga.

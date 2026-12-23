@@ -224,7 +224,7 @@ export function criarFiguraPlot({
    *
    * A assinatura não carrega a LARGURA, e não deve carregar: a mesma equação,
    * tipo, altura e opções são a mesma figura. Só que o QUADRO muda de largura com
-   * a COLUNA — 90,44mm na de texto, 38,76mm na de notas —, e um gráfico desenhado
+   * a COLUNA — 93,8mm na de texto, 40,2mm na de notas —, e um gráfico desenhado
    * para uma largura fica CORTADO na outra (o quadro tem `overflow: hidden` de
    * propósito). Era o defeito relatado: a figura que o autor movia para a
    * lateral continuava com o layout da coluna de texto — medido, o SVG saía com

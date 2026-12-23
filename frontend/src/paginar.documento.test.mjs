@@ -25,10 +25,10 @@ import { instalarDomFalso, definirEscalaDeLinha, variaveisDoCss } from './test-d
 const MEDIDAS_DO_LIVRO = {
   '--papel-w': '176mm',
   '--papel-h': '240mm',
-  '--mancha-w': '136mm',
-  '--mancha-h': '196mm',
-  '--col-nota': '38.76mm',
-  '--col-texto': '90.44mm',
+  '--mancha-w': '141mm',
+  '--mancha-h': '205mm',
+  '--col-nota': '40.185mm',
+  '--col-texto': '93.765mm',
   '--entrelinha': '12.24pt',
   '--nota-ent': '8.74pt',
   '--abaixo-capitulo': '11.5pt',
@@ -208,7 +208,7 @@ test('exemplo da aula 01: 4 páginas, com o capítulo abrindo a primeira', () =>
       },
       {
         numero: 3, folio: '', prancha: null, capitulo: false, nota: [],
-        texto: ['ex021', 'ex022', 'ex023', 'ex024', 'ex025', 'ex026', 'ex027', 'ex028', 'ex029'],
+        texto: ['ex021', 'ex022', 'ex023', 'ex024', 'ex025', 'ex026', 'ex027', 'ex028'],
       },
       {
         numero: 4, folio: '3–4', prancha: null, capitulo: false, nota: [],
@@ -238,7 +238,7 @@ test('tabela comprida PARTE entre páginas: cabeçalho repetido, legenda e texto
   instalarDomFalso(MEDIDAS_DO_LIVRO);
   definirEscalaDeLinha(1);
   limparCacheDeMedidas();
-  // 120 linhas de três colunas: passa de uma coluna inteira (196mm), que é
+  // 120 linhas de três colunas: passa de uma coluna inteira (205mm), que é
   // exatamente o caso que antes estourava a mancha e virava aviso.
   const linhas = [['A', 'B', 'C']];
   for (let i = 1; i <= 120; i += 1) linhas.push([`linha ${i}`, `valor ${i}`, `outro ${i}`]);
@@ -595,7 +595,7 @@ test('bloco maior que a coluna não some: entra mesmo assim e vira aviso', () =>
 
 test('parágrafo com uma linha a mais que a folha é cortado, sem estourar nem perder texto', () => {
   definirEscalaDeLinha(1);
-  const cabe = 196 * 96 / 25.4; // --mancha-h do livro
+  const cabe = 205 * 96 / 25.4; // --mancha-h do livro
   let passaramPorPouco = 0;
   for (let n = 300; n <= 900; n += 1) {
     limparCacheDeMedidas();

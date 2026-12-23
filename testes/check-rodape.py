@@ -51,8 +51,9 @@ TOL_FILETE = 0.4      # a largura do filete da ABNT (50 mm)
 TOL_MARGEM = 0.4      # onde o filete começa (a margem esquerda)
 VAO_BADGE = 3.5       # pt(11) = 3,88 mm; sem o vão sobram 8pt = 2,82 mm
 
-# O filete do artbook é 0,35 da coluna de leitura (90,44 mm) = 31,65 mm.
-FILETE_ARTBOOK = 31.65
+# O filete do artbook é 0,35 da coluna de leitura: 32,8 mm em uma folha e
+# 32,2 mm no lado a lado. O valor do meio serve aos dois com TOL_FILETE.
+FILETE_ARTBOOK = 32.5
 
 # A folha, em milímetros, com o zoom do editor já desfeito. A régua do filete e
 # o badge são lidos como caixas; o texto da nota é um `inline` de várias linhas,
