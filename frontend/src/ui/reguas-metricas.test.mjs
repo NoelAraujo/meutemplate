@@ -9,6 +9,7 @@ const {
   dimensoesDoPapel,
   dimensoesUteis,
   formatarMarca,
+  formatarMargem,
   formatarMedida,
   ladoDaFolha,
   limitarAoPapel,
@@ -213,4 +214,12 @@ test('ladoDaFolha só vai para a direita em página dupla à direita do centro',
 test('chaveSvgDaFolha codifica o que força o redesenho', () => {
   assert.equal(chaveSvgDaFolha(21, 29.7, 37.8, 'esq', 'cm'), '21.00|29.70|37.80|esq|cm');
   assert.equal(chaveSvgDaFolha(21, 29.7, 37.8, 'dir', 'mm'), '21.00|29.70|37.80|dir|mm');
+});
+
+test('formatarMargem mostra o valor exato da margem, sem zeros sobrando', () => {
+  assert.equal(formatarMargem(1.75, 'cm'), '1,75 cm');
+  assert.equal(formatarMargem(2.5, 'cm'), '2,5 cm');
+  assert.equal(formatarMargem(3, 'cm'), '3,0 cm');
+  assert.equal(formatarMargem(1.75, 'mm'), '17,5 mm');
+  assert.equal(formatarMargem(2.5, 'mm'), '25 mm');
 });

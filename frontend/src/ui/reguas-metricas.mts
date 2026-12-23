@@ -24,6 +24,13 @@ export function formatarMedida(cm: number, unidade: UnidadeRegua, comUnidade = t
   return comUnidade ? `${v} cm` : v;
 }
 
+/** Margem do template: valor exato (1,75 cm; 17,5 mm), sem zeros sobrando. */
+export function formatarMargem(cm: number, unidade: UnidadeRegua): string {
+  if (unidade === 'mm') return `${String(Math.round(cm * 100) / 10).replace('.', ',')} mm`;
+  const v = cm.toFixed(2).replace(/0$/u, '').replace('.', ',');
+  return `${v} cm`;
+}
+
 export function formatarMarca(cm: number, unidade: UnidadeRegua): string {
   if (unidade === 'mm') return String(Math.round(cm * 10));
   return Number.isInteger(cm) ? String(cm) : cm.toFixed(1).replace('.', ',');

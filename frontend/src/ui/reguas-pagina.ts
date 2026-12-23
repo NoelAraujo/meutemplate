@@ -20,6 +20,7 @@ import {
   chaveSvgDaFolha,
   dimensoesDoPapel,
   dimensoesUteis,
+  formatarMargem,
   formatarMedida,
   ladoDaFolha,
   limitarAoPapel,
@@ -121,7 +122,19 @@ function lerMargensDoPapel(papel: HTMLElement, referencia?: MargensCm | null): M
     if (referencia?.temMancha) return referencia;
     return { topo: 0, base: 0, esq: 0, dir: 0, temMancha: false };
   }
-  return margensEmCm(pw, ph, mancha.offsetLeft, mancha.offsetTop, mancha.offsetWidth, mancha.offsetHeight);
+  // `offset*` arredonda para px inteiro (17,5 mm viraria 1,75 de um lado e 1,77 do
+  // outro). O estilo computado traz a fração e, como ele, ignora zoom e animação.
+  const folha = getComputedStyle(papel);
+  const caixa = getComputedStyle(mancha);
+  const px = (valor: string, reserva: number): number => {
+    const n = parseFloat(valor);
+    return Number.isFinite(n) ? n : reserva;
+  };
+  return margensEmCm(
+    px(folha.width, pw), px(folha.height, ph),
+    px(caixa.left, mancha.offsetLeft), px(caixa.top, mancha.offsetTop),
+    px(caixa.width, mancha.offsetWidth), px(caixa.height, mancha.offsetHeight),
+  );
 }
 
 function nomeDoElemento(el: HTMLElement): string {
@@ -401,7 +414,7 @@ export function criarReguasDePagina({
         faixa.classList.add('ativa');
         zona.classList.add('ativa');
         margensOverlay.classList.add('espiar');
-        tooltip.innerHTML = `<strong>${rotulo}: ${formatarMedida(valor, unidade)}</strong><small>Definida pelo template (somente leitura)</small>`;
+        tooltip.innerHTML = `<strong>${rotulo}: ${formatarMargem(valor, unidade)}</strong><small>Definida pelo template (somente leitura)</small>`;
         tooltip.classList.add('visivel');
         moverTooltip(ev);
       }, { signal });
@@ -535,13 +548,13 @@ export function criarReguasDePagina({
         folha.mzDir.style.width = `${mDirPx}px`;
 
         folha.pillTopo.style.top = `${mTopoPx / 2}px`;
-        folha.pillTopo.textContent = `Sup ${formatarMedida(margens.topo, unidade)}`;
+        folha.pillTopo.textContent = `Sup ${formatarMargem(margens.topo, unidade)}`;
         folha.pillBase.style.bottom = `${mBasePx / 2}px`;
-        folha.pillBase.textContent = `Inf ${formatarMedida(margens.base, unidade)}`;
+        folha.pillBase.textContent = `Inf ${formatarMargem(margens.base, unidade)}`;
         folha.pillEsq.style.left = `${mEsqPx / 2}px`;
-        folha.pillEsq.textContent = `Esq ${formatarMedida(margens.esq, unidade)}`;
+        folha.pillEsq.textContent = `Esq ${formatarMargem(margens.esq, unidade)}`;
         folha.pillDir.style.right = `${mDirPx / 2}px`;
-        folha.pillDir.textContent = `Dir ${formatarMedida(margens.dir, unidade)}`;
+        folha.pillDir.textContent = `Dir ${formatarMargem(margens.dir, unidade)}`;
 
         const uteis = dimensoesUteis(larguraCm, alturaCm, margens);
         folha.manchaTag.style.bottom = `${mBasePx + 6}px`;
@@ -559,6 +572,12 @@ export function criarReguasDePagina({
         folhas.delete(papel);
       }
     }
+
+    // Trocar entre 1 página e lado a lado DESLIZA as folhas (bancada-layout.ts).
+    // A medida deste quadro é a do meio do caminho: acompanha até a folha parar.
+    const emMovimento = [...papeisVisiveis].some((papel) =>
+      papel.getAnimations?.().some((animacao) => animacao.playState === 'running'));
+    if (emMovimento) agendarSincronizacao();
   }
 
   function agendarSincronizacao(): void {
