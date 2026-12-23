@@ -2,8 +2,8 @@
 % meutemplate-limpo.sty — adaptador do perfil "Página limpa · 1 coluna".
 %
 % A base é a `article` do TeX Live. Aqui ficam só as medidas e a tipografia da
-% folha limpa, medidas no CSS (`frontend/css/pagina-limpa.css`): A4, 25 mm de
-% margem em toda a volta, mancha de 160 × 247 mm, corpo serifado de 11 pt com
+% folha limpa, medidas no CSS (`frontend/css/pagina-limpa.css`): A4, 17,5 mm de
+% margem em toda a volta, mancha de 175 × 262 mm, corpo serifado de 11 pt com
 % entrelinha de 17 pt.
 %
 % O corpo comum (títulos, citação longa, código, legenda, referências) vem de
@@ -20,8 +20,8 @@
 \RequirePackage{iftex}
 \ifPDFTeX \RequirePackage[T1]{fontenc}\fi
 \RequirePackage[brazil]{babel}
-% 210 - 2*25 = 160 mm de texto; 297 - 2*25 = 247 mm de altura.
-\RequirePackage[a4paper,top=25mm,left=25mm,textwidth=160mm,textheight=247mm]{geometry}
+% 210 - 2*17,5 = 175 mm de texto; 297 - 2*17,5 = 262 mm de altura.
+\RequirePackage[a4paper,top=17.5mm,left=17.5mm,textwidth=175mm,textheight=262mm]{geometry}
 
 % O CSS pede uma serifada ('Times New Roman' / Liberation Serif). No LaTeX a
 % equivalente métrica é a Times — mas o `mathptmx` só funciona se as MÉTRICAS

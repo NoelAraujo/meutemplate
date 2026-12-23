@@ -11,19 +11,27 @@ export function iniciarBancadaLayout(): () => void {
   const chavePares = 'meutemplate-paginas-pares-v1';
   const animacoesFolha = new WeakMap<HTMLElement, Animation>();
   const movimentoReduzido = matchMedia('(prefers-reduced-motion: reduce)');
+  const folhasNaTela = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('#paginas > .papel')];
+  // Há template cuja margem depende do modo (Página limpa): o app repagina aqui,
+  // antes de a animação medir o destino, porque as folhas podem ser recriadas.
+  const aplicarPares = (valor: string): void => {
+    raiz.dataset.paginasPares = valor;
+    window.dispatchEvent(new CustomEvent('artbook:geometria-da-folha'));
+  };
   const animarPares = (anterior: string | undefined, proximo: string): void => {
     // A preferência inicial não deve animar o primeiro desenho do documento.
     if ((anterior !== 'sim' && anterior !== 'nao') || anterior === proximo) return;
-    const folhas = [...document.querySelectorAll<HTMLElement>('#paginas > .papel')];
-    if (folhas.length === 0) return;
+    const folhas = folhasNaTela();
+    if (folhas.length === 0) { aplicarPares(proximo); return; }
     for (const folha of folhas) animacoesFolha.get(folha)?.cancel();
-    const antes = new Map(folhas.map(folha => [folha, folha.getBoundingClientRect()]));
-    raiz.dataset.paginasPares = proximo;
+    const antes = folhas.map(folha => folha.getBoundingClientRect());
+    aplicarPares(proximo);
     // Ler as novas caixas força o layout depois da troca de fluxo.
-    const depois = folhas.map(folha => [folha, folha.getBoundingClientRect()] as const);
+    const depois = folhasNaTela().map(folha => [folha, folha.getBoundingClientRect()] as const);
     const reduzido = movimentoReduzido.matches;
-    for (const [folha, destino] of depois) {
-      const origem = antes.get(folha)!;
+    for (const [indice, [folha, destino]] of depois.entries()) {
+      const origem = antes[indice];
+      if (!origem) continue; // folha que só existe na nova paginação
       const dx = origem.left - destino.left;
       const dy = origem.top - destino.top;
       const escala = folha.offsetWidth ? destino.width / folha.offsetWidth : 1;
@@ -52,7 +60,7 @@ export function iniciarBancadaLayout(): () => void {
       // animarPares lê a posição antiga, aplica o novo layout e faz o FLIP.
       animarPares(anterior, proximo);
     } else {
-      raiz.dataset.paginasPares = proximo;
+      aplicarPares(proximo);
     }
     const botao = document.getElementById('revista');
     botao?.setAttribute('aria-checked', String(ativo));

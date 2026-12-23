@@ -24,19 +24,22 @@
 
 /* As regras são SÓ destes dois templates: a folha fica carregada depois de uma
    troca, e o Artbook também é `duas-colunas` — sem o escopo ele virava A4 com
-   letra serifada. `:where()` mantém a especificidade de antes. */
+   letra serifada. Nas medidas é `:is()`: com `:where()` elas empatavam com as do
+   `academico.css`, e a margem dependia de qual folha carregasse por último. */
 
-/* --- medidas da folha: A4 com 25 mm de margem em toda a volta --------------
-   210 - 2*25 = 160 mm de mancha; 297 - 2*25 = 247 mm. */
-html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="uma-coluna"],
-html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="duas-colunas"] {
+/* --- medidas da folha: A4 com 17,5 mm de margem em toda a volta ------------
+   210 - 2*17,5 = 175 mm de mancha; 297 - 2*17,5 = 262 mm. No modo lado a lado a
+   margem direita é de 25 mm (ver o fim deste trecho): a largura do texto muda, e
+   o `app.ts` repagina quando o modo troca. O PDF usa sempre a folha única. */
+html:is([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="uma-coluna"],
+html:is([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="duas-colunas"] {
   --papel-w: 210mm;
   --papel-h: 297mm;
-  --m-topo: 25mm;
-  --m-base: 25mm;
-  --m-lat: 25mm;
-  --mancha-w: 160mm;
-  --mancha-h: 247mm;
+  --m-topo: 17.5mm;
+  --m-base: 17.5mm;
+  --m-lat: 17.5mm;
+  --mancha-w: 175mm;
+  --mancha-h: 262mm;
 
   /* corpo serifado de 11 pt com entrelinha 1,4 — legível e neutro */
   --corpo: 11pt;
@@ -65,17 +68,29 @@ html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagin
 }
 
 /* --- uma coluna: a mancha inteira ---------------------------------------- */
-html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="uma-coluna"] {
+html:is([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="uma-coluna"] {
   --gutter: 0mm;
   --col-nota: 0mm;
-  --col-texto: 160mm;
+  --col-texto: 175mm;
 }
 
-/* --- duas colunas IGUAIS: (160 - 8) / 2 = 76 mm cada --------------------- */
-html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="duas-colunas"] {
+/* --- duas colunas IGUAIS: (175 - 8) / 2 = 83,5 mm cada ------------------- */
+html:is([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="duas-colunas"] {
   --gutter: 8mm;
-  --col-nota: 76mm;
-  --col-texto: 76mm;
+  --col-nota: 83.5mm;
+  --col-texto: 83.5mm;
+}
+
+/* --- lado a lado: esquerda 17,5 mm e direita 25 mm -------------------------
+   210 - 17,5 - 25 = 167,5 mm; em duas colunas, (167,5 - 8) / 2 = 79,75 mm. */
+html:is([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="uma-coluna"][data-paginas-pares="sim"] {
+  --mancha-w: 167.5mm;
+  --col-texto: 167.5mm;
+}
+html:is([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="duas-colunas"][data-paginas-pares="sim"] {
+  --mancha-w: 167.5mm;
+  --col-nota: 79.75mm;
+  --col-texto: 79.75mm;
 }
 
 /* --- tipografia da folha -------------------------------------------------- */
@@ -113,7 +128,7 @@ html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagin
    par/ímpar do modo lado a lado, e o número é sempre o da própria folha. */
 html:is([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao] .papel[data-paridade] .folio {
   top: auto;
-  bottom: 12.5mm;
+  bottom: 7mm;
   color: #000;
   font-family: var(--mancha-font);
   font-size: 12pt;

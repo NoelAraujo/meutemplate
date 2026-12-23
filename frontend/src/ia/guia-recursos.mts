@@ -30,8 +30,8 @@ de instituição:
 
 | Template | Composição | Para quê |
 |---|---|---|
-| **Página limpa · 1 coluna** | A4, uma coluna de 160 mm | texto corrido, resumo, anotação, prova |
-| **Página limpa · 2 colunas** | A4, duas colunas **iguais** (76 mm cada, 8 mm de vão) | ficha de exercícios, handout, jornal, resumo em duas colunas |
+| **Página limpa · 1 coluna** | A4, uma coluna de 175 mm | texto corrido, resumo, anotação, prova |
+| **Página limpa · 2 colunas** | A4, duas colunas **iguais** (83,5 mm cada, 8 mm de vão) | ficha de exercícios, handout, jornal, resumo em duas colunas |
 
 - **Como escolher:** chip do projeto → **Documento → Template…** → cartão
   **Autoral** → *Página limpa*. A escolha fica no projeto.
@@ -40,7 +40,7 @@ de instituição:
 - Na versão de **duas colunas**, o inspetor mostra **Coluna** para **qualquer
   bloco**: *esquerda* é a coluna de texto, *direita* é a de notas. Sem escolha, o
   bloco vai para a esquerda; o conteúdo de uma coluna **não continua** na outra.
-- O PDF sai em **A4** com margens de 25 mm, corpo serifado de 11 pt (entrelinha
+- O PDF sai em **A4** com margens de 17,5 mm, corpo serifado de 11 pt (entrelinha
   17 pt), títulos em preto sem régua e fólio discreto no pé.
 - No LaTeX, os dois usam a classe \`article\` do TeX Live com o adaptador
   \`meutemplate-limpo\` (uma coluna) ou \`meutemplate-limpo-duas-colunas\` (grade em

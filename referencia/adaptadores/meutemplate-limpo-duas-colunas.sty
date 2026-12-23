@@ -3,7 +3,7 @@
 % "Página limpa · 2 colunas".
 %
 % Carrega o adaptador da página limpa e troca a "grade" do gerador por duas
-% colunas IGUAIS (76 mm cada, 8 mm de vão — `frontend/css/pagina-limpa.css`).
+% colunas IGUAIS (83,5 mm cada, 8 mm de vão — `frontend/css/pagina-limpa.css`).
 %
 % O gerador (`exportar.ts`) cerca cada capítulo com:
 %     \gridstart  <coluna de texto>  \gridmid  <coluna de notas>  \gridend
@@ -19,9 +19,9 @@
 \RequirePackage{meutemplate-limpo}
 \RequirePackage{paracol}
 
-% 2 × 76 mm + 8 mm de vão = 160 mm de mancha. O `paracol` calcula a largura de
+% 2 × 83,5 mm + 8 mm de vão = 175 mm de mancha. O `paracol` calcula a largura de
 % cada coluna a partir do `\columnratio`; 0,5/0,5 deixa as duas iguais.
-\setcolumnwidth{76mm/8mm,76mm}
+\setcolumnwidth{83.5mm/8mm,83.5mm}
 \globalcounter*
 
 % ATENÇÃO à ORDEM: o gerador emite primeiro a coluna de NOTAS e depois a de

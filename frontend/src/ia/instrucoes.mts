@@ -550,8 +550,8 @@ referências obrigatórias. Nada precisa existir — escreva só o que o usuári
 em blocos comuns (parágrafo, lista, tabela, figura, código, citação).
 Não crie bloco "pretextuais-*": nenhum pertence a este template.
 ${duas
-      ? 'A folha tem DUAS colunas IGUAIS (76 mm cada): o campo "coluna" do bloco decide onde ele cai — "texto" é a coluna da ESQUERDA e "nota" a da DIREITA. Sem o campo, o bloco vai para a esquerda. O conteúdo de uma coluna não continua na outra.'
-      : 'A folha tem UMA coluna de 160 mm: não use o campo "coluna" (ele é ignorado aqui).'}
+      ? 'A folha tem DUAS colunas IGUAIS (83,5 mm cada): o campo "coluna" do bloco decide onde ele cai — "texto" é a coluna da ESQUERDA e "nota" a da DIREITA. Sem o campo, o bloco vai para a esquerda. O conteúdo de uma coluna não continua na outra.'
+      : 'A folha tem UMA coluna de 175 mm: não use o campo "coluna" (ele é ignorado aqui).'}
 A numeração de figuras, tabelas, equações e programas é automática; legenda,
 crédito e etiqueta ficam no próprio bloco.`, REGRAS_FOLHA_E_LACUNAS, REGRA_CITACAO_AUTORAL].join('\n\n');
   }

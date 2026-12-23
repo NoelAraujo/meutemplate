@@ -174,7 +174,7 @@ function regrasDoPerfil(perfil: string): string {
     return [
       'Página limpa (duas colunas iguais): folha A4 sem capa, sumário ou pré-textuais.',
       'Cada bloco pode ir para uma coluna: "coluna":"texto" (esquerda) ou "coluna":"nota" (direita); sem o campo, vai para a esquerda.',
-      'As duas colunas têm a mesma largura (76 mm) — o conteúdo de uma não continua na outra.',
+      'As duas colunas têm a mesma largura (83,5 mm) — o conteúdo de uma não continua na outra.',
       'Não crie bloco pretextuais-*: este template não gera folhas pré-textuais.',
       CITACAO_AUTORAL_RESUMO,
       REGRAS_FOLHA_E_LACUNAS_DO_PACOTE,

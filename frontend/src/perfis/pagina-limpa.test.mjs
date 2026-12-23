@@ -37,17 +37,20 @@ test('os dois templates existem no grupo Autoral, com as composições certas', 
 });
 
 test('o CSS da folha limpa define a geometria A4 e as duas colunas iguais', () => {
-  // A4 com 25 mm de margem: 210 - 50 = 160 mm de mancha; 297 - 50 = 247 mm.
+  // A4 com 17,5 mm de margem: 210 - 35 = 175 mm de mancha; 297 - 35 = 262 mm.
   for (const [nome, valor] of [
     ['--papel-w', '210mm'], ['--papel-h', '297mm'],
-    ['--mancha-w', '160mm'], ['--mancha-h', '247mm'],
-    ['--m-topo', '25mm'], ['--m-lat', '25mm'],
+    ['--mancha-w', '175mm'], ['--mancha-h', '262mm'],
+    ['--m-topo', '17.5mm'], ['--m-base', '17.5mm'], ['--m-lat', '17.5mm'],
   ]) {
     assert.match(CSS, new RegExp(`${nome}:\\s*${valor};`, 'u'), `${nome} = ${valor}`);
   }
-  // Uma coluna: a mancha inteira. Duas: 76 + 8 + 76 = 160 mm.
-  assert.match(CSS, /\[data-composicao="uma-coluna"\] \{\s*--gutter: 0mm;\s*--col-nota: 0mm;\s*--col-texto: 160mm;/u);
-  assert.match(CSS, /\[data-composicao="duas-colunas"\] \{\s*--gutter: 8mm;\s*--col-nota: 76mm;\s*--col-texto: 76mm;/u);
+  // Uma coluna: a mancha inteira. Duas: 83,5 + 8 + 83,5 = 175 mm.
+  assert.match(CSS, /\[data-composicao="uma-coluna"\] \{\s*--gutter: 0mm;\s*--col-nota: 0mm;\s*--col-texto: 175mm;/u);
+  assert.match(CSS, /\[data-composicao="duas-colunas"\] \{\s*--gutter: 8mm;\s*--col-nota: 83\.5mm;\s*--col-texto: 83\.5mm;/u);
+  // Lado a lado: 17,5 à esquerda e 25 à direita = 167,5 mm (79,75 + 8 + 79,75).
+  assert.match(CSS, /\[data-composicao="uma-coluna"\]\[data-paginas-pares="sim"\] \{\s*--mancha-w: 167\.5mm;\s*--col-texto: 167\.5mm;/u);
+  assert.match(CSS, /\[data-composicao="duas-colunas"\]\[data-paginas-pares="sim"\] \{\s*--mancha-w: 167\.5mm;\s*--col-nota: 79\.75mm;\s*--col-texto: 79\.75mm;/u);
   // O Artbook também é `duas-colunas`, e esta folha fica carregada depois de uma
   // troca de template: regra sem o id do perfil deformaria o livro.
   assert.doesNotMatch(CSS, /html\[data-composicao/u);
@@ -83,7 +86,7 @@ test('o adaptador de duas colunas troca a grade por paracol com o texto à esque
   assert.match(fonte, /\\renewcommand\{\\gridend\}\{\\end\{paracol\}\}/u);
   // A ordem importa: o gerador emite a coluna de NOTAS primeiro. Sem o
   // `\switchcolumn` no `\gridstart`, o texto sairia à direita no PDF.
-  assert.match(fonte, /setcolumnwidth\{76mm\/8mm,76mm\}/u);
+  assert.match(fonte, /setcolumnwidth\{83\.5mm\/8mm,83\.5mm\}/u);
 });
 
 test('a página limpa não é um template acadêmico: não tem pré-textuais nem regras ABNT', () => {

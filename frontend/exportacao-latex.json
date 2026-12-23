@@ -303,7 +303,7 @@
         "mathptmx"
       ],
       "aproximado": false,
-      "observacoes": "Página em branco, uma coluna. A base é a article do TeX Live; as medidas (A4, 25 mm de margem, 160x247 mm de mancha, corpo 11/17 pt) vêm de frontend/css/pagina-limpa.css e o adaptador as aplica. Nada é obrigatório: o usuário insere os blocos que quiser."
+      "observacoes": "Página em branco, uma coluna. A base é a article do TeX Live; as medidas (A4, 17,5 mm de margem, 175x262 mm de mancha, corpo 11/17 pt) vêm de frontend/css/pagina-limpa.css e o adaptador as aplica. Nada é obrigatório: o usuário insere os blocos que quiser."
     },
     "nuwell-report": {
       "classe": "article",
@@ -357,7 +357,7 @@
         "paracol"
       ],
       "aproximado": false,
-      "observacoes": "Página em branco com duas colunas iguais (76 mm cada, 8 mm de vão). O adaptador redefine a grade do gerador com paracol: a coluna de texto sai à esquerda e a de notas à direita, como na folha. Cada bloco vai para a coluna escolhida no inspetor (o perfil declara colunasLivres)."
+      "observacoes": "Página em branco com duas colunas iguais (83,5 mm cada, 8 mm de vão). O adaptador redefine a grade do gerador com paracol: a coluna de texto sai à esquerda e a de notas à direita, como na folha. Cada bloco vai para a coluna escolhida no inspetor (o perfil declara colunasLivres)."
     }
   }
 }

@@ -692,6 +692,17 @@ function restaurarAncora(ancora: { id: string; nth: number; topo: number } | nul
   if (Math.abs(delta) > 2) elArea.scrollTop += delta;
 }
 
+/** Largura da mancha na última paginação; vazia até o primeiro desenho. */
+let manchaPaginada = '';
+const manchaAtual = (): string =>
+  getComputedStyle(document.documentElement).getPropertyValue('--mancha-w').trim();
+
+// 1 página × lado a lado: na Página limpa a margem direita muda com o modo, e o
+// texto tem de ser repaginado. Nos outros templates a mancha é a mesma: nada a fazer.
+window.addEventListener('artbook:geometria-da-folha', () => {
+  if (manchaPaginada && manchaAtual() !== manchaPaginada) renderizar();
+});
+
 function renderizar({ inspetor = false, documentoTemporario = null, seguir = null }: { inspetor?: boolean; documentoTemporario?: BlocoEstado[] | null; seguir?: string | null } = {}) {
   const previa = documentoTemporario !== null;
   if (sugestaoCompondo && !previa) {
@@ -737,6 +748,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
     // enquanto a folha desenha 613px — a última figura da página saía cortada.
     const perfil = resolverPerfil(catalogoPadrao, st.doc.estilo) || catalogoPadrao[0];
     if (!previa) document.documentElement.dataset.frenteVerso = frenteVersoAtivo(docDoDesenho) ? 'sim' : 'nao';
+    manchaPaginada = manchaAtual();
     resultado = medir('render.paginar', () => paginar(docDoDesenho, blocks, { composicao: perfil.composicao }));
     if (resultado?.avisos?.length) diagnosticarPerfil({
       modulo: 'composicao', etapa: 'avisos-paginacao', perfil: perfil.id,
