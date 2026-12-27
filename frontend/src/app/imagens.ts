@@ -151,7 +151,7 @@ function aplicarUrlLocal(imagemElemento: HTMLImageElement, src: string, url: str
  * ensinam agora (e pedem UM redesenho), as outras ensinam quando carregarem.
  */
 function observarImagens() {
-  for (const img of elPaginas.querySelectorAll('.figura img, .prancha-figura img, .prancha-dobra img')) {
+  for (const img of elPaginas.querySelectorAll('.figura img, .prancha-figura img, .prancha-dobra img, img.capa-imagem')) {
     const src = img.getAttribute('src') || '';
     const dados = dadosDaImagem(img);
     const imagemElemento = img as HTMLImageElement;
@@ -186,7 +186,8 @@ function observarImagens() {
         });
       }
     }
-    if (!semMedidas(src, dados)) continue;
+    // A capa preenche a folha: basta achar o arquivo, as medidas não paginam nada.
+    if (imagemElemento.classList.contains('capa-imagem') || !semMedidas(src, dados)) continue;
     if (estado.medidasPorImagem.has(src)) continue;
     if ((img as HTMLImageElement).complete) {
       // `complete` também é verdadeiro para imagem quebrada: o `naturalWidth`
