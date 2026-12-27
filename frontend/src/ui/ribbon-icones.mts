@@ -132,6 +132,8 @@ const POR_ALVO: Record<string, IconeDoComando> = {
   '#abrir-projetos': { simbolo: 'folder', cor: '#235C8B' },
   '#exportar-latex': { simbolo: 'box', cor: '#23428B' },
   '#importar-latex': { simbolo: 'import-box', cor: '#23648B' },
+  '#abrir-arquivo-projeto': { simbolo: 'folder', cor: '#1F6F6B' },
+  '#baixar-projeto': { simbolo: 'box', cor: '#2F6B3A' },
   '#tex': { simbolo: 'file-code', cor: '#1E6880' },
   '#bib': { simbolo: 'bookshelf', cor: '#855C19' },
   '#imprimir': { simbolo: 'printer', cor: '#23398B' },
@@ -381,7 +383,7 @@ const INSERCOES_PRINCIPAIS = new Set([
 ]);
 const ALVOS_PRINCIPAIS = new Set([
   // Arquivo
-  '#salvar-menu', '#abrir-projetos', '#importar-latex', '#imprimir', '#exportar-latex', '#tex', '#bib',
+  '#salvar-menu', '#abrir-projetos', '#abrir-arquivo-projeto', '#baixar-projeto', '#importar-latex', '#imprimir', '#exportar-latex', '#tex', '#bib',
   // Layout
   '#abrir-templates', '#css-do-projeto', '#literal', '#modo-latex', '#exemplo', '#exemplo-atividades', '#limpar',
   '#citacao-autor-data', '#citacao-numerico',

@@ -77,6 +77,8 @@ const DESTINO_MENU: Record<string, { categoria: string; titulo: string; rotulo?:
     // Arquivo
     'salvar-menu': { categoria: 'Arquivo', titulo: 'Projeto' },
     'abrir-projetos': { categoria: 'Arquivo', titulo: 'Projeto' },
+    'abrir-arquivo-projeto': { categoria: 'Arquivo', titulo: 'Projeto' },
+    'baixar-projeto': { categoria: 'Arquivo', titulo: 'Projeto' },
     'importar-latex': { categoria: 'Arquivo', titulo: 'Projeto' },
     imprimir: { categoria: 'Arquivo', titulo: 'Exportação' },
     'exportar-latex': { categoria: 'Arquivo', titulo: 'Exportação' },

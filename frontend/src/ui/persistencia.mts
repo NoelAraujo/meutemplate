@@ -50,6 +50,7 @@ import { blocosDosArquivos, temArquivosOriginais, zipDoProjeto } from '../latex/
 import { semMetadadosDeImportacaoLatex } from '../latex/sumario.mts';
 import { chaveDaImagem } from '../latex/projeto-vivo.mts';
 import { guardarImagensImportadas } from './importar-latex-imagens.mts';
+import { EH_ARQUIVO_DE_PROJETO, EXTENSAO_PROJETO, abrirPacote, empacotarProjeto } from './arquivo-projeto.mts';
 import { mensagemDoReparo, nomeDaUrlImagem, planejarReparo, resumirAuditoria } from './integridade-imagens.mts';
 import type { Auditoria } from './integridade-imagens.mts';
 import { registrarDiagnostico } from '../diagnostico.mts';
@@ -2429,6 +2430,100 @@ async function importarLatexComDialogo(recebido?: File): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// O projeto num arquivo só
+// ---------------------------------------------------------------------------
+
+/** Baixa o documento da tela, com as fotos, num arquivo `.meutemplate`. */
+async function baixarArquivoDoProjeto(): Promise<void> {
+  if (noModoColaborativo()) {
+    await avisar('Indisponível na sala', 'Saia da edição colaborativa para baixar o projeto.');
+    return;
+  }
+  const doc = app!.getDoc();
+  if (!doc.blocks.length) { await avisar('Nada para baixar', 'O documento está vazio.'); return; }
+  try {
+    avisoRapido('Preparando o arquivo…');
+    const { bytes, faltando } = await empacotarProjeto(instantaneo(doc), (nome) => lerArquivoGuardado(`imagens/${nome}`));
+    const titulo = doc.blocks.find((b) => b.tipo === 'capa')?.dados?.titulo;
+    const nome = `${projeto?.id || idDeNome(String(titulo ?? '')) || 'projeto'}${EXTENSAO_PROJETO}`;
+    baixarBytes(nome, bytes, 'application/zip');
+    if (faltando.length) {
+      await avisar('Arquivo baixado sem algumas fotos', `Não encontrei: ${faltando.join(', ')}.`);
+    } else avisoRapido(`“${nome}” baixado`);
+  } catch (erro) {
+    await avisar('Não foi possível baixar o projeto', (erro as Error).message);
+  }
+}
+
+function escolherArquivoDeProjeto(): Promise<File | null> {
+  return new Promise((resolver) => {
+    const seletor = Object.assign(document.createElement('input'), { type: 'file', accept: EXTENSAO_PROJETO });
+    seletor.addEventListener('change', () => resolver(seletor.files?.[0] ?? null));
+    seletor.addEventListener('cancel', () => resolver(null));
+    seletor.click();
+  });
+}
+
+/** Cria um projeto novo a partir do arquivo recebido e o abre; nada existente é sobrescrito. */
+export async function abrirArquivoDoProjeto(recebido?: File): Promise<void> {
+  const falha = (mensagem: string) => avisar('Não foi possível abrir o arquivo', mensagem);
+  if (noModoColaborativo()) { await falha('Saia da edição colaborativa para abrir um projeto.'); return; }
+  const arquivo = recebido ?? await escolherArquivoDeProjeto();
+  if (!arquivo) return;
+  if (!EH_ARQUIVO_DE_PROJETO.test(arquivo.name)) { await falha(`Escolha um arquivo ${EXTENSAO_PROJETO}.`); return; }
+  // Como na importação LaTeX: sem pasta escolhida, o projeto mora no navegador.
+  const pastaPrivada = armazem.tipo === 'servidor' ? await abrirPastaDoNavegador() : null;
+  if (armazem.tipo === 'servidor' && !pastaPrivada) {
+    await falha('Este navegador não tem onde guardar o projeto. Escolha uma pasta em “Abrir projetos”.');
+    return;
+  }
+  if (!pastaPrivada && !(await garantirAcesso())) { await falha(motivoIndisponivel()); return; }
+  try {
+    const { texto, imagens } = await abrirPacote(new Uint8Array(await arquivo.arrayBuffer()));
+    const recarga = decidirRecarga(texto, {
+      perfil: perfilDoArquivo(texto) ?? 'artbook', novoId: st.novoIdBloco,
+    });
+    if (recarga.tipo !== 'direto') { await falha('O projeto dentro do arquivo está danificado.'); return; }
+    if (!(await podeTrocarDocumento())) return;
+    if (app!.preparar && !(await app!.preparar(recarga.doc))) {
+      await falha('A apresentação escolhida no projeto não pôde ser preparada.');
+      return;
+    }
+    folhaCarregando(true);
+    const destino = pastaPrivada ? criarArmazemPasta(pastaPrivada) : armazemPasta!;
+    const base = idDeNome(arquivo.name.replace(EH_ARQUIVO_DE_PROJETO, '')) || 'projeto';
+    let criado: { id: string; revisao: string | null } | null = null;
+    for (let n = 1; !criado; n += 1) {
+      try {
+        criado = await destino.criar(n === 1 ? base : `${base}-${n}`, texto);
+      } catch (erro) {
+        if ((erro as ErroArmazem).status !== 409 || n >= 50) throw erro;
+      }
+    }
+    for (const [nome, dados] of imagens) await destino.gravarImagem(criado.id, nome, new Blob([dados as BlobPart]));
+    if (pastaPrivada) {
+      usarPasta(pastaPrivada, true);
+      acessoPasta = true;
+    }
+    clearTimeout(timer ?? undefined);
+    invalidarUrlsImagens();
+    projeto = { id: criado.id, revisao: criado.revisao };
+    ultimoSalvo = instantaneo(recarga.doc);
+    lembrar();
+    await app!.carregar(recarga.doc);
+    notificarProjetoProntoParaImagens();
+    definirEstado('salvo');
+    fecharModal('modal-projetos');
+    void auditarImagensDoProjeto(criado.id, texto);
+    avisoRapido(`“${criado.id}” aberto`);
+  } catch (erro) {
+    await falha((erro as Error).message);
+  } finally {
+    folhaCarregando(false);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Inicialização
 // ---------------------------------------------------------------------------
 
@@ -2495,6 +2590,8 @@ function ligarEventos(): void {
   $('salvar-menu').addEventListener('click', salvar);
   document.getElementById('projeto-salvar-nome')?.addEventListener('click', () => { void salvar(); });
   $('exportar-latex').addEventListener('click', exportarLatex);
+  $('baixar-projeto').addEventListener('click', () => { void baixarArquivoDoProjeto(); });
+  $('abrir-arquivo-projeto').addEventListener('click', () => { void abrirArquivoDoProjeto(); });
   $('importar-latex').addEventListener('click', () => importarLatex());
 
   $('projetos-fechar').addEventListener('click', () => fecharModal('modal-projetos'));

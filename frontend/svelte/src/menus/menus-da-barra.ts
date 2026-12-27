@@ -158,6 +158,14 @@ export const MENUS: MenuDaBarra[] = [
       },
       { id: 'abrir-projetos', rotulo: 'Abrir projetos…', icone: 'icone-pasta', valor: { texto: 'Ctrl+O' } },
       {
+        id: 'abrir-arquivo-projeto', rotulo: 'Abrir arquivo de projeto…', icone: 'icone-pasta', valor: { texto: '.meutemplate' },
+        titulo: 'Abrir um projeto recebido num arquivo único, com textos e fotos',
+      },
+      {
+        id: 'baixar-projeto', rotulo: 'Baixar projeto', icone: 'icone-salvar', valor: { texto: '.meutemplate' },
+        titulo: 'Um arquivo com os textos e as fotos, para enviar a alguém ou levar a outro computador',
+      },
+      {
         id: 'importar-latex', rotulo: 'Importar modelo LaTeX…', icone: 'icone-pacote', valor: { texto: '.tex / .zip' },
         titulo: 'Importar modelo do ITA ou da UNIP (.tex ou .zip)',
       },
