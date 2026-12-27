@@ -110,7 +110,7 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
     let esperaAncora = false;
 
     while (i < fatias.length) {
-      const f = fatias[i];
+      let f = fatias[i];
       const id = f.id || f.base?.id || '';
       const posicaoPoster = !posicoesAplicadas.has(id) ? posicoesPoster?.get(id) : undefined;
       const ancora = posicaoPoster || ancoras?.get(f.blocoLateral);
@@ -172,13 +172,29 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
       // couberem n linhas do que vem depois (é o que impede um título de
       // seção de ficar sozinho no pé da página). Se não houver nada depois,
       // a exigência cai — em TeX o efeito seria só uma página a mais.
-      const precisa = ancora ? 0 : espacos[f.tipo ?? '']?.precisaDepois || 0;
+      // A legenda já acompanha a foto editorial, que pode fechar a página.
+      const ajustarFoto = f.html?.startsWith('<figure class="figura" data-ajustar-foto');
+      const precisa = ancora || ajustarFoto ? 0 : espacos[f.tipo ?? '']?.precisaDepois || 0;
       const exigido = (precisa && i < fatias.length - 1) ? precisa * M.linha : 0;
 
       if (flutuar && adiados.length && ehFlutuante(f)) {
         adiados.push(f);
         i += 1;
         continue;
+      }
+
+      // A edição compacta permite reduzir a foto no pé da página.
+      // Mede a legenda junto e preserva a largura salva para a próxima edição.
+      if (f.altura! + gap + exigido > disponivel && pag.itens.length &&
+          ajustarFoto) {
+        for (const mm of [58, 52, 46, 40]) {
+          const html = f.html.replace(' data-ajustar-foto', ` style="--rose-foto:${mm}mm"`);
+          const { altura } = medir(html, largura);
+          if (altura + gap + exigido <= disponivel) {
+            f = { ...f, html, altura };
+            break;
+          }
+        }
       }
 
       if (f.altura! + gap + exigido <= disponivel) {
@@ -211,6 +227,19 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
         i = novoIndice;
         avancou = true;
         break;              // a página encheu
+      }
+
+      // A reserva em linhas pode ser menor que uma citação indivisível.
+      // Se nem o começo do bloco coube, leve os títulos para a próxima
+      // coluna. Deixe pelo menos um item para garantir avanço.
+      while (!ancora && !posicoesPoster?.size && !adiados.length && pag.itens.length > 1) {
+        const ultimo = pag.itens.at(-1);
+        if (ultimo.f !== fatias[i - 1] || ultimo.f.notas?.length) break;
+        if (![TIPO_BLOCO.SECAO, TIPO_BLOCO.SUBSECAO, TIPO_BLOCO.SUBSUBSECAO,
+          TIPO_BLOCO.SUBSUBSUBSECAO].includes(ultimo.f.tipo)) break;
+        pag.itens.pop();
+        pag.usado -= ultimo.gap + ultimo.f.altura;
+        i -= 1;
       }
 
       if (!avancou && pag.itens.length === 0) {
@@ -513,7 +542,9 @@ export function numerarFolios(paginas: any[], perfil = ''): void {
     const n = idx + 1;
     p.numero = n;
     p.paridade = n % 2 === 0 ? 'par' : 'impar';
-    if (p.contaFolha !== false && !(p.paginaEspecial && p.paginaEspecial.contaFolha === false)) folioContado += 1;
+    // No livro, a capa é a página 1, embora o número fique oculto.
+    if (perfil.startsWith('rose-editorial-')) folioContado = n;
+    else if (p.contaFolha !== false && !(p.paginaEspecial && p.paginaEspecial.contaFolha === false)) folioContado += 1;
     if (perfil === 'tcc-unip') {
       if (p.paginaEspecial) {
         p.folio = ''; p.folioSimples = '';
@@ -551,6 +582,7 @@ export function numerarFolios(paginas: any[], perfil = ''): void {
         return;
       }
     }
+    if (perfil.startsWith("rose-editorial-")) p.numeroImpresso = folioContado;
     p.folioSimples = `${folioContado}`;
     if (folioContado % 2 === 0) p.folio = `${folioContado - 1}–${folioContado}`;
     else if (folioContado === total) p.folio = `${folioContado}`;

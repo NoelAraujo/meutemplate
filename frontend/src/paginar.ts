@@ -81,7 +81,7 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
   // fluxo no documento: quem escolheu está montando a página, e as colunas são dele.
   const folhaDeExercicios = composicaoFolha === 'duas-colunas' && material.somenteExercicios && doc.estilo?.id === 'artbook';
   const colunaEscolhida = docVisivel.blocks.some((b: any) => b.coluna && b.coluna !== registry[b.tipo]?.colunaPadrao);
-  const fluxoEntreColunas = (folhaDeExercicios || doc.estilo?.id === 'pagina-duas-colunas') && !colunaEscolhida;
+  const fluxoEntreColunas = (folhaDeExercicios || doc.estilo?.id === 'pagina-duas-colunas' || doc.estilo?.id === 'rose-editorial-a4') && !colunaEscolhida;
   const colunaDoGrupo = new Map<string, string>();
   if (folhaDeExercicios && !fluxoEntreColunas) {
     let proximaColuna: string = COLUNA.TEXTO;
@@ -137,7 +137,19 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
   const frenteVerso = frenteVersoAtivo(docVisivel);
   const paginas = medirPerf('paginar.montarPaginas', () => montarPaginas({ capitulos, M, registry, avisos, composicao: composicaoFolha, perfil, frenteVerso, fluxoEntreColunas }));
   numerarFolios(paginas, perfil);
-  atualizarPaginasReferenciadas(paginas, { numeroImpresso: perfil === 'tcc-unip' });
+  const destinos = atualizarPaginasReferenciadas(paginas, { numeroImpresso: perfil === 'tcc-unip' || perfil?.startsWith('rose-editorial-') });
+  // O fólio é gerado fora do texto editável e acompanha a repaginação.
+  for (const pagina of paginas) {
+    for (const coluna of [pagina.texto, pagina.nota]) {
+      for (const { f } of coluna?.itens ?? []) {
+        if (!f?.atributos?.includes('data-destino-sumario=')) continue;
+        f.atributos = f.atributos.replace(/data-destino-sumario="([a-zA-Z0-9_-]+)"/u, (attr: string, id: string) => {
+          const numero = destinos.get(id);
+          return typeof numero === 'number' ? `${attr} data-pagina-sumario="${numero}"` : attr;
+        });
+      }
+    }
+  }
   // As páginas de cada cabeçalho do índice: só agora toda folha tem número.
   preencherIndice(paginas, docVisivel);
 

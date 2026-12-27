@@ -631,3 +631,24 @@ test('documento sem capítulo ainda pagina; documento vazio não inventa página
   assert.equal(vazio.paginas.length, 0);
   assert.deepEqual(vazio.avisos, []);
 });
+
+for (const [formato, composicao] of [['a4', 'duas-colunas'], ['14x21', 'uma-coluna']]) {
+  test(`Livro Editorial ${formato} conta a capa e usa o fólio impresso no sumário e conserva a largura da figura`, () => {
+    instalarDomFalso(MEDIDAS_DO_LIVRO);
+    limparCacheDeMedidas();
+    const { paginas } = paginar({
+      estilo: { id: 'rose-editorial-' + formato, versao: 1 },
+      blocks: [
+        bloco('capa', 'capa', { titulo: 'Livro', imagem: 'imagens/capa.jpg' }),
+        bloco('indice', 'capitulo', { titulo: 'Índice' }),
+        bloco('entrada', 'paragrafo', { texto: 'Abertura', destinoSumario: 'inicio' }),
+        bloco('inicio', 'capitulo', { titulo: 'Abertura' }),
+        bloco('foto', 'figura', { imagem: 'imagens/foto.jpg', figuraLargura: '45%', legenda: 'Vista' }),
+      ],
+    }, blocks, { composicao });
+    assert.match(paginas[0].paginaEspecial.html, /imagens\/capa.jpg/u);
+    assert.match(paginas[1].texto.itens[0].f.html, /data-pagina-sumario="3"/u);
+    assert.equal(paginas[2].folioSimples, '3');
+    assert.match(paginas[2].texto.itens[0].f.html, /max-width:45.0000%/u);
+  });
+}

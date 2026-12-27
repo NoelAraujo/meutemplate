@@ -38,7 +38,7 @@ export const TIPOS_CATALOGO: readonly MetadadosTipoBloco[] = [
   { tipo: 'linha-do-tempo', chaveCurta: 'L', nome: 'Linha do tempo', descricao: 'Eventos em sequência (ou proporcionais ao ano), com marcos em círculo preenchido.', aliases: ['timeline', 'cronologia', 'linha-tempo'] },
   { tipo: 'diagrama-cuda', nome: 'Diagrama CUDA', descricao: 'Representa grid, blocos e threads CUDA com coordenadas e índices globais calculados.', aliases: ['cuda', 'grid-cuda', 'threads-cuda'] },
   { tipo: 'pretextuais-fapesp', nome: 'Folhas de rosto · FAPESP', descricao: 'Identificação e resumo do projeto FAPESP; português e inglês no Auxílio Regular.', aliases: [], perfis: ['fapesp-regular', 'fapesp-bolsas'] },
-  { tipo: 'capa', nome: 'Capa', descricao: 'Capa editorial em página inteira (selo, título, subtítulo, autoria e data), sem número de página.', aliases: ['titlepage', 'cover'], perfis: ['nuwell-report', 'artbook', 'pagina-limpa', 'pagina-duas-colunas'] },
+  { tipo: 'capa', nome: 'Capa', descricao: 'Capa editorial em página inteira (selo, título, subtítulo, autoria e data), sem número de página.', aliases: ['titlepage', 'cover'], perfis: ['rose-editorial-a4', 'rose-editorial-14x21', 'nuwell-report', 'artbook', 'pagina-limpa', 'pagina-duas-colunas'] },
   { tipo: 'capitulo', chaveCurta: 'c', nome: 'Capítulo', descricao: 'Abre um capítulo do trabalho.', aliases: ['chapter'] },
   { tipo: 'secao', chaveCurta: 's', nome: 'Seção', descricao: 'Organiza o texto em uma seção.', aliases: ['section'] },
   { tipo: 'subsecao', nome: 'Subseção', descricao: 'Organiza o texto em uma subseção.', aliases: ['subsection'] },
@@ -110,6 +110,7 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
   'pretextuais-fapesp': { campos: [], defaults: { titulo: '', tituloIngles: '', pesquisador: '', instituicao: '', candidato: '', modalidade: 'Mestrado', resumo: '', abstract: '' } },
   capa: {
     campos: [
+      campo('imagem', 'imagem', 'Imagem de fundo da capa.', { obrigatorio: false }),
       campo('etiqueta', 'texto', 'Categoria ou selo acima do título (ex.: WHITE PAPER).', { inline: true }),
       campo('titulo', 'area', 'Título do documento.', { inline: true }),
       campo('subtitulo', 'texto', 'Subtítulo.', { inline: true }),
@@ -128,7 +129,7 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
   subsecao: { campos: [campo('titulo', 'texto', 'Título da subseção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false }), semNumero], defaults: { titulo: 'Nova subseção' } },
   subsubsecao: { campos: [campo('titulo', 'texto', 'Título da subsubseção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false }), semNumero], defaults: { titulo: 'Nova subsubseção' } },
   subsubsubsecao: { campos: [campo('titulo', 'texto', 'Título da subsubsubseção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false }), semNumero], defaults: { titulo: 'Nova subsubsubseção' } },
-  paragrafo: { campos: [campo('texto', 'area', 'Texto corrido; aceita marcação inline.', { inline: true })], defaults: { texto: 'Escreva aqui. Uma linha em branco começa outro parágrafo.' } },
+  paragrafo: { campos: [campo('papelEditorial', 'texto', 'Função do parágrafo no livro ilustrado.', { obrigatorio: false }), campo('destinoSumario', 'texto', 'ID do capítulo de destino no sumário.', { obrigatorio: false }), campo('texto', 'area', 'Texto corrido; aceita marcação inline.', { inline: true })], defaults: { texto: 'Escreva aqui. Uma linha em branco começa outro parágrafo.' } },
   lista: {
     campos: [campo('itens', 'area', 'Um item por linha.', { inline: true }), campo('estiloNumeracao', 'texto', 'Estilo da lista numerada.', { valores: ['decimal', 'alfabetica'], obrigatorio: false }), campo('marcada', 'simnao', 'Usa marcadores em vez de numeração.', { valores: ['sim', 'nao'] })],
     defaults: { itens: 'Primeiro item\nSegundo item', marcada: 'sim' },

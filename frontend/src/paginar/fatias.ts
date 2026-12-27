@@ -106,7 +106,7 @@ export function fatiaDePalavras({ base, itens, de, ate, continua }: {
     ...base,
     get html() {
       const just = continua && !ehReferencia ? ' style="text-align-last:justify"' : '';
-      return `<p class="${base.classe || 'par'}"${base.atributos || ''}${atributoContinuacao}${just}>${corpo()}</p>`;
+      return `<p class="${base.classe || 'par'}"${this.atributos || ''}${atributoContinuacao}${just}>${corpo()}</p>`;
     },
     get notas() {
       return itens.slice(de, ate).filter((p) => p.fn != null).map((p) => ({ n: p.fn, texto: p.nota, html: html(analisar(p.nota).pedacos, base.ctx) }));

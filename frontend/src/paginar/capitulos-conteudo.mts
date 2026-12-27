@@ -88,6 +88,21 @@ export function montarCapitulosDoConteudo({
       if (atual.cabecalho || atual.nota.length || atual.texto.length) capitulos.push(atual);
       // O cabeçalho já vira HTML pronto: a página de Referências usa o mesmo
       // caminho, com um título que não é bloco.
+      let html = registry.capitulo.fatias(b, ctx)[0].html;
+      // Abertura medida como um conjunto, com os IDs e controles de cada bloco.
+      const chamada = doc.blocks[indiceBloco + 1];
+      const foto = doc.blocks[indiceBloco + 2];
+      const legenda = doc.blocks[indiceBloco + 3];
+      if (doc.estilo?.id?.startsWith('rose-editorial-')
+        && chamada?.tipo === 'paragrafo' && chamada.dados?.papelEditorial === 'chamada'
+        && foto?.tipo === 'figura') {
+        const temLegenda = legenda?.tipo === 'paragrafo' && legenda.dados?.papelEditorial === 'legenda-abertura';
+        const imagem = registry.figura.fatias(foto, ctx)[0].html;
+        const categoria = registry.paragrafo.fatias(chamada, ctx).map(f => f.html).join('');
+        const credito = temLegenda ? registry.paragrafo.fatias(legenda, ctx).map(f => f.html).join('') : '';
+        html = `<div class="abertura-ilustrada"><div>${categoria}${html}</div><div>${imagem}${credito}</div></div>`;
+        indiceBloco += temLegenda ? 3 : 2;
+      }
       const parte = palavraDaParte(b.dados);
       const numeroDoBloco = String(ctx.numeros?.get(b.id) || '');
       const numero = esc(parte ? rotuloDaParte(b.dados, numeroDoBloco) : numeroDoBloco);
@@ -96,7 +111,7 @@ export function montarCapitulosDoConteudo({
         // `tituloSecao` é o texto PURO do título: o cabeçalho corrente da UNIFESP
         // imprime o nome da seção nas folhas de continuação.
         cabecalho: {
-          html: registry.capitulo.fatias(b, ctx)[0].html,
+          html,
           id: b.id,
           tituloSecao: titulo,
           // `\leftmark` da ita.cls (fancyhdr): "CAPÍTULO N. TÍTULO" em caixa alta

@@ -66,7 +66,10 @@ export const figura: DefinicaoBloco = {
     // largura da imagem e envolve os dois: a caixa da legenda passa a ser a caixa
     // da ilustração. Sem a moldura a legenda atravessava a mancha inteira.
     // No ITA quem manda é a `ita.cls`: a legenda sai da moldura e usa a mancha.
-    const legendaNaMancha = perfilDoIta(ctx.documento?.estilo?.id);
+    const perfil = ctx.documento?.estilo?.id;
+    const editorial = perfil === 'rose-editorial-14x21' || perfil === 'rose-editorial-a4';
+    const legendaNaMancha = editorial || perfilDoIta(perfil);
+    const ajustar = perfil === 'rose-editorial-14x21' && img && !cortada ? ' data-ajustar-foto' : '';
     const moldura = `<div class="figura-moldura"${estilo}>`;
     // Na UNIP a figura é um FLUTUANTE do LaTeX: o mockup medido marca
     // `unip-float`, que no CSS é o vão de `--unip-float-gap` (7,9701 pt) acima e
@@ -74,7 +77,7 @@ export const figura: DefinicaoBloco = {
     const classeFloat = ctx.documento?.estilo?.id === 'tcc-unip' ? ' unip-float' : '';
     return [{
       tipo: TIPO_BLOCO.FIGURA, id: b.id, nome: 'Figura', campoNota: 'legenda',
-      html: `<figure class="figura${classeFloat}"${attr(b, figura)}${attrEtiqueta(b)}>${moldura}`
+      html: `<figure class="figura${classeFloat}"${ajustar}${attr(b, figura)}${attrEtiqueta(b)}>${moldura}`
         + (ctx.documento?.estilo?.id === 'tcc-unip' ? legendaHTMLDaFigura + dentro + fonteHTMLDaFigura : dentro + (legendaNaMancha ? '' : legendaHTMLDaFigura))
         + `</div>${legendaNaMancha ? legendaHTMLDaFigura : ''}</figure>`,
       notas: [], fatiar: null,

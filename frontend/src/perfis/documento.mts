@@ -237,6 +237,18 @@ const GRUPOS: Array<{ id: string; nome: string; identidade: IdentidadeDeGrupo; p
         termos: ['livro', 'revista', 'editorial', 'apostila'],
       },
       {
+        id: 'rose-editorial-a4', fontesLivres: false, versao: 1, nome: 'Livro Editorial · A4',
+        css: ['css/rose-editorial.css'], composicao: 'duas-colunas',
+        descricao: 'Duas colunas com fluxo contínuo, texto serifado e espaço para fotos e legendas.',
+        termos: ['livro', 'editorial', 'a4', 'figuras', 'ilustrado'],
+      },
+      {
+        id: 'rose-editorial-14x21', fontesLivres: false, versao: 1, nome: 'Livro Editorial · 14 × 21 cm',
+        css: ['css/rose-editorial.css', 'css/rose-editorial-14x21.css'], composicao: 'uma-coluna',
+        descricao: 'Formato compacto com uma coluna e margens espelhadas para encadernação.',
+        termos: ['livro', 'editorial', '14x21', 'a5', 'figuras', 'ilustrado'],
+      },
+      {
         // Folha em branco, sem nada obrigatório: o usuário insere o que quiser.
         id: 'pagina-limpa', fontesLivres: true, versao: 1, nome: 'Página limpa · 1 coluna',
         css: ['css/academico.css', 'css/pagina-limpa.css'], composicao: 'uma-coluna',

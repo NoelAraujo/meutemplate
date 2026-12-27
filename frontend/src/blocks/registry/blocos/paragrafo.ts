@@ -20,6 +20,10 @@ export const paragrafo: DefinicaoBloco = {
   fatias: (b, ctx) => {
     // Bloco vazio continua tendo um parágrafo: sem isso ele sumiria da folha
     // e não haveria onde clicar para digitar.
+    const papel = String(b.dados?.papelEditorial ?? '');
+    const editorial = /^[a-z-]+$/u.test(papel) ? ` data-editorial="${papel}"` : '';
+    const destino = String(b.dados?.destinoSumario ?? '');
+    const sumario = /^[a-zA-Z0-9_-]+$/u.test(destino) ? ` data-destino-sumario="${destino}"` : '';
     const textos = paragrafos(b.dados?.texto, ctx.literal);
     if (!textos.length) textos.push('');
     // Um contador de equações para o BLOCO inteiro: os parágrafos são
@@ -31,7 +35,7 @@ export const paragrafo: DefinicaoBloco = {
       return fatiaDePalavras({
         base: {
           tipo: TIPO_BLOCO.PARAGRAFO, id: b.id, nome: 'Parágrafo',
-          atributos: `${attr(b, paragrafo)}${editavel(b, 'texto')}`,
+          atributos: `${attr(b, paragrafo)}${sumario}${editorial}${editavel(b, 'texto')}`,
           classe: ctx.literal ? 'par par-literal' : 'par',
           campoNota: 'texto', ctx: meio(ctx, b, 'texto'),
         },

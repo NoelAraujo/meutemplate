@@ -2838,7 +2838,7 @@ button.carregando::before {
   .lupa { width: auto; height: auto; }
   .paginas { transform: none; width: auto; }
   #medidor { display: none; }
-  .paginas [data-campo] { background: none; }
+  .paginas [data-campo]:not([data-editorial="destaque"]) { background: none; }
   .mat-painel { display: none; }
   .fmt-barra { display: none; }
   .trilho { display: none; }

@@ -13,6 +13,7 @@ export const capa: DefinicaoBloco = {
   categoria: 'abertura',
   dicaInline: 'Capa em página inteira (sem número de página). Clique em qualquer campo para editar diretamente na folha.',
   fields: [
+    { key: 'imagem', label: 'Imagem de capa', tipo: 'arquivo' },
     { key: 'etiqueta', label: 'Categoria / selo', tipo: TIPO_CAMPO.TEXTO, inline: true, dica: 'ex.: WHITE PAPER, RELATÓRIO TÉCNICO' },
     { key: 'cabecalho', label: 'Cabeçalho das páginas', tipo: TIPO_CAMPO.TEXTO, dica: 'texto à esquerda no topo das páginas (vazio = usa o selo)' },
     { key: 'titulo', label: 'Título', tipo: TIPO_CAMPO.AREA, inline: true },
@@ -26,7 +27,9 @@ export const capa: DefinicaoBloco = {
   foraDoFluxo: true,
   espacos: { antes: 0, depois: 0 },
   fatias: (b) => {
+    const imagem = String(b.dados?.imagem ?? '').trim();
     const html = '<div class="capa-folha">'
+      + (imagem ? `<img class="capa-imagem" src="${esc(imagem)}" alt="">` : '')
       + '<div class="capa-faixa-topo" aria-hidden="true"></div>'
       + '<div class="capa-corpo">'
       + '<div class="capa-bloco-superior">'

@@ -1,0 +1,233 @@
+@layer perfis {
+/* Medidas da edição ativa (styles.css + miolo.css). O app gera @page
+   a partir de --papel-w/h. Uma regra global vazaria após trocar o livro. */
+@font-face { font-family: 'Livro Editorial Serif'; src: url('../fonts/rose/LiberationSerif-Regular.ttf'); }
+@font-face { font-family: 'Livro Editorial Serif'; src: url('../fonts/rose/LiberationSerif-Bold.ttf'); font-weight: 700; }
+@font-face { font-family: 'Livro Editorial Serif'; src: url('../fonts/rose/LiberationSerif-Italic.ttf'); font-style: italic; }
+@font-face { font-family: 'Livro Editorial Serif'; src: url('../fonts/rose/LiberationSerif-BoldItalic.ttf'); font-weight: 700; font-style: italic; }
+
+html[data-perfil-documento="rose-editorial-a4"] {
+  --papel-w: 210mm;
+  --papel-h: 297mm;
+  --m-topo: 21mm;
+  --m-base: 17mm;
+  --m-lat: 16mm;
+  --rose-externa: 12mm;
+  --mancha-w: 182mm;
+  --mancha-h: 259mm;
+  --corpo: 10.6pt;
+  --entrelinha: 13.462pt;
+  --parskip: 3.5pt;
+  --capitulo: 20pt;
+  --abaixo-capitulo: 2mm;
+  --gutter: 5.2mm;
+  --col-nota: 88.4mm;
+  --col-texto: 88.4mm;
+  --rose-foto: 80mm;
+  --rose-secao: 11.2pt;
+  --rose-capa: 44pt;
+}
+
+html:is([data-perfil-documento="rose-editorial-a4"], [data-perfil-documento="rose-editorial-14x21"])[data-composicao] {
+  --pequeno: 8.8pt;
+  --pequeno-ent: 11pt;
+  --nota: 9.6pt;
+  --nota-ent: 12.5pt;
+  --ink: #111;
+  --notegray: #444;
+  --rulegray: #555;
+  --mustard: #111;
+  --mancha-font: 'Livro Editorial Serif', serif;
+  --rose-sans: Arial, 'TeX Gyre Heros', sans-serif;
+  --folio-bleed: 0mm;
+  --folio-largura: var(--mancha-w);
+  --folio-vão: 2mm;
+  --fio: 2pt;
+
+  & .papel, & #medidor {
+    font: var(--corpo)/var(--entrelinha) var(--mancha-font);
+    color: var(--ink);
+    text-align: justify;
+    hyphens: auto;
+  }
+  & .papel[data-paridade="par"] :is(.mancha, .folio) { left: var(--rose-externa); }
+  & .papel .folio {
+    top: auto;
+    bottom: 9mm;
+    left: var(--m-lat);
+    width: var(--mancha-w);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 3mm;
+    font: var(--livro-folio, 11pt)/1.2 var(--mancha-font);
+    color: #543628;
+  }
+  & .papel .folio .regua {
+    position: static;
+    display: block;
+    width: 10mm;
+    height: .75pt;
+    background: #967762;
+  }
+  & .papel .folio .numero { padding-top: 0; }
+  & .papel[data-paridade="par"] .folio { flex-direction: row-reverse; }
+  & .folio .numero .simples { display: inline; }
+  & .folio .numero .revista { display: none; }
+
+  /* A segunda coluna continua a leitura, mesmo em páginas ímpares. */
+  & .papel[data-paridade] .grade { grid-template-columns: var(--col-texto) var(--gutter) var(--col-nota); }
+  & .papel[data-paridade] .grade > .coluna-texto { grid-column: 1; }
+  & .papel[data-paridade] .grade > .coluna-nota { grid-column: 3; }
+
+  & .capitulo {
+    font: 700 var(--capitulo)/1.12 var(--rose-sans);
+    letter-spacing: -.025em;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+  & :is(.capitulo, .secao, .subsecao) .num { display: none; }
+  & :is(.capitulo, .secao, .subsecao) .tit { margin-left: 0; }
+  & :is(.secao, .subsecao) {
+    font: 700 var(--rose-secao)/1.2 var(--mancha-font);
+    color: var(--ink);
+    border-bottom: .6pt solid var(--rulegray);
+    text-align: left;
+    hyphens: manual;
+    text-transform: none;
+  }
+  & .par { text-indent: 0; overflow-wrap: anywhere; }
+  & .abertura-ilustrada {
+    margin-bottom: var(--abaixo-capitulo);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--retrato-largura, 44mm);
+    gap: var(--abertura-gap, 6mm);
+    align-items: center;
+    padding: 3mm var(--abertura-lateral, 5mm);
+    background: #f5f5f3;
+    border-block: 1.5pt solid #111;
+    print-color-adjust: exact;
+    & .capitulo {
+      margin: 0;
+      font-size: var(--abertura-titulo, 27pt);
+      line-height: 1.06;
+      text-align: left;
+      hyphens: manual;
+    }
+    & .capitulo .tit { text-align: left; }
+    & .par[data-editorial="chamada"] {
+      font: 600 7.5pt/1.2 var(--rose-sans);
+      text-transform: uppercase;
+      letter-spacing: .16em;
+      text-align: left;
+      margin: 0 0 2.5mm;
+    }
+    & .figura-moldura { min-width: 100%; }
+    & .figura-imagem-wrap:not(.figura-recortada) img {
+      box-sizing: border-box;
+      display: block;
+      width: 100%;
+      height: var(--retrato-altura, 50mm);
+      object-fit: cover;
+      object-position: center 18%;
+      background: white;
+      padding: 1.5mm;
+      border: .75pt solid #0002;
+    }
+  }
+  & .par[data-editorial="legenda-abertura"] {
+    font: italic 8.8pt/1.25 var(--mancha-font);
+    color: var(--notegray);
+    text-align: center;
+    padding-top: 1.5mm;
+  }
+  & .par[data-editorial="subtitulo"] {
+    font: 8pt/1.55 var(--rose-sans);
+    text-align: center;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+  & .par:is([data-editorial="nota"], [data-editorial="destaque"]) {
+    font: var(--nota)/var(--nota-ent) var(--mancha-font);
+    padding: 3pt 3mm;
+  }
+  & .par[data-editorial="destaque"] { background: #f6f6f4; }
+  & .par:is([data-editorial="oracao"], [data-editorial="titulo-oracao"]) {
+    background: #f6f6f4;
+    border-inline: .6pt solid #1113;
+    padding: 4pt 7pt;
+    font-style: italic;
+    line-height: 1.27;
+  }
+  & .par[data-editorial="titulo-oracao"] {
+    text-align: center;
+    letter-spacing: .03em;
+    font-style: normal;
+    font-weight: 700;
+    border-block: .5pt solid var(--rulegray);
+  }
+  & .citacao {
+    font: italic var(--corpo)/var(--entrelinha) var(--mancha-font);
+    background: #f6f6f4;
+    border-block: .6pt solid var(--ink);
+    padding: 4pt 7pt;
+    text-align: left;
+  }
+  & .figura-moldura { margin-inline: auto; }
+  & .figura-imagem-wrap:not(.figura-recortada) img {
+    max-width: 100%;
+    max-height: var(--rose-foto);
+    height: auto;
+    object-fit: contain;
+  }
+  & .figura .legenda {
+    margin-top: 1.5mm;
+    color: var(--ink);
+    font: italic 8.8pt/1.25 var(--mancha-font);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  & .figura .legenda :is(.rotulo, .travessao) { display: none; }
+  & .figura .legenda .texto { margin: 0; }
+  & .figura .legenda .credito { display: block; }
+  & .figura .legenda .credito:empty { display: none; }
+  & .figura .legenda:not(:has(:is(.texto,.credito):not(:empty))) { display: none; }
+
+  & .papel-capa-editorial {
+    --nr-tinta: var(--ink);
+    --nr-mar: var(--ink);
+    --nr-fundo: #f6f6f4;
+    --nr-sans: var(--rose-sans);
+  }
+  & .papel-capa-editorial .capa-corpo { padding: 15% var(--m-lat) 8%; }
+  & .papel-capa-editorial .capa-titulo { font-size: var(--rose-capa); line-height: 1.1; }
+
+  & .capa-folha:has(> .capa-imagem) {
+    position: relative;
+    --nr-tinta: #fbf4e6;
+    --nr-mar: #dfc392;
+    text-shadow: 0 2px 18px #000b;
+    & .capa-imagem { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    & [data-placeholder]:empty::before { content: none; }
+    & :is(.capa-faixa-topo, .capa-faixa-base) { display: none; }
+    & .capa-corpo {
+      position: relative;
+      text-align: center;
+      padding: 9.5% 8.5%;
+      background: linear-gradient(#100b08b8, #100b0847 28%, #100b0805 55%, #100b083d);
+      print-color-adjust: exact;
+    }
+    & .capa-etiqueta { font: 500 8.5pt/1.45 var(--rose-sans); letter-spacing: .2em; text-transform: uppercase; margin-bottom: 4mm; }
+    & .capa-titulo { text-align: center; letter-spacing: -.025em; text-wrap: balance; }
+  }
+  & .par[data-destino-sumario] {
+    display: flex;
+    gap: 2mm;
+    align-items: baseline;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+    &::before { content: ""; order: 1; flex: 1 0 4mm; border-bottom: 1px dotted var(--rulegray); }
+    &::after { content: attr(data-pagina-sumario); order: 2; min-width: 2ch; text-align: right; }
+  }
+}
+}

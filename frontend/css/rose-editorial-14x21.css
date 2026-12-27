@@ -1,0 +1,40 @@
+@layer perfis {
+/* 140 − 18 − 13 = 109 mm de leitura. Reservar também o fólio e o rodapé. */
+html[data-perfil-documento="rose-editorial-14x21"][data-composicao] {
+  --papel-w: 140mm;
+  --papel-h: 210mm;
+  --m-topo: 19mm;
+  --m-base: 14mm;
+  --m-lat: 18mm;
+  --rose-externa: 13mm;
+  --mancha-w: 109mm;
+  --mancha-h: 177mm;
+  --corpo: 10.5pt;
+  --entrelinha: 14.07pt;
+  --parskip: 4pt;
+  --livro-folio: 9.5pt;
+  --capitulo: 18pt;
+  --abaixo-capitulo: 4mm;
+  --gutter: 0mm;
+  --col-nota: 0mm;
+  --col-texto: 109mm;
+  --rose-foto: 66mm;
+  --rose-secao: 11.5pt;
+  --retrato-largura: 33mm;
+  --retrato-altura: 44mm;
+  --abertura-titulo: 21pt;
+  --abertura-gap: 4mm;
+  --abertura-lateral: 4mm;
+  --rose-capa: 33pt;
+
+  & .par[data-editorial="capitular"]:not([data-continuacao-de])::first-letter {
+    float: left;
+    font-size: 2.9em;
+    line-height: .84;
+    font-weight: 700;
+    padding: 2pt 3.5pt 0 0;
+  }
+  & .capitulo { text-align: center; }
+  & .grade > .coluna-nota { display: none; }
+}
+}
