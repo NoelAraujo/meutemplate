@@ -320,6 +320,8 @@ html:is([data-perfil-documento="rose-editorial-a4"], [data-perfil-documento="ros
   & .ed-contorno > .figura { float: left; width: 40%; margin-right: 3.5mm; padding-bottom: 1.5mm; }
   & .ed-contorno > .figura[data-lado="direita"] { float: right; margin-inline: 3.5mm 0; }
   & .ed-contorno > .figura img { max-height: 52mm; }
+  /* por cima do parágrafo vizinho, senão a foto flutuante não recebe o clique */
+  & :is(.ed-contorno, .ed-quadro) > .figura { position: relative; z-index: 1; }
   & .par[data-editorial="creditos"] { font-size: 7.4pt; line-height: 1.18; text-align: left; hyphens: manual; }
   & .ed-creditos { columns: 3; column-gap: 5mm; border-top: .6pt solid var(--ed-fio); padding-top: 2mm; }
   & .ed-creditos .par { margin: 0 0 1.5pt; }

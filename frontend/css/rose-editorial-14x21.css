@@ -37,7 +37,6 @@ html[data-perfil-documento="rose-editorial-14x21"][data-composicao] {
   & .par[data-editorial="nota"] { font: 9.6pt/1.3 var(--mancha-font); padding: 0 0 0 3.5mm; }
   & .par[data-editorial="destaque"] { font: 9.6pt/1.3 var(--mancha-font); padding: 4pt 3mm 4pt 3.5mm; }
   & .par[data-destino-sumario] { font-size: 10pt; line-height: 1.34; padding: .6pt 1.4mm; }
-  & .abertura-ilustrada { margin-bottom: 5mm; }
   & .par[data-editorial="subtitulo"] { font-size: 8pt; letter-spacing: .06em; }
   & .ed-contorno > .figura { width: 40mm; }
   & .ed-galeria { --galeria-vao: 1mm; --galeria-altura: 23mm; }
