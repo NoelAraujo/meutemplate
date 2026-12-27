@@ -548,7 +548,7 @@ Use capa, capítulos e figuras com largura relativa à coluna. Preserve os desti
 Não insira pré-textuais acadêmicos.
 Composição (opcional, no próprio bloco): d.posicaoEditorial "faixa" (quadro ao pé) ou "lateral" e d.quadro
 (blocos vizinhos com o mesmo valor formam um quadro), só no A4; d.figuraPosicao "esquerda", "direita" ou
-"larga"; d.galeria (figuras vizinhas em fileira); no capítulo, d.larguraLateral (mm), d.colunas "1",
+"larga"; d.galeria (figuras vizinhas em fileira); d.focoFoto ("50% 20%": parte visível quando a foto é cortada); no capítulo, d.larguraLateral (mm), d.colunas "1", d.retratoAbertura "grande",
 d.tituloCorrente, d.semCabecalho e d.semFolio.`].join('\n\n');
   }
 

@@ -104,6 +104,7 @@ const fotoEditorial = [
   campo('figuraPosicao', 'texto', 'Livro Editorial: "esquerda", "direita" (texto contorna) ou "larga".', { ...opc, valores: ['esquerda', 'direita', 'larga'] }),
   campo('galeria', 'texto', 'Figuras vizinhas com o mesmo valor formam uma fileira.', opc),
   campo('galeriaAltura', 'texto', 'Altura da fileira de fotos, em mm.', opc),
+  campo('focoFoto', 'texto', 'Parte da foto que continua visível quando a fileira ou a largura da página a corta: "horizontal% vertical%", ex.: "50% 20%".', opc),
 ];
 const capituloEditorial = [
   campo('larguraLateral', 'texto', 'Livro Editorial A4: largura da coluna lateral da abertura, em mm.', opc),
@@ -112,6 +113,7 @@ const capituloEditorial = [
   campo('semCabecalho', 'simnao', 'Folha de abertura sem cabeçalho corrente.', { ...opc, valores: ['sim', 'nao'] }),
   campo('semFolio', 'simnao', 'Folha de abertura sem número.', { ...opc, valores: ['sim', 'nao'] }),
   campo('tituloCorrente', 'texto', 'Título abreviado do cabeçalho corrente.', opc),
+  campo('retratoAbertura', 'texto', 'Livro Editorial A4: "grande" amplia o retrato da abertura ilustrada.', { ...opc, valores: ['grande'] }),
 ];
 
 const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = {

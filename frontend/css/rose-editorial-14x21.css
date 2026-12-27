@@ -31,6 +31,7 @@ html[data-perfil-documento="rose-editorial-14x21"][data-composicao] {
 
   & .capitulo { font-size: 18pt; text-align: center; }
   & .capitulo.capitulo-rosto { font-size: 18pt; letter-spacing: normal; border: 0; padding: 0; }
+  & .par[data-editorial="mensagem"] { padding-inline: 0; }
   & .capitulo.capitulo-sumario { font-size: 20pt; text-align: left; padding: 0; }
   & :is(.secao, .subsecao) { line-height: 1.2; border: 0; padding: 0; letter-spacing: normal; }
   & .citacao { padding: 4pt 7pt; }

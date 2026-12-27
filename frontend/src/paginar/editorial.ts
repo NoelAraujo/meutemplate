@@ -35,7 +35,7 @@ export function marcarFatiaEditorial(f: Fatia, dados: Record<string, unknown> = 
   f.editorial = {
     posicao: texto('posicaoEditorial'),
     quadro: texto('quadro'),
-    peso: Number(texto('quadroPeso')) || 1,
+    peso: Number(texto('quadroPeso')) || 0,
     lado: texto('figuraPosicao'),
     galeria: texto('galeria'),
     galeriaAltura: Number(texto('galeriaAltura')) || 0,
@@ -165,7 +165,7 @@ function fileira(fotos: Fatia[], largura: number): Fatia {
 function reduzida(faixa: Fatia, limite: number): Fatia | null {
   if (!faixa.html.startsWith('<div class="ed-faixa"')) return null;
   // Primeiro só as fotos; depois também a letra dos quadros.
-  for (const [mm, letra] of [[50, 0], [42, 0], [34, 0], [42, 9.6], [34, 9.2], [27, 9.2]]) {
+  for (const [mm, letra] of [[50, 0], [42, 0], [34, 0], [42, 9.6], [34, 9.2], [27, 9.2], [24, 9]]) {
     const html = faixa.html.replace('style="', `style="--faixa-foto:${mm}mm;${letra ? `--faixa-letra:${letra}pt;` : ''}`);
     const altura = medir(html, faixa.largura!).altura;
     if (altura <= limite) return { ...faixa, html, altura };
@@ -183,13 +183,53 @@ function quadros(fatias: Fatia[]): Fatia[][] {
   return saida;
 }
 
-function htmlDaFaixa(cartoes: Fatia[][], espacos: any): string {
-  const colunas = cartoes.map((c) => `minmax(0,${c[0].editorial?.peso || 1}fr)`).join(' ');
+/**
+ * Foto no fim de um quadro não tem texto para contornar. Na variante adiantada
+ * as fotos abrem o quadro, uma de cada lado.
+ */
+function adiantadas(cartao: Fatia[]): Fatia[] {
+  const fotos = cartao.filter((f) => f.tipo === 'figura').slice(0, 2)
+    .map((f, i) => (i ? { ...f, html: f.html.replace('<figure ', '<figure data-flutua="direita" ') } : f));
+  const resto = cartao.filter((f) => f.tipo !== 'figura');
+  return [...fotos, ...resto, ...cartao.filter((f) => f.tipo === 'figura').slice(2)];
+}
+
+/** Largura menor que a cheia foi pedida pelo autor: vale como parte do quadro. */
+function noQuadro(f: Fatia): Fatia {
+  const pedida = Number(/<div class="figura-moldura" style="max-width:([\d.]+)%"/u.exec(f.html)?.[1] ?? 100);
+  return semTeto(f, pedida < 100);
+}
+
+function htmlDaFaixa(cartoes: Fatia[][], espacos: any, pesos: number[], adiantar = false): string {
+  const colunas = pesos.map((p) => `minmax(0,${p}fr)`).join(' ');
   return `<div class="ed-faixa" style="grid-template-columns:${colunas}">${cartoes.map((cartao) => {
     const destaque = cartao.some((f) => f.editorial?.papel === 'destaque') ? ' destaque' : '';
-    const itens = cartao.some((f) => f.tipo === 'paragrafo') ? cartao.map((f) => semTeto(f)) : cartao;
+    const comTexto = cartao.some((f) => f.tipo === 'paragrafo');
+    const itens = comTexto ? (adiantar ? adiantadas(cartao) : cartao).map(noQuadro) : cartao;
     return `<div class="ed-quadro fluxo${destaque}">${empilhar(itensEmSequencia(itens, espacos))}</div>`;
   }).join('')}</div>`;
+}
+
+/**
+ * Sem largura pedida pelo autor, fica a repartição que dá a faixa mais baixa;
+ * o mesmo critério decide se as fotos abrem o quadro.
+ */
+function repartida(cartoes: Fatia[][], largura: number, espacos: any): string {
+  const pedidos = cartoes.map((c) => c[0].editorial?.peso || 1);
+  const fixos = cartoes.length < 2 || cartoes.some((c) => c[0].editorial?.peso);
+  let opcoes: number[][] = [[]];
+  for (const _ of cartoes) opcoes = opcoes.flatMap((o) => [1, 1.7, 2.6].map((p) => [...o, p]));
+  let melhor = htmlDaFaixa(cartoes, espacos, pedidos);
+  // Só troca o arranjo pedido quando o ganho de altura compensa.
+  let menor = medir(melhor, largura).altura * 0.92;
+  for (const pesos of fixos ? [pedidos] : opcoes) {
+    for (const adiantar of [false, true]) {
+      const html = htmlDaFaixa(cartoes, espacos, pesos, adiantar);
+      const altura = medir(html, largura).altura;
+      if (altura < menor) { menor = altura; melhor = html; }
+    }
+  }
+  return melhor;
 }
 
 /** Até três quadros por linha, como no modelo. */
@@ -199,7 +239,7 @@ function faixas(fatias: Fatia[], largura: number, ctx: Contexto): Fatia[] {
   const saida: Fatia[] = [];
   for (let i = 0; i < cartoes.length; i += porLinha) {
     const linha = cartoes.slice(i, i + porLinha);
-    const faixa = composta(htmlDaFaixa(linha, ctx.espacos), linha.flat(), largura, { larga: true });
+    const faixa = composta(repartida(linha, largura, ctx.espacos), linha.flat(), largura, { larga: true });
     // Quadro mais alto que meia página volta a correr como texto, para poder partir.
     if (faixa.altura! > ctx.M.manchaH * 0.62) saida.push(...linha.flat());
     else saida.push(faixa);
@@ -291,6 +331,9 @@ function compostaDeColunas(trecho: Trecho, largura: number): Fatia {
   return composta(htmlDasColunas(trecho.colunas), fatias, largura);
 }
 
+/** Abaixo desta fração da página as colunas sobre uma faixa viram retalho. */
+const MINIMO_DE_TEXTO = 0.3;
+
 /** Enche uma página de largura `largura` e devolve o que sobrou da fila. */
 function montarPaginaDeColunas(fila: Fatia[], adiadas: Fatia[], largura: number, capacidade: number, ctx: Contexto): {
   blocos: Item[]; fila: Fatia[]; adiadas: Fatia[];
@@ -344,8 +387,21 @@ function montarPaginaDeColunas(fila: Fatia[], adiadas: Fatia[], largura: number,
       resto = cabe ? [cabe, ...depois.slice(1)] : depois;
       continue;
     }
-    // A faixa não cabe: o texto que vem depois dela completa a página e ela
-    // espera o pé da próxima.
+    // A faixa não cabe inteira: ela fica junto do texto a que pertence e o fim
+    // desse texto passa para a página seguinte.
+    const junto = faixa.altura! <= livre ? faixa : reduzida(faixa, livre - ctx.M.manchaH * MINIMO_DE_TEXTO);
+    const altura = junto ? livre - vaoFaixa - junto.altura! : 0;
+    if (junto && altura >= ctx.M.manchaH * MINIMO_DE_TEXTO) {
+      const curto = encher(texto, larguraColuna, altura, ctx.M.manchaH, ctx);
+      if (curto.colunas.some((c) => c.itens.length)) {
+        por(compostaDeColunas(curto, largura));
+        por(junto);
+        resto = [...curto.resto, ...depois.slice(1)];
+        break;
+      }
+    }
+    // Sem lugar nem para isso: o texto que vem depois dela completa a página e
+    // ela espera o pé da próxima.
     const seguintes = depois.slice(1);
     const fim = seguintes.findIndex((f) => f.larga);
     const emenda = [...texto, ...(fim < 0 ? seguintes : seguintes.slice(0, fim))];

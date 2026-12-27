@@ -46,8 +46,11 @@ export const figura: DefinicaoBloco = {
     const visivelX = cortada ? 1 - cortada.e - cortada.d : 1;
     const visivelY = cortada ? 1 - cortada.c - cortada.b : 1;
     const estiloCaixa = cortada ? ` style="aspect-ratio:${((larguraPx * visivelX) / (alturaPx * visivelY)).toFixed(5)}"` : '';
+    // Onde a composição corta a foto (fileira, largura da página), o foco diz o que fica.
+    const foco = /^\s*(\d{1,3}%)\s+(\d{1,3}%)\s*$/u.exec(String(b.dados?.focoFoto ?? ''));
     const estiloImagem = cortada
-      ? ` style="width:${(100 / visivelX).toFixed(4)}%;left:${(-cortada.e / visivelX * 100).toFixed(4)}%;top:${(-cortada.c / visivelY * 100).toFixed(4)}%"` : '';
+      ? ` style="width:${(100 / visivelX).toFixed(4)}%;left:${(-cortada.e / visivelX * 100).toFixed(4)}%;top:${(-cortada.c / visivelY * 100).toFixed(4)}%"`
+      : foco ? ` style="object-position:${foco[1]} ${foco[2]}"` : '';
     const dentro = img
       ? `<div class="figura-imagem-wrap${cortada ? ' figura-recortada' : largura < 1 ? ' figura-escalada' : ''}"${estiloCaixa}><img src="${esc(img)}" alt="${esc(textoSimples(b.dados?.legenda || ''))}"${estiloImagem}${attrMedidas(b.dados ?? {})} onerror="this.closest('.figura-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> <span class="texto-alerta">Imagem não encontrada</span><code class="caminho-alerta">${esc(img)}</code> <span class="detalhe-alerta">Não está guardada neste navegador.</span> <button type="button" class="reparar-imagens" data-reparar-imagens>Reparar imagens</button></div></div>`
       : `<div class="sem-imagem">(figura)<button type="button" class="figura-escolher-imagem" data-figura-upload="${esc(b.id)}">Escolher imagem</button></div>`;

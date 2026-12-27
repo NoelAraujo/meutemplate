@@ -195,7 +195,7 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
       // Mede a legenda junto e preserva a largura salva para a próxima edição.
       if (f.altura! + gap + exigido > disponivel && pag.itens.length &&
           ajustarFoto) {
-        for (const mm of [58, 52, 46, 40]) {
+        for (const mm of [58, 52, 46, 40, 36]) {
           const html = f.html.replace(' data-ajustar-foto', ` style="--rose-foto:${mm}mm"`);
           const { altura } = medir(html, largura);
           if (altura + gap + exigido <= disponivel) {

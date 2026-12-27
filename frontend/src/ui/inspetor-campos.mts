@@ -48,6 +48,7 @@ function camposEditoriais(tipo: string, estiloId: string | undefined): any[] {
       texto('larguraLateral', 'Coluna lateral (mm)', 'vazio = sem coluna lateral'),
       escolha('ladoLateral', 'Lado da coluna', [['', 'esquerda'], ['direita', 'direita']]),
       escolha('colunas', 'Colunas do texto', [['', 'padrão'], ['1', 'uma']]),
+      escolha('retratoAbertura', 'Retrato da abertura', [['', 'padrão'], ['grande', 'grande']]),
       ...abertura,
     ] : abertura;
   }
@@ -57,6 +58,7 @@ function camposEditoriais(tipo: string, estiloId: string | undefined): any[] {
         ...(a4 ? [['larga', 'largura da página']] : [])]),
       texto('galeria', 'Fileira de fotos', 'figuras vizinhas com o mesmo nome ficam lado a lado'),
       texto('galeriaAltura', 'Altura da fileira (mm)', ''),
+      texto('focoFoto', 'Enquadramento no corte', 'horizontal e vertical, ex.: 50% 20% (vazio = centro)'),
       ...quadro,
     ];
   }

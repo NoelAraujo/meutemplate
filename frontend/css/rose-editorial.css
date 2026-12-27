@@ -155,6 +155,14 @@ html:is([data-perfil-documento="rose-editorial-a4"], [data-perfil-documento="ros
       border: .75pt solid #0002;
     }
   }
+  & .abertura-ilustrada.retrato-grande { --retrato-largura: 54mm; --retrato-altura: 66mm; }
+  /* a atribuição é o segundo parágrafo da epígrafe */
+  & .par[data-editorial="epigrafe"] ~ .par[data-editorial="epigrafe"] {
+    font: normal 7.5pt/1.3 var(--rose-sans); text-transform: uppercase; letter-spacing: .14em; margin-top: 1.5mm;
+  }
+  & .par[data-editorial="mensagem"] { padding-inline: 14mm; }
+  /* folha sem número não leva o traço do fólio */
+  & .folio:not(:has(span:not(:empty))) { display: none; }
   & .par[data-editorial="legenda-abertura"] {
     font: italic 8.8pt/1.25 var(--mancha-font);
     color: var(--notegray);
@@ -303,6 +311,9 @@ html:is([data-perfil-documento="rose-editorial-a4"], [data-perfil-documento="ros
   /* quadro com foto e texto: a foto entra no texto */
   & .ed-faixa .ed-quadro:has(> .par) > .figura { float: left; width: 40%; max-width: 49mm; margin-right: 3mm; padding-bottom: 1.5mm; }
   & .ed-faixa .ed-quadro:nth-child(even):has(> .par) > .figura { float: right; margin-inline: 3mm 0; }
+  & .ed-faixa .ed-quadro:has(> .par) > .figura[data-flutua="direita"] { float: right; margin-inline: 3mm 0; }
+  /* com uma foto de cada lado, o texto do meio precisa de mais da metade */
+  & .ed-faixa .ed-quadro:has(> .figura[data-flutua]):has(> .par) > .figura { width: 24%; }
   & .ed-faixa .ed-quadro:has(> .par) > .figura img { max-height: min(48mm, var(--faixa-foto, 48mm)); }
   & .ed-lateral { display: grid; column-gap: 3.5mm; align-items: start; grid-template-columns: var(--lateral) minmax(0, 1fr); }
   & .ed-lateral-direita { grid-template-columns: minmax(0, 1fr) var(--lateral); }

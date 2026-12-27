@@ -102,6 +102,9 @@ export function montarCapitulosDoConteudo({
         const categoria = registry.paragrafo.fatias(chamada, ctx).map(f => f.html).join('');
         const credito = temLegenda ? registry.paragrafo.fatias(legenda, ctx).map(f => f.html).join('') : '';
         html = `<div class="abertura-ilustrada"><div>${categoria}${html}</div><div>${imagem}${credito}</div></div>`;
+        if (b.dados?.retratoAbertura === 'grande') {
+          html = html.replace('class="abertura-ilustrada"', 'class="abertura-ilustrada retrato-grande"');
+        }
         indiceBloco += temLegenda ? 3 : 2;
       }
       const parte = palavraDaParte(b.dados);
