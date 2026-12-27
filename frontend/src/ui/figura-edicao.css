@@ -33,5 +33,24 @@
     font: 500 12px/1 system-ui; cursor: pointer;
   }
   .fe-barra button:hover { background: var(--ui-acento-fraco, #e5efff); }
-  @media print { .figura-edicao { display: none; } }
+  .fe-barra button[aria-pressed="true"] { background: var(--ui-acento-fraco, #e5efff); color: var(--ui-acento, #1456cc); }
+  .fe-barra button { white-space: nowrap; }
+  .figura-edicao.enquadrando .fe-alca { display: none; }
+  .figura-edicao.enquadrando .fe-caixa { border-style: dashed; }
+  .fa-fantasma {
+    position: fixed; z-index: 120; width: 96px; max-height: 96px; object-fit: cover; opacity: .75;
+    border-radius: 4px; box-shadow: 0 6px 20px #12294055; pointer-events: none;
+  }
+  .fa-marca {
+    position: fixed; z-index: 119; box-sizing: border-box; pointer-events: none; border-radius: 3px;
+    background: color-mix(in srgb, var(--ui-acento, #1456cc) 28%, transparent);
+    border: 1.5px solid var(--ui-acento, #1456cc);
+  }
+  .fa-rotulo {
+    position: fixed; z-index: 121; transform: translateX(-50%); padding: 3px 9px; border-radius: 10px; pointer-events: none;
+    background: var(--ui-texto, #262c35); color: #fff; font: 600 11px/1.5 system-ui; white-space: nowrap;
+  }
+  .fa-fantasma[hidden], .fa-marca[hidden], .fa-rotulo[hidden] { display: none; }
+  body.arrastando-figura, body.arrastando-figura * { cursor: grabbing; user-select: none; }
+  @media print { .figura-edicao, .fa-fantasma, .fa-marca, .fa-rotulo { display: none; } }
 }

@@ -14,6 +14,7 @@ import * as st from '../state.ts';
 import { larguraDaFigura, recorteDaFigura, textoDoRecorte } from '../blocks/registry/desenho.ts';
 import type { RecorteFigura } from '../blocks/registry/desenho.ts';
 import './figura-edicao.css';
+import type { Posicao } from './encaixe-figura.mts';
 
 type Alca = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 const ALCAS: Alca[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
@@ -26,15 +27,34 @@ export interface OpcoesFiguraEdicao {
   permitido(): boolean;
   /** Largura (0–1 da coluna) enquanto o ponteiro arrasta; o inspetor acompanha ao vivo. */
   aoRedimensionar?(id: string, fracao: number): void;
+  /** 'a4' | '14x21' nos perfis do Livro Editorial; null nos demais. */
+  formato?(): 'a4' | '14x21' | null;
+  posicionar?(id: string, posicao: Posicao): void;
+  /** O capítulo da foto tem coluna lateral. */
+  temLateral?(id: string): boolean;
 }
 
 const ICONE_RECORTE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>';
 const ICONE_REDEFINIR = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>';
+const ICONE_ENQUADRAR = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>';
 const ICONE_OK = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+
+const ICONES_POSICAO: Record<Posicao, string> = {
+  texto: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="8" width="12" height="8" rx="1" fill="currentColor" stroke="none"/><path d="M4 4h16M4 20h16"/></svg>',
+  esquerda: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="9" height="9" rx="1" fill="currentColor" stroke="none"/><path d="M15 6h6M15 11h6M3 18h18"/></svg>',
+  direita: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="12" y="5" width="9" height="9" rx="1" fill="currentColor" stroke="none"/><path d="M3 6h6M3 11h6M3 18h18"/></svg>',
+  larga: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="7" width="18" height="9" rx="1" fill="currentColor" stroke="none"/><path d="M3 3h18M3 20h18"/></svg>',
+  quadro: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="14" width="18" height="7" rx="1" fill="currentColor" stroke="none"/><path d="M3 4h18M3 9h18"/></svg>',
+  lateral: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="3" width="6" height="18" rx="1" fill="currentColor" stroke="none"/><path d="M13 6h8M13 12h8M13 18h8"/></svg>',
+};
+const ROTULOS_POSICAO: Record<Posicao, string> = {
+  texto: 'No texto', esquerda: 'Foto à esquerda, texto em volta', direita: 'Foto à direita, texto em volta',
+  larga: 'Largura da página', quadro: 'Quadro ao pé da página', lateral: 'Coluna lateral',
+};
 
 const limitar = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
-export function editarFigura(paginas: HTMLElement, area: HTMLElement, { aplicar, permitido, aoRedimensionar }: OpcoesFiguraEdicao) {
+export function editarFigura(paginas: HTMLElement, area: HTMLElement, { aplicar, permitido, aoRedimensionar, formato, posicionar, temLateral }: OpcoesFiguraEdicao) {
   const raiz = document.createElement('div');
   raiz.className = 'figura-edicao';
   raiz.hidden = true;
@@ -66,6 +86,7 @@ export function editarFigura(paginas: HTMLElement, area: HTMLElement, { aplicar,
 
   let id: string | null = null;
   let recortando = false;
+  let enquadrando = false;
   let comBarra = false;
   /** Durante o arrasto: a caixa que vale agora, em coordenadas da área. */
   let arrasto: { caixa: Caixa; moldura: Caixa; pct: number } | null = null;
@@ -88,7 +109,7 @@ export function editarFigura(paginas: HTMLElement, area: HTMLElement, { aplicar,
   };
 
   function fechar() {
-    id = null; recortando = false; comBarra = false; arrasto = null;
+    id = null; recortando = false; enquadrando = false; comBarra = false; arrasto = null;
     raiz.hidden = true;
   }
 
@@ -111,6 +132,7 @@ export function editarFigura(paginas: HTMLElement, area: HTMLElement, { aplicar,
     const aparada = recortando ? (arrasto?.caixa ?? visivel) : visivel;
     pos(caixa, aparada);
     raiz.classList.toggle('recortando', recortando);
+    raiz.classList.toggle('enquadrando', enquadrando);
     fantasma.hidden = !recortando;
     if (recortando) {
       pos(fantasma, inteira);
@@ -146,13 +168,38 @@ export function editarFigura(paginas: HTMLElement, area: HTMLElement, { aplicar,
   }
 
   function montarBarra(dados: Record<string, unknown>) {
-    const chave = `${recortando}|${!!recorteDaFigura(dados)}|${String(dados.figuraLargura ?? '')}`;
+    const livro = formato?.() ?? null;
+    const atual: Posicao = dados.posicaoEditorial === 'faixa' ? 'quadro' : dados.posicaoEditorial === 'lateral' ? 'lateral'
+      : (String(dados.figuraPosicao ?? '') || 'texto') as Posicao;
+    const cortada = !!livro && (atual === 'larga' || !!dados.galeria);
+    const chave = `${recortando}|${enquadrando}|${!!recorteDaFigura(dados)}|${String(dados.figuraLargura ?? '')}|${livro}|${atual}|${cortada}|${id}`;
     if (barra.dataset.chave === chave) return;
     barra.dataset.chave = chave;
     barra.replaceChildren();
     if (recortando) {
       barra.append(botao('Concluir o recorte (Enter)', ICONE_OK, () => { recortando = false; arrasto = null; desenhar(); }, 'Concluir'));
       return;
+    }
+    if (enquadrando) {
+      barra.append(botao('Concluir o enquadramento (Enter)', ICONE_OK, () => { enquadrando = false; desenhar(); }, 'Arraste a foto e conclua'));
+      return;
+    }
+    if (livro && posicionar) {
+      const opcoes: Posicao[] = ['texto', 'esquerda', 'direita',
+        ...(livro === 'a4' ? ['larga', 'quadro'] as Posicao[] : []),
+        ...(livro === 'a4' && id && temLateral?.(id) ? ['lateral'] as Posicao[] : [])];
+      for (const posicao of opcoes) {
+        const el = botao(ROTULOS_POSICAO[posicao], ICONES_POSICAO[posicao], () => {
+          if (id) posicionar(id, posicao);
+          queueMicrotask(agendarDesenho);
+        });
+        el.setAttribute('aria-pressed', String(posicao === atual && !dados.galeria));
+        barra.append(el);
+      }
+      if (cortada) {
+        barra.append(botao('Escolher a parte da foto que fica à vista', ICONE_ENQUADRAR,
+          () => { enquadrando = true; desenhar(); }, 'Enquadrar'));
+      }
     }
     barra.append(botao('Recortar a figura', ICONE_RECORTE, entrarNoRecorte, 'Recortar'));
     if (recorteDaFigura(dados) || String(dados.figuraLargura ?? '').trim()) {
@@ -284,7 +331,9 @@ export function editarFigura(paginas: HTMLElement, area: HTMLElement, { aplicar,
     if (!permitido()) return;
     const f = figuraDoEvento(e);
     if (!f) return;
-    if (id !== f.id) { id = f.id; recortando = false; comBarra = false; barra.dataset.chave = ''; }
+    if (id !== f.id) { id = f.id; recortando = false; enquadrando = false; comBarra = false; barra.dataset.chave = ''; }
+    // No Livro Editorial as posições aparecem já no primeiro clique.
+    if (formato?.()) comBarra = true;
     agendarDesenho();
   });
   // Em captura: o editor de etiquetas também escuta o duplo clique na figura.
@@ -311,6 +360,9 @@ export function editarFigura(paginas: HTMLElement, area: HTMLElement, { aplicar,
     if (recortando && (e.key === 'Escape' || e.key === 'Enter')) {
       e.preventDefault(); e.stopPropagation();
       recortando = false; arrasto = null; barra.dataset.chave = ''; desenhar();
+    } else if (enquadrando && (e.key === 'Escape' || e.key === 'Enter')) {
+      e.preventDefault(); e.stopPropagation();
+      enquadrando = false; desenhar();
     } else if (e.key === 'Escape' && comBarra) { comBarra = false; desenhar(); }
   }, true);
   area.addEventListener('scroll', agendarDesenho, { passive: true });

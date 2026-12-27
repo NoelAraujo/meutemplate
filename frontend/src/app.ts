@@ -44,6 +44,8 @@ import { criarPopoverLacuna } from './ui/lacuna-popover.ts';
 import { criarBarraDaFolha } from './ui/barra-folha.ts';
 import { criarAreaDaFolha } from './ui/area-folha.ts';
 import { criarArrastarBlocos } from './ui/arrastar-blocos.ts';
+import { arrastarFiguras } from './ui/figura-arrasto.ts';
+import { encaixarFigura, posicionarFigura } from './ui/encaixe-figura.mts';
 import { tiposDoPerfil } from './blocks/catalogo.mts';
 import { criarPaleta } from './ui/palette.ts';
 import { dadosDaNotaLateral } from './ui/nota-lateral.ts';
@@ -981,8 +983,39 @@ elLiteral.addEventListener('click', () => {
 completarFolha(elPaginas, elArea, () => estado.tela.rotulos,
   () => !noModoColaborativo() && estado.modoSugerir?.modo !== 'suggest');
 clicarNoFim(elPaginas, () => !noModoColaborativo() || !!estado.salaColaborativa?.editavel);
+const podeMexerNaFigura = () => !noModoColaborativo()
+  ? estado.modoSugerir?.modo !== 'suggest' : !!estado.salaColaborativa?.editavel;
+const formatoDoLivro = (): 'a4' | '14x21' | null => {
+  const perfil = st.doc.estilo?.id;
+  return perfil === 'rose-editorial-a4' ? 'a4' : perfil === 'rose-editorial-14x21' ? '14x21' : null;
+};
+/** Uma mudança de posição é um passo só do desfazer. */
+function aplicarNaOrdem(blocos: ReturnType<typeof posicionarFigura>, id: string) {
+  if (!blocos) return;
+  st.aplicarBlocos(blocos as typeof st.doc.blocks, { selecao: id });
+  renderizar({ inspetor: true });
+  agendarAutoSalvar();
+}
+arrastarFiguras(elPaginas, elArea, {
+  formato: formatoDoLivro,
+  permitido: podeMexerNaFigura,
+  encaixar: (id, encaixe) => aplicarNaOrdem(encaixarFigura(st.doc.blocks, id, encaixe), id),
+  enquadrar: (id, foco) => {
+    st.checkpoint();
+    st.updateDados(id, 'focoFoto', foco);
+    renderizar();
+    agendarAutoSalvar();
+  },
+});
 editarFigura(elPaginas, elArea, {
-  permitido: () => !noModoColaborativo() ? estado.modoSugerir?.modo !== 'suggest' : !!estado.salaColaborativa?.editavel,
+  permitido: podeMexerNaFigura,
+  formato: formatoDoLivro,
+  posicionar: (id, posicao) => aplicarNaOrdem(posicionarFigura(st.doc.blocks, id, posicao), id),
+  temLateral: (id) => {
+    const ate = st.doc.blocks.findIndex((b) => b.id === id);
+    const capitulo = st.doc.blocks.slice(0, ate + 1).reverse().find((b) => b.tipo === 'capitulo');
+    return !!capitulo?.dados?.larguraLateral;
+  },
   aoRedimensionar: (id, fracao) => {
     if (st.selecao !== id) return;
     const pct = String(Math.round(fracao * 100));

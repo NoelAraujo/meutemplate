@@ -146,7 +146,7 @@ function grupoContornado(original: Fatia, seguintes: Fatia[], largura: number, c
     usadas.push(f);
     alturaTexto += medir(f.html, largura * 0.55).altura;
   }
-  if (!usadas.length) return { fatia: original, usadas: 0 };
+  // Sem texto a seguir, a foto ainda vai para o lado pedido.
   return { fatia: composta(montar(), [figura, ...usadas], largura), usadas: usadas.length };
 }
 
@@ -218,7 +218,7 @@ function repartida(cartoes: Fatia[][], largura: number, espacos: any): string {
   const pedidos = cartoes.map((c) => c[0].editorial?.peso || 1);
   const fixos = cartoes.length < 2 || cartoes.some((c) => c[0].editorial?.peso);
   let opcoes: number[][] = [[]];
-  for (const _ of cartoes) opcoes = opcoes.flatMap((o) => [1, 1.7, 2.6].map((p) => [...o, p]));
+  for (let n = 0; n < cartoes.length; n += 1) opcoes = opcoes.flatMap((o) => [1, 1.7, 2.6].map((p) => [...o, p]));
   let melhor = htmlDaFaixa(cartoes, espacos, pedidos);
   // Só troca o arranjo pedido quando o ganho de altura compensa.
   let menor = medir(melhor, largura).altura * 0.92;
