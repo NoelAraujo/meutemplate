@@ -171,9 +171,11 @@ function regrasDoPerfil(perfil: string): string {
     ].join('\n');
   }
   if (perfil === 'rose-editorial-a4' || perfil === 'rose-editorial-14x21') {
-    return `Livro Editorial em ${perfil === 'rose-editorial-a4' ? 'A4 com fluxo entre duas colunas' : '14 × 21 cm com uma coluna'}.
-Preserve os IDs dos capítulos referenciados por destinoSumario. O editor calcula os fólios.
-A largura das figuras é relativa à coluna. Mantenha a legenda e o crédito junto à imagem.`;
+    return [
+      `Livro Editorial em ${perfil === 'rose-editorial-a4' ? 'A4 com fluxo entre duas colunas' : '14 × 21 cm com uma coluna'}.`,
+      'Preserve os IDs dos capítulos referenciados por destinoSumario. O editor calcula os fólios.',
+      'A largura das figuras é relativa à coluna. Mantenha a legenda e o crédito junto à imagem.',
+    ].join('\n');
   }
   if (perfil === 'pagina-duas-colunas') {
     return [

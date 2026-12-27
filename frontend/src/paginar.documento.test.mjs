@@ -647,8 +647,10 @@ for (const [formato, composicao] of [['a4', 'duas-colunas'], ['14x21', 'uma-colu
       ],
     }, blocks, { composicao });
     assert.match(paginas[0].paginaEspecial.html, /imagens\/capa.jpg/u);
-    assert.match(paginas[1].texto.itens[0].f.html, /data-pagina-sumario="3"/u);
+    const htmlDe = (pagina) => pagina.texto.itens.map(({ f }) => f.html).join('');
+    assert.match(htmlDe(paginas[1]), /data-pagina-sumario="3"/u);
     assert.equal(paginas[2].folioSimples, '3');
-    assert.match(paginas[2].texto.itens[0].f.html, /max-width:45.0000%/u);
+    assert.match(htmlDe(paginas[2]), /max-width:45.0000%/u);
+    assert.deepEqual(paginas[2].cabecalhoLivro, { livro: 'Livro', secao: 'Abertura', continuacao: false });
   });
 }

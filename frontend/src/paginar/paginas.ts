@@ -13,7 +13,8 @@ import { esc } from '../esc.ts';
 import { CLASSE_CSS, TIPO_BLOCO } from '../constants.ts';
 import { registrarDiagnostico } from '../diagnostico.mts';
 import { medir, medirLote, pxDe } from './medidas.ts';
-import { espacosDe, vao } from './espacos.ts';
+import { espacosDe, vao, vaoEntre } from './espacos.ts';
+import { agrupar, comporCapitulo, ehPerfilEditorial, tituloDeContinuacao } from './editorial.ts';
 import type { Fatia, MedidasPagina } from './tipos.ts';
 
 /** Fixa largura, altura e entrelinha em cada fatia — é o que `fatiar` usa. */
@@ -77,7 +78,7 @@ function cortarParaCaber({ fatia, pag, gap, espaco, largura, linha, fatias, indi
  * Distribui UMA coluna em páginas de coluna (`{ itens, rodape, notas, usado }`),
  * intercalando a folha inteira da prancha quando ela aparece.
  */
-function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, ancoras, posicoesPoster, colunasPorPagina = 1, flutuar = false }: {
+function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, ancoras, posicoesPoster, colunasPorPagina = 1, flutuar = false, maxColunas = 0, parcial = false }: {
   fatias: Fatia[];
   largura: number;
   capPrimeira: number;
@@ -89,7 +90,11 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
   colunasPorPagina?: number;
   /** Figura e tabela flutuam (`[tbp]` do LaTeX): o que não cabe espera e o texto segue. */
   flutuar?: boolean;
-}): any[] {
+  /** Para depois de N colunas; o que sobrar volta em `resto` (composição editorial). */
+  maxColunas?: number;
+  /** A coluna é menor que a página: o que não cabe não é forçado nela. */
+  parcial?: boolean;
+}): any[] & { resto?: Fatia[] } {
   medirFatias(fatias, largura, M.linha);
   const adiados: Fatia[] = [];
   const ehFlutuante = (x: Fatia): boolean => x.tipo === TIPO_BLOCO.FIGURA || x.tipo === TIPO_BLOCO.TABELA;
@@ -99,6 +104,7 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
   const posicoesAplicadas = new Set<string>();
 
   while (i < fatias.length || adiados.length) {
+    if (maxColunas && saidas.length >= maxColunas) break;
     // Página nova: o que ficou esperando abre a página, na ordem em que apareceu.
     if (adiados.length) { fatias.splice(i, 0, ...adiados.splice(0)); }
     guarda += 1;
@@ -145,7 +151,7 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
       // A tabela `espacos` está em pontos (como o .cls); a conta de encaixe
       // é em px. Sem esta conversão o vão entraria 0,75x menor.
       const gapPt = anterior
-        ? vao(espacos, anterior.tipo ?? '', f.tipo ?? '')
+        ? vaoEntre(espacos, anterior, f)
         // No fluxo entre colunas, as duas colunas começam na mesma altura.
         : (primeiraPagina && colunasPorPagina !== 2 ? (espacos[f.tipo ?? '']?.antes ?? 0) : 0);
       const gapNatural = pxDe(`${gapPt}pt`);
@@ -173,7 +179,7 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
       // seção de ficar sozinho no pé da página). Se não houver nada depois,
       // a exigência cai — em TeX o efeito seria só uma página a mais.
       // A legenda já acompanha a foto editorial, que pode fechar a página.
-      const ajustarFoto = f.html?.startsWith('<figure class="figura" data-ajustar-foto');
+      const ajustarFoto = !!f.ajustarFoto;
       const precisa = ancora || ajustarFoto ? 0 : espacos[f.tipo ?? '']?.precisaDepois || 0;
       const exigido = (precisa && i < fatias.length - 1) ? precisa * M.linha : 0;
 
@@ -235,13 +241,14 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
       while (!ancora && !posicoesPoster?.size && !adiados.length && pag.itens.length > 1) {
         const ultimo = pag.itens.at(-1);
         if (ultimo.f !== fatias[i - 1] || ultimo.f.notas?.length) break;
-        if (![TIPO_BLOCO.SECAO, TIPO_BLOCO.SUBSECAO, TIPO_BLOCO.SUBSUBSECAO,
+        if (!ultimo.f.ficaComProximo && ![TIPO_BLOCO.SECAO, TIPO_BLOCO.SUBSECAO, TIPO_BLOCO.SUBSUBSECAO,
           TIPO_BLOCO.SUBSUBSUBSECAO].includes(ultimo.f.tipo)) break;
         pag.itens.pop();
         pag.usado -= ultimo.gap + ultimo.f.altura;
         i -= 1;
       }
 
+      if (parcial && !avancou && pag.itens.length === 0) break;
       if (!avancou && pag.itens.length === 0) {
         // Cabe na próxima folha, mas não abaixo do bloco escolhido nesta.
         if (gap > gapNatural && f.altura! <= M.manchaH) {
@@ -276,6 +283,13 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
       }
       break;                // fecha a página e continua na próxima
     }
+    // Título que sobrou no fim da coluna, antes de um corte, vai junto.
+    while (i < fatias.length && pag.itens.length > 1 && pag.itens.at(-1).f.ficaComProximo
+      && pag.itens.at(-1).f === fatias[i - 1]) {
+      const ultimo = pag.itens.pop();
+      pag.usado -= ultimo.gap + ultimo.f.altura;
+      i -= 1;
+    }
 
     if (!esperaAncora && !pag.itens.length && !pag.pranchaDepois && !pag.paginaEspecial && i < fatias.length) break;  // segurança
     // Página vazia entre DUAS pranchas seguidas não existe: no .cls as duas saem
@@ -290,14 +304,16 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
       saidas.push({ itens: [], rodape: [], notas: [], usado: 0, prancha: pag.pranchaDepois });
     }
   }
-  return saidas.length ? saidas : [{ itens: [], rodape: [] }];
+  const paginadas: any[] & { resto?: Fatia[] } = saidas.length ? saidas : [{ itens: [], rodape: [], usado: 0 }];
+  if (maxColunas) paginadas.resto = [...adiados, ...fatias.slice(i)];
+  return paginadas;
 }
 
 /**
  * Junta as duas colunas de cada capítulo em folhas. É aqui que a prancha vira
  * folha inteira e que a página vazia de abertura é descartada.
  */
-export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'duas-colunas', perfil = '', frenteVerso = false, fluxoEntreColunas = false }: any): any[] {
+export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'duas-colunas', perfil = '', frenteVerso = false, fluxoEntreColunas = false, livro = '' }: any): any[] {
   const paginas: any[] = [];
   const estiloRaiz = getComputedStyle(document.documentElement);
   const abaixoCapituloPx = pxDe(estiloRaiz.getPropertyValue('--abaixo-capitulo') || '11.5pt');
@@ -338,9 +354,18 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
     let alturaCabecalho = 0;
     let htmlCabecalho: string | null = null;
     if (cap.cabecalho) {
-      htmlCabecalho = cap.cabecalho.html;
-      const m = medir(htmlCabecalho!, M.manchaW).altura;
-      alturaCabecalho = m + abaixoCapituloPx;
+      htmlCabecalho = cap.cabecalho.html as string;
+      if (ehPerfilEditorial(perfil)) {
+        // A classe vai no próprio título: o medidor não enxerga o resto da folha.
+        const variante = cap.texto.some((f: Fatia) => f.editorial?.papel === 'subtitulo') ? 'capitulo-rosto'
+          : cap.texto.some((f: Fatia) => f.atributos?.includes('data-destino-sumario')) ? 'capitulo-sumario' : '';
+        if (variante) htmlCabecalho = htmlCabecalho.replace('class="capitulo', `class="capitulo ${variante}`);
+        // Folha sem título (um álbum, por exemplo) não reserva altura de cabeçalho.
+        // O elemento continua na folha: o bloco segue listado e selecionável.
+        if (!cap.cabecalho.tituloTexto) htmlCabecalho = htmlCabecalho.replace('class="capitulo', 'class="capitulo sem-titulo');
+      }
+      const oculto = htmlCabecalho!.includes('capitulo sem-titulo');
+      alturaCabecalho = oculto ? 0 : medir(htmlCabecalho!, M.manchaW).altura + abaixoCapituloPx;
       if (composicao === 'poster') {
         alturaCabecalho -= mTopoPosterPx;
       }
@@ -364,9 +389,50 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
         });
       }
     }
-    const textoDistribuido = distribuirColuna({ fatias: cap.texto, largura: larguraTexto, capPrimeira, M, espacos, avisos,
-      colunasPorPagina: fluxoEntreColunas ? 2 : colunasPoster, posicoesPoster,
-      flutuar: composicao === 'uma-coluna' && (perfil === 'tg-ita' || perfil === 'tese-ita') });
+    const editorial = ehPerfilEditorial(perfil);
+    // O sumário é sempre de uma coluna: os números entram depois da paginação,
+    // e uma fatia composta já teria o HTML fechado.
+    const temSumario = editorial && cap.texto.some((f: Fatia) => f.atributos?.includes('data-destino-sumario'));
+    const layout = temSumario ? { ...cap.cabecalho?.layout, colunas: '1', larguraLateral: 0 } : cap.cabecalho?.layout ?? {};
+    const cabecalhoLivro = editorial && cap.cabecalho
+      ? { livro, secao: layout.tituloCorrente || cap.cabecalho.tituloTexto } : undefined;
+    // `semCabecalho` e `semFolio` valem para a folha que abre o capítulo.
+    const paginaDoLivro = (abre: boolean): Record<string, unknown> => ({
+      cabecalhoLivro: !cabecalhoLivro || (abre && layout.semCabecalho) ? undefined
+        : { ...cabecalhoLivro, continuacao: !abre && perfil === 'rose-editorial-a4' },
+      ...(editorial && abre && layout.semFolio ? { semFolio: true } : {}),
+    });
+    const contexto = { M, espacos, avisos, distribuir: distribuirColuna };
+    // No A4 editorial a página é composta aqui (colunas equilibradas e faixas);
+    // um capítulo de uma coluna segue o fluxo comum, na largura inteira.
+    if (perfil === 'rose-editorial-a4' && fluxoEntreColunas && (layout.colunas !== '1' || layout.larguraLateral)
+      && !cap.texto.some((f: Fatia) => f.paginaEspecial || f.prancha)) {
+      const continuacao = cabecalhoLivro && cap.cabecalho.tituloTexto ? tituloDeContinuacao(cap.cabecalho.tituloTexto) : '';
+      const alturaContinuacao = continuacao ? medir(continuacao, M.manchaW).altura + abaixoCapituloPx : 0;
+      const compostas = comporCapitulo({
+        fatias: cap.texto, layout, cabecalho: htmlCabecalho, alturaCabecalho, alturaContinuacao, ctx: contexto,
+      });
+      compostas.forEach((pagina, indice) => {
+        const abre = indice === 0;
+        paginas.push({
+          secaoDocumento: 'conteudo',
+          capitulo: abre ? (pagina.semCabecalho ? null : htmlCabecalho) : continuacao || null,
+          capituloId: abre && cap.cabecalho ? cap.cabecalho.id : undefined,
+          ...paginaDoLivro(abre),
+          nota: { itens: [], rodape: [] }, texto: pagina,
+        });
+      });
+      continue;
+    }
+    const umaColuna = perfil === 'rose-editorial-a4' && layout.colunas === '1';
+    const fatiasDoTexto = editorial ? agrupar(cap.texto, {
+      larguraColuna: umaColuna ? M.manchaW : larguraTexto, larguraTotal: umaColuna ? M.manchaW : larguraTexto,
+      duasColunas: false, ctx: contexto,
+    }) : cap.texto;
+    const textoDistribuido = distribuirColuna({ fatias: fatiasDoTexto, largura: umaColuna ? M.manchaW : larguraTexto, capPrimeira, M, espacos, avisos,
+      colunasPorPagina: fluxoEntreColunas && !umaColuna ? 2 : colunasPoster, posicoesPoster,
+      // A foto que não cabe espera a próxima folha e o texto preenche esta.
+      flutuar: composicao === 'uma-coluna' && (perfil === 'tg-ita' || perfil === 'tese-ita' || perfil === 'rose-editorial-14x21') });
     const texto: any[] = [];
     const notaNoFluxo: any[] = [];
     if (composicao === 'poster') {
@@ -375,7 +441,7 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
           || { itens: [], rodape: [], notas: [], usado: 0 });
         texto.push({ itens: colunas.flatMap((c) => c.itens), rodape: [], colunasPoster: colunas });
       }
-    } else if (fluxoEntreColunas) {
+    } else if (fluxoEntreColunas && !umaColuna) {
       // A coluna de texto é a da esquerda nesta composição. Prancha e folha especial
       // fecham a folha corrente: a direita fica vazia e o texto segue depois delas.
       const vazia = () => ({ itens: [], rodape: [], notas: [], usado: 0 });
@@ -489,6 +555,7 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
         // ita.cls: a folha que abre o capítulo é `plain` (sem cabeçalho nem número), mas conta.
         semFolio: (perfil === 'tese-unifesp' || perfil === 'tese-ita' || perfil === 'tg-ita') && abreSecao ? true : undefined,
         cabecalhoCorrente: corrente,
+        ...(editorial ? paginaDoLivro(abreSecao) : {}),
         nota, texto: tp,
       });
       primeira = false;

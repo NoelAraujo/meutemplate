@@ -135,7 +135,8 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
   // Frente e verso: quem responde é o interruptor do bloco pré-textual (o padrão
   // vem da instituição). É o MESMO caminho para os quatro perfis.
   const frenteVerso = frenteVersoAtivo(docVisivel);
-  const paginas = medirPerf('paginar.montarPaginas', () => montarPaginas({ capitulos, M, registry, avisos, composicao: composicaoFolha, perfil, frenteVerso, fluxoEntreColunas }));
+  const paginas = medirPerf('paginar.montarPaginas', () => montarPaginas({ capitulos, M, registry, avisos, composicao: composicaoFolha, perfil, frenteVerso, fluxoEntreColunas,
+    livro: String(docVisivel.blocks.find((b: any) => b.tipo === 'capa')?.dados?.titulo ?? '') }));
   numerarFolios(paginas, perfil);
   const destinos = atualizarPaginasReferenciadas(paginas, { numeroImpresso: perfil === 'tcc-unip' || perfil?.startsWith('rose-editorial-') });
   // O fólio é gerado fora do texto editável e acompanha a repaginação.

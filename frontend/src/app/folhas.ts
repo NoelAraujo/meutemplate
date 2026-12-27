@@ -365,8 +365,8 @@ function colherNotas(paginas: PaginaFinal[]): MapaNotas {
           const vistos = porBloco.get(f.id) || [];
           mapa.set(nt.n, {
             texto: nt.texto,
-            id: f.id,
-            campo: f.campoNota || COLUNA.TEXTO,
+            id: (nt as { id?: string }).id ?? f.id,
+            campo: (nt as { campo?: string }).campo || f.campoNota || COLUNA.TEXTO,
             indice: vistos.length,
           });
           vistos.push(nt.n);

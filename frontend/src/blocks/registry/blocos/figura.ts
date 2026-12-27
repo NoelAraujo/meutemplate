@@ -77,10 +77,10 @@ export const figura: DefinicaoBloco = {
     const classeFloat = ctx.documento?.estilo?.id === 'tcc-unip' ? ' unip-float' : '';
     return [{
       tipo: TIPO_BLOCO.FIGURA, id: b.id, nome: 'Figura', campoNota: 'legenda',
-      html: `<figure class="figura${classeFloat}"${ajustar}${attr(b, figura)}${attrEtiqueta(b)}>${moldura}`
+      html: `<figure class="figura${classeFloat}"${ajustar}${editorial && /^(esquerda|direita)$/u.test(String(b.dados?.figuraPosicao ?? '')) ? ` data-lado="${b.dados?.figuraPosicao}"` : ''}${attr(b, figura)}${attrEtiqueta(b)}>${moldura}`
         + (ctx.documento?.estilo?.id === 'tcc-unip' ? legendaHTMLDaFigura + dentro + fonteHTMLDaFigura : dentro + (legendaNaMancha ? '' : legendaHTMLDaFigura))
         + `</div>${legendaNaMancha ? legendaHTMLDaFigura : ''}</figure>`,
-      notas: [], fatiar: null,
+      notas: [], fatiar: null, ajustarFoto: !!ajustar,
     }];
   },
   toTeX: (b, ctx = {}) => {

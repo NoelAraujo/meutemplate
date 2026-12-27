@@ -320,7 +320,7 @@ test('a folha de atividade existe só nos templates autorais', async () => {
   const { catalogoPadrao } = await import('./perfis/documento.mts');
   for (const p of catalogoPadrao) {
     const tem = tiposDoPerfil(p.id).some((t) => t.tipo === 'folha');
-    assert.equal(tem, p.grupo === 'Autoral', `${p.id}: folha ${tem ? 'liberada' : 'bloqueada'}`);
+    assert.equal(tem, p.grupo === 'Autoral' && p.fontesLivres, `${p.id}: folha ${tem ? 'liberada' : 'bloqueada'}`);
   }
 });
 

@@ -15,8 +15,10 @@ const { gerarTeX } = await import('./exportar.ts');
 const { pacoteDoPerfil } = await import('./perfis/exportacao-latex.mts');
 const { serializar, paraNDJSON, parsear } = await import('./projeto.mts');
 
-const AUTORAIS = catalogoPadrao.filter((p) => p.grupo === 'Autoral').map((p) => p.id);
-const INSTITUCIONAIS = catalogoPadrao.filter((p) => p.grupo !== 'Autoral').map((p) => p.id);
+// Autoral com fontes livres: os livros editoriais têm composição fixa e ficam de fora.
+const escolhe = (p) => p.grupo === 'Autoral' && p.fontesLivres;
+const AUTORAIS = catalogoPadrao.filter(escolhe).map((p) => p.id);
+const INSTITUCIONAIS = catalogoPadrao.filter((p) => !escolhe(p)).map((p) => p.id);
 
 test('a lista de perfis com escolha é exatamente o grupo autoral do catálogo', () => {
   assert.ok(AUTORAIS.length >= 3 && INSTITUCIONAIS.length >= 8);

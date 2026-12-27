@@ -275,9 +275,10 @@ export function criarListasDeBlocos({
           let pertence = pagina.capituloId === pos.id;
           for (const coluna of [pagina.nota, pagina.texto]) {
             for (const item of coluna?.itens || []) {
-              const id = item?.f?.base?.id ?? item?.f?.id;
-              const bloco = id ? st.blocoPorId(id) as BlocoDaLista | null : null;
-              if (bloco?.dados?._posTextual?.grupo === pos.grupo || id === pos.id) pertence = true;
+              for (const id of (item?.f as { membros?: string[] } | undefined)?.membros ?? [item?.f?.base?.id ?? item?.f?.id]) {
+                const bloco = id ? st.blocoPorId(id) as BlocoDaLista | null : null;
+                if (bloco?.dados?._posTextual?.grupo === pos.grupo || id === pos.id) pertence = true;
+              }
             }
           }
           if (pertence) paginasDaSecao.set(pagina.numero, true);

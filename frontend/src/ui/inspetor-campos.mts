@@ -27,6 +27,42 @@ import type { PerfilDocumento } from '../perfis/documento.mts';
 import type { Material } from '../material.mts';
 import type { CartaoDeImagem } from './inspetor-imagem.ts';
 
+/** Os controles de composição que só o Livro Editorial entende. */
+function camposEditoriais(tipo: string, estiloId: string | undefined): any[] {
+  if (!estiloId?.startsWith('rose-editorial-')) return [];
+  const escolha = (key: string, label: string, opcoes: string[][]) => ({ key, label, tipo: TIPO_CAMPO.ESCOLHA, opcoes });
+  const texto = (key: string, label: string, dica: string) => ({ key, label, tipo: TIPO_CAMPO.TEXTO, dica });
+  const a4 = estiloId === 'rose-editorial-a4';
+  const quadro = a4 ? [
+    escolha('posicaoEditorial', 'Posição na página', [['', 'no texto'], ['faixa', 'quadro ao pé'], ['lateral', 'coluna lateral']]),
+    texto('quadro', 'Quadro', 'blocos vizinhos com o mesmo nome formam um quadro'),
+    texto('quadroPeso', 'Largura do quadro', 'proporção em relação aos vizinhos; vazio = 1'),
+  ] : [];
+  if (tipo === TIPO_BLOCO.CAPITULO) {
+    const abertura = [
+      texto('tituloCorrente', 'Título no cabeçalho', 'vazio = o título do capítulo'),
+      escolha('semCabecalho', 'Cabeçalho na abertura', [['', 'mostrar'], ['sim', 'ocultar']]),
+      escolha('semFolio', 'Número na abertura', [['', 'mostrar'], ['sim', 'ocultar']]),
+    ];
+    return a4 ? [
+      texto('larguraLateral', 'Coluna lateral (mm)', 'vazio = sem coluna lateral'),
+      escolha('ladoLateral', 'Lado da coluna', [['', 'esquerda'], ['direita', 'direita']]),
+      escolha('colunas', 'Colunas do texto', [['', 'padrão'], ['1', 'uma']]),
+      ...abertura,
+    ] : abertura;
+  }
+  if (tipo === TIPO_BLOCO.FIGURA) {
+    return [
+      escolha('figuraPosicao', 'Texto em volta', [['', 'sem contorno'], ['esquerda', 'foto à esquerda'], ['direita', 'foto à direita'],
+        ...(a4 ? [['larga', 'largura da página']] : [])]),
+      texto('galeria', 'Fileira de fotos', 'figuras vizinhas com o mesmo nome ficam lado a lado'),
+      texto('galeriaAltura', 'Altura da fileira (mm)', ''),
+      ...quadro,
+    ];
+  }
+  return tipo === TIPO_BLOCO.PARAGRAFO || tipo === TIPO_BLOCO.CITACAO ? quadro : [];
+}
+
 export interface DadosInspetor extends Record<string, unknown> {
   figura?: unknown;
   latex?: unknown;
@@ -357,7 +393,7 @@ export function camposDoFormulario(b: BlocoInspetor, def: DefinicaoInspetor, con
   const figuraComposta = modelo && contexto.estiloId !== 'artbook';
   const definicaoCampos = (figuraComposta
     ? [{ key: 'titulo', label: 'Título da figura composta', tipo: TIPO_CAMPO.TEXTO }]
-    : typeof def.fields === 'function' ? def.fields(b) : def.fields) ?? [];
+    : [...((typeof def.fields === 'function' ? def.fields(b) : def.fields) ?? []), ...camposEditoriais(b.tipo, contexto.estiloId)]);
   const campos = definicaoCampos.filter((f) => {
     if (f.inline) return false;
     // O CSS acadêmico mantém todas as células com fundo branco.

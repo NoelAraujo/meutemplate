@@ -16,6 +16,7 @@ import type {
 } from './capitulos-tipos.mts';
 import { marcaCorrenteIta } from './folhas-ita.ts';
 import { texto } from './regras-capitulos.mts';
+import { ehPerfilEditorial, marcarFatiaEditorial } from './editorial.ts';
 import type { PerfilDeCapitulos } from './regras-capitulos.mts';
 import type { Fatia } from './tipos.ts';
 
@@ -114,6 +115,17 @@ export function montarCapitulosDoConteudo({
           html,
           id: b.id,
           tituloSecao: titulo,
+          ...(ehPerfilEditorial(doc.estilo?.id ?? '') ? {
+            tituloTexto: String(b.dados?.titulo || ''),
+            layout: {
+              larguraLateral: Number(b.dados?.larguraLateral) || 0,
+              lado: String(b.dados?.ladoLateral ?? ''),
+              colunas: String(b.dados?.colunas ?? ''),
+              semCabecalho: b.dados?.semCabecalho === true || b.dados?.semCabecalho === 'sim',
+              semFolio: b.dados?.semFolio === true || b.dados?.semFolio === 'sim',
+              tituloCorrente: String(b.dados?.tituloCorrente ?? ''),
+            },
+          } : {}),
           // `\leftmark` da ita.cls (fancyhdr): "CAPÍTULO N. TÍTULO" em caixa alta
           // (capítulo sem número: só o título). Texto cru — quem desenha escapa.
           marcaCorrente: ita ? marcaCorrenteIta(parte ? '' : numeroDoBloco, String(b.dados?.titulo || '')) : undefined,
@@ -177,6 +189,9 @@ export function montarCapitulosDoConteudo({
     // No fluxo entre colunas, o exercício tenta ficar inteiro na mesma coluna.
     if (fluxoEntreColunas && nomeGrupo && configGrupo && ehGrupoDeExercicio(configGrupo)) {
       for (const fatia of fatias) fatia.grupoNaColuna = nomeGrupo;
+    }
+    if (ehPerfilEditorial(doc.estilo?.id ?? '')) {
+      for (const fatia of fatias) marcarFatiaEditorial(fatia, b.dados);
     }
     if (composicao === 'poster' && fatias.length && b.dados?._posterPosicao) {
       const p = b.dados._posterPosicao as { coluna?: unknown; pagina?: unknown; topo?: unknown };

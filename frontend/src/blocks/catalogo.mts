@@ -93,6 +93,27 @@ const camposPorDefaults = (defaults: Record<string, unknown>, descricao: string)
 const credito = 'Autoria Própria';
 const ano = String(new Date().getFullYear());
 const linguagem = 'Julia';
+// Composição do Livro Editorial: opcionais, só o motor desses perfis os lê.
+const opc = { obrigatorio: false };
+const quadroEditorial = [
+  campo('posicaoEditorial', 'texto', 'Livro Editorial A4: vazio (fluxo), "faixa" (quadro ao pé) ou "lateral".', { ...opc, valores: ['faixa', 'lateral'] }),
+  campo('quadro', 'texto', 'Blocos vizinhos com o mesmo valor formam um quadro.', opc),
+  campo('quadroPeso', 'texto', 'Largura relativa do quadro na faixa.', opc),
+];
+const fotoEditorial = [
+  campo('figuraPosicao', 'texto', 'Livro Editorial: "esquerda", "direita" (texto contorna) ou "larga".', { ...opc, valores: ['esquerda', 'direita', 'larga'] }),
+  campo('galeria', 'texto', 'Figuras vizinhas com o mesmo valor formam uma fileira.', opc),
+  campo('galeriaAltura', 'texto', 'Altura da fileira de fotos, em mm.', opc),
+];
+const capituloEditorial = [
+  campo('larguraLateral', 'texto', 'Livro Editorial A4: largura da coluna lateral da abertura, em mm.', opc),
+  campo('ladoLateral', 'texto', 'Lado da coluna lateral.', { ...opc, valores: ['esquerda', 'direita'] }),
+  campo('colunas', 'texto', '"1" compõe o capítulo em uma coluna.', { ...opc, valores: ['1'] }),
+  campo('semCabecalho', 'simnao', 'Folha de abertura sem cabeçalho corrente.', { ...opc, valores: ['sim', 'nao'] }),
+  campo('semFolio', 'simnao', 'Folha de abertura sem número.', { ...opc, valores: ['sim', 'nao'] }),
+  campo('tituloCorrente', 'texto', 'Título abreviado do cabeçalho corrente.', opc),
+];
+
 const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = {
   arquivo: {
     campos: [
@@ -121,7 +142,7 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
     defaults: { etiqueta: '', titulo: '', subtitulo: '', descricao: '', data: '' },
   },
   capitulo: {
-    campos: [campo('numero', 'texto', 'Número impresso do capítulo.'), campo('prefixo', 'texto', 'Prefixo usado na numeração das seções.'), campo('titulo', 'texto', 'Título do capítulo.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false }), semNumero,
+    campos: [campo('numero', 'texto', 'Número impresso do capítulo.'), campo('prefixo', 'texto', 'Prefixo usado na numeração das seções.'), campo('titulo', 'texto', 'Título do capítulo.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false }), semNumero, ...capituloEditorial,
       campo('parte', 'texto', 'Palavra impressa com o número da parte (ex.: Parte, Part). Preenchida, o bloco abre uma PARTE do documento: número romano próprio, fora da contagem dos capítulos.', { obrigatorio: false })],
     defaults: { numero: '', prefixo: '', titulo: 'Novo capítulo' },
   },
@@ -129,7 +150,7 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
   subsecao: { campos: [campo('titulo', 'texto', 'Título da subseção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false }), semNumero], defaults: { titulo: 'Nova subseção' } },
   subsubsecao: { campos: [campo('titulo', 'texto', 'Título da subsubseção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false }), semNumero], defaults: { titulo: 'Nova subsubseção' } },
   subsubsubsecao: { campos: [campo('titulo', 'texto', 'Título da subsubsubseção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false }), semNumero], defaults: { titulo: 'Nova subsubsubseção' } },
-  paragrafo: { campos: [campo('papelEditorial', 'texto', 'Função do parágrafo no livro ilustrado.', { obrigatorio: false }), campo('destinoSumario', 'texto', 'ID do capítulo de destino no sumário.', { obrigatorio: false }), campo('texto', 'area', 'Texto corrido; aceita marcação inline.', { inline: true })], defaults: { texto: 'Escreva aqui. Uma linha em branco começa outro parágrafo.' } },
+  paragrafo: { campos: [campo('papelEditorial', 'texto', 'Função do parágrafo no livro ilustrado.', { obrigatorio: false }), campo('destinoSumario', 'texto', 'ID do capítulo de destino no sumário.', { obrigatorio: false }), campo('texto', 'area', 'Texto corrido; aceita marcação inline.', { inline: true }), ...quadroEditorial], defaults: { texto: 'Escreva aqui. Uma linha em branco começa outro parágrafo.' } },
   lista: {
     campos: [campo('itens', 'area', 'Um item por linha.', { inline: true }), campo('estiloNumeracao', 'texto', 'Estilo da lista numerada.', { valores: ['decimal', 'alfabetica'], obrigatorio: false }), campo('marcada', 'simnao', 'Usa marcadores em vez de numeração.', { valores: ['sim', 'nao'] })],
     defaults: { itens: 'Primeiro item\nSegundo item', marcada: 'sim' },
@@ -189,7 +210,7 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
     defaults: { legenda: 'O que a tabela mostra.', credito, nota: '', etiqueta: '', listrada: false, tabela: { linhas: [['Coluna A', 'Coluna B'], ['valor 1', 'valor 2']] } },
   },
   figura: {
-    campos: [campo('imagem', 'imagem', 'Caminho de imagem existente no projeto.'), campo('tikz', 'area', 'Código TikZ que gerou a imagem; recompilável no editor de imagens.', { obrigatorio: false }), campo('diagrama', 'livre', 'Modelo estruturado opcional de composição de imagem usado por diagramas gerados pela CLI.', { obrigatorio: false }), campo('figuraLargura', 'texto', 'Largura máxima relativa à coluna.'), campo('figuraRecorte', 'texto', 'Recorte da imagem em % do original, na ordem esquerda;topo;direita;base (ex.: 10;0;10;5).', { obrigatorio: false }), campo('legenda', 'area', 'Legenda da figura.', { inline: true }), campo('credito', 'texto', 'Crédito da figura.'), campo('anoFonte', 'texto', 'Ano da fonte quando a autoria é própria.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('imagemLargura', 'numero', 'Largura original medida da imagem.', { obrigatorio: false }), campo('imagemAltura', 'numero', 'Altura original medida da imagem.', { obrigatorio: false })],
+    campos: [campo('imagem', 'imagem', 'Caminho de imagem existente no projeto.'), campo('tikz', 'area', 'Código TikZ que gerou a imagem; recompilável no editor de imagens.', { obrigatorio: false }), campo('diagrama', 'livre', 'Modelo estruturado opcional de composição de imagem usado por diagramas gerados pela CLI.', { obrigatorio: false }), campo('figuraLargura', 'texto', 'Largura máxima relativa à coluna.'), campo('figuraRecorte', 'texto', 'Recorte da imagem em % do original, na ordem esquerda;topo;direita;base (ex.: 10;0;10;5).', { obrigatorio: false }), campo('legenda', 'area', 'Legenda da figura.', { inline: true }), campo('credito', 'texto', 'Crédito da figura.'), campo('anoFonte', 'texto', 'Ano da fonte quando a autoria é própria.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('imagemLargura', 'numero', 'Largura original medida da imagem.', { obrigatorio: false }), campo('imagemAltura', 'numero', 'Altura original medida da imagem.', { obrigatorio: false }), ...quadroEditorial, ...fotoEditorial],
     defaults: { imagem: '', figuraLargura: '', legenda: 'O que o desenho mostra.', credito, anoFonte: ano, etiqueta: '' },
   },
   'objeto-3d': {
@@ -213,7 +234,7 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
     defaults: { titulo: 'Observação', corpo: 'Conteúdo da nota lateral.' },
   },
   citacao: {
-    campos: [campo('texto', 'area', 'Texto da citação.', { inline: true }), campo('autor', 'texto', 'Autoria da citação.', { inline: true })],
+    campos: [campo('texto', 'area', 'Texto da citação.', { inline: true }), campo('autor', 'texto', 'Autoria da citação.', { inline: true }), ...quadroEditorial],
     defaults: { texto: 'A frase que merece destaque.', autor: credito },
   },
   questao: {

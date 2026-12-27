@@ -203,7 +203,8 @@ async function prepararEstilosDoPerfil(perfil: PerfilDocumento) {
   if (perfil.id.startsWith('rose-editorial-')) {
     await Promise.all(['normal', 'italic', 'bold', 'italic bold'].map(
       estilo => document.fonts.load(`${estilo} 10pt "Livro Editorial Serif"`),
-    ));
+    ).concat(['normal', 'bold'].map(
+      estilo => document.fonts.load(`${estilo} 10pt "Livro Editorial Sans"`))));
   }
   return perfil;
 }

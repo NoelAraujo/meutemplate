@@ -293,7 +293,7 @@ export function bordaDeInsercao(
   // A margem vazia também aceita notas, alinhadas ao bloco vizinho.
   if (regiao.classList.contains('coluna-nota') && !alvo?.closest('.coluna-nota [data-id]')
       && document.documentElement.dataset.perfilDocumento === 'artbook') {
-    const vizinhos = [...papel.querySelectorAll<HTMLElement>('.coluna-texto > .fluxo > [data-id][data-nome]')];
+    const vizinhos = [...papel.querySelectorAll<HTMLElement>('.coluna-texto .fluxo > [data-id][data-nome]')];
     const vizinho = vizinhos.find(el => {
       const r = el.getBoundingClientRect();
       return y >= r.top - 12 && y <= r.bottom + 12;

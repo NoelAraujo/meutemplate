@@ -17,6 +17,8 @@ import { esc } from '../esc.ts';
 export interface FolioDaPagina {
   folio?: string;
   folioSimples?: string;
+  /** Livro Editorial: cabeçalho corrente, que convive com o fólio. */
+  cabecalhoLivro?: { livro: string; secao: string; continuacao?: boolean };
 }
 
 /**
@@ -24,7 +26,10 @@ export interface FolioDaPagina {
  * qual aparece é o CSS (`.folio .numero .revista` × `.simples`).
  */
 export function folioHTML(p: FolioDaPagina): string {
-  return `<div class="folio" aria-hidden="true"><div class="regua"></div>`
+  const c = p.cabecalhoLivro;
+  const cabecalho = c ? `<div class="ed-corrente" aria-hidden="true">`
+    + `<span>${esc(c.secao)}${c.continuacao ? ' — continuação' : ''}</span><span>${esc(c.livro)}</span></div>` : '';
+  return cabecalho + `<div class="folio" aria-hidden="true"><div class="regua"></div>`
     + `<div class="numero"><span class="revista">${esc(p.folio ?? '')}</span>`
     + `<span class="simples">${esc(p.folioSimples ?? '')}</span></div></div>`;
 }

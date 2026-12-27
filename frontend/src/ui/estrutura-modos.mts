@@ -70,8 +70,9 @@ function mapaPaginasDosBlocos(paginas: readonly PaginaFinal[]): Map<string, numb
     if (p.capituloId && !mapa.has(p.capituloId)) mapa.set(p.capituloId, num);
     if (p.paginaEspecial?.blocoId && !mapa.has(p.paginaEspecial.blocoId)) mapa.set(p.paginaEspecial.blocoId, num);
     for (const item of [...(p.texto?.itens ?? []), ...(p.nota?.itens ?? [])]) {
-      const id = item?.f?.id;
-      if (id && !mapa.has(id)) mapa.set(id, num);
+      for (const id of (item?.f?.membros as string[] | undefined) ?? [item?.f?.id]) {
+        if (id && !mapa.has(id)) mapa.set(id, num);
+      }
     }
   }
   return mapa;

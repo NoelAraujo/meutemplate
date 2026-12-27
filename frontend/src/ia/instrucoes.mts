@@ -545,7 +545,11 @@ numera a lista.`].join('\n\n');
     return [tabelas, `LIVRO EDITORIAL
 Livro ilustrado em ${perfil === 'rose-editorial-a4' ? 'A4 com duas colunas em sequência' : '14 × 21 cm com uma coluna'}.
 Use capa, capítulos e figuras com largura relativa à coluna. Preserve os destinos do sumário e os IDs dos capítulos.
-Não insira pré-textuais acadêmicos.`].join('\n\n');
+Não insira pré-textuais acadêmicos.
+Composição (opcional, no próprio bloco): d.posicaoEditorial "faixa" (quadro ao pé) ou "lateral" e d.quadro
+(blocos vizinhos com o mesmo valor formam um quadro), só no A4; d.figuraPosicao "esquerda", "direita" ou
+"larga"; d.galeria (figuras vizinhas em fileira); no capítulo, d.larguraLateral (mm), d.colunas "1",
+d.tituloCorrente, d.semCabecalho e d.semFolio.`].join('\n\n');
   }
 
   // Folhas de composição livre: nada é obrigatório e não há pré-textuais.

@@ -665,7 +665,11 @@ export function atualizarPaginasReferenciadas(paginas: PaginaIta[], { numeroImpr
       porBloco.set(pagina.capituloId, paginaVisivel(pagina));
     }
     for (const coluna of [pagina.nota, pagina.texto]) {
-      for (const { f } of coluna?.itens || []) if (!porBloco.has(f.id)) porBloco.set(f.id, paginaVisivel(pagina));
+      for (const { f } of coluna?.itens || []) {
+        for (const id of (f as { membros?: string[] }).membros ?? [f.id]) {
+          if (!porBloco.has(id)) porBloco.set(id, paginaVisivel(pagina));
+        }
+      }
     }
     if (pagina.prancha?.origemId) porBloco.set(pagina.prancha.origemId, paginaVisivel(pagina));
   }

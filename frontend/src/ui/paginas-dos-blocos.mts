@@ -65,8 +65,9 @@ export function idParaPaginas(
     for (const coluna of [p.nota, p.texto]) {
       if (!coluna) continue;
       for (const item of coluna.itens || []) {
-        const id = item?.f?.base?.id ?? item?.f?.id;
-        if (id && !mapa.has(id)) mapa.set(id, numero);
+        for (const id of item?.f?.membros ?? [item?.f?.base?.id ?? item?.f?.id]) {
+          if (id && !mapa.has(id)) mapa.set(id, numero);
+        }
       }
     }
     if (p.prancha && p.prancha.origemId) {
