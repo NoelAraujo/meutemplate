@@ -244,6 +244,8 @@ export function agrupar(fatias: Fatia[], { larguraColuna, larguraTotal, duasColu
       saida.push(fatia);
       i += 1 + usadas;
     } else {
+      // Na edição de uma coluna os créditos abrem folha própria.
+      if (!duasColunas && e?.papel === 'creditos' && fatias[i - 1]?.editorial?.papel !== 'creditos') f.novaPagina = true;
       saida.push(f);
       i += 1;
     }

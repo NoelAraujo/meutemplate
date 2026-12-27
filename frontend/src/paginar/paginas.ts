@@ -147,6 +147,8 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
         break;
       }
 
+      if (f.novaPagina && pag.itens.length) break;
+
       const anterior = pag.itens.length ? pag.itens[pag.itens.length - 1].f : null;
       // A tabela `espacos` está em pontos (como o .cls); a conta de encaixe
       // é em px. Sem esta conversão o vão entraria 0,75x menor.

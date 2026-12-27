@@ -24,7 +24,6 @@ html[data-perfil-documento="rose-editorial-a4"] {
   --abaixo-capitulo: 3.6mm;
   --livro-folio: 11pt;
   --folio-pe: 10.5mm;
-  --cab-topo: 11mm;
   --cab-corpo: 8.5pt;
   --gutter: 5.2mm;
   --col-nota: 88.4mm;
@@ -277,7 +276,8 @@ html:is([data-perfil-documento="rose-editorial-a4"], [data-perfil-documento="ros
 
   /* Cabeçalho corrente: capítulo por fora nas ímpares, espelhado nas pares. */
   & .papel .ed-corrente {
-    position: absolute; top: var(--cab-topo); left: var(--m-lat); width: var(--mancha-w);
+    /* preso pela base: um título de duas linhas cresce para a margem, não sobre o texto */
+    position: absolute; bottom: calc(var(--papel-h) - var(--m-topo) + 3mm); left: var(--m-lat); width: var(--mancha-w);
     box-sizing: border-box; display: flex; justify-content: space-between; gap: 9pt;
     padding-bottom: 2.5mm; border-bottom: 1.5pt solid var(--ed-fio);
     font: 400 var(--cab-corpo)/1.27 var(--rose-sans); letter-spacing: .09em;

@@ -139,6 +139,14 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
     livro: String(docVisivel.blocks.find((b: any) => b.tipo === 'capa')?.dados?.titulo ?? '') }));
   numerarFolios(paginas, perfil);
   const destinos = atualizarPaginasReferenciadas(paginas, { numeroImpresso: perfil === 'tcc-unip' || perfil?.startsWith('rose-editorial-') });
+  // No livro o sumário mostra o intervalo do capítulo: vai até a folha anterior
+  // à abertura seguinte.
+  const aberturas = perfil.startsWith('rose-editorial-')
+    ? paginas.filter((p: any) => p.capituloId).map((p: any) => Number(p.numeroImpresso ?? p.numero)) : [];
+  const intervalo = (inicio: number): string => {
+    const proxima = aberturas.find((n) => n > inicio);
+    return proxima && proxima - 1 > inicio ? `${inicio} - ${proxima - 1}` : String(inicio);
+  };
   // O fólio é gerado fora do texto editável e acompanha a repaginação.
   for (const pagina of paginas) {
     for (const coluna of [pagina.texto, pagina.nota]) {
@@ -146,7 +154,8 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
         if (!f?.atributos?.includes('data-destino-sumario=')) continue;
         f.atributos = f.atributos.replace(/data-destino-sumario="([a-zA-Z0-9_-]+)"/u, (attr: string, id: string) => {
           const numero = destinos.get(id);
-          return typeof numero === 'number' ? `${attr} data-pagina-sumario="${numero}"` : attr;
+          if (typeof numero !== 'number') return attr;
+          return `${attr} data-pagina-sumario="${aberturas.length ? intervalo(numero) : numero}"`;
         });
       }
     }
