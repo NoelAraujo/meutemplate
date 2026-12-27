@@ -1,0 +1,30 @@
+% Os dois perfis carregam a base meutemplate-limpo antes deste adaptador.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{meutemplate-rose}[2026/12/27 Livro Editorial]
+\RequirePackage{meutemplate-limpo}
+\RequirePackage{multicol}
+\ifPDFTeX\else
+  \IfFontExistsTF{Liberation Serif}{\setmainfont{Liberation Serif}}{}
+\fi
+
+% O manifesto passa a4paper explicitamente só para o formato grande.
+\@ifclasswith{article}{a4paper}{%
+  \geometry{reset,a4paper,twoside,inner=16mm,outer=12mm,top=21mm,bottom=17mm}
+  \setlength{\columnsep}{5.2mm}
+  \setlength{\multicolsep}{0pt}
+  % A segunda coluna é a continuação da primeira no mesmo fluxo.
+  \renewcommand{\gridstart}{\begin{multicols*}{2}\setlength{\emergencystretch}{3em}}
+  \renewcommand{\gridend}{\end{multicols*}}
+  \AtBeginDocument{\fontsize{10.6}{13.462}\selectfont\setlength{\parskip}{3.5pt}}
+}{%
+  \geometry{reset,paperwidth=140mm,paperheight=210mm,twoside,inner=18mm,outer=13mm,top=20mm,bottom=16mm}
+  \AtBeginDocument{\fontsize{10.5}{14.07}\selectfont\setlength{\parskip}{4pt}}
+}
+
+% O gerador omite width nas fotos a 100%. Limitar a caixa no ambiente da
+% figura evita que uma foto em resolução de impressão ultrapasse a coluna.
+\@ifclasswith{article}{a4paper}{\def\roseAlturaFoto{80mm}}{\def\roseAlturaFoto{66mm}}
+\AddToHook{env/sidefigure/begin}{%
+  \setkeys{Gin}{width=\linewidth,height=\roseAlturaFoto,keepaspectratio}}
+% Reservar flexibilidade para palavras longas em colunas estreitas.
+\AtBeginDocument{\setlength{\emergencystretch}{3em}}

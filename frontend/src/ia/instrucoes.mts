@@ -541,6 +541,13 @@ citação, com a entrada no formato ABNT — não é Vancouver. Continue citando
 numera a lista.`].join('\n\n');
   }
 
+  if (perfil === 'rose-editorial-a4' || perfil === 'rose-editorial-14x21') {
+    return [tabelas, `LIVRO EDITORIAL
+Livro ilustrado em ${perfil === 'rose-editorial-a4' ? 'A4 com duas colunas em sequência' : '14 × 21 cm com uma coluna'}.
+Use capa, capítulos e figuras com largura relativa à coluna. Preserve os destinos do sumário e os IDs dos capítulos.
+Não insira pré-textuais acadêmicos.`].join('\n\n');
+  }
+
   // Folhas de composição livre: nada é obrigatório e não há pré-textuais.
   if (perfil === 'pagina-limpa' || perfil === 'pagina-duas-colunas') {
     const duas = perfil === 'pagina-duas-colunas';

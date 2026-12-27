@@ -278,6 +278,65 @@
       "aproximado": true,
       "observacoes": "Modelo autoral baseado no roteiro FAPESP. TeX Gyre Heros, equivalente à Helvetica/Arial, é incluída no pacote XeLaTeX. Complemento ABNT: superior 30 mm, inferior 20 mm; bolsas com margem direita de 20 mm. Confira limites de páginas, resumo e documentos separados no SAGe."
     },
+    "rose-editorial-a4": {
+      "classe": "article",
+      "opcoes": [
+        "11pt",
+        "twoside",
+        "a4paper"
+      ],
+      "motor": "xelatex",
+      "posClasse": [],
+      "arquivosDeClasse": {
+        "pasta": "referencia",
+        "arquivos": [
+          "atividade-folha.sty"
+        ]
+      },
+      "adaptadores": [
+        "meutemplate-limpo",
+        "meutemplate-rose",
+        "../atividade-lacunas"
+      ],
+      "fontes": false,
+      "citacao": "adaptador",
+      "dependencias": [
+        "abntex2",
+        "mathptmx",
+        "multicol"
+      ],
+      "aproximado": true,
+      "observacoes": "A4 com duas colunas de 88,4 mm e vão de 5,2 mm. Exportação aproximada. A capa, as imagens, o índice e a paginação podem diferir do editor."
+    },
+    "rose-editorial-14x21": {
+      "classe": "article",
+      "opcoes": [
+        "11pt",
+        "twoside"
+      ],
+      "motor": "xelatex",
+      "posClasse": [],
+      "arquivosDeClasse": {
+        "pasta": "referencia",
+        "arquivos": [
+          "atividade-folha.sty"
+        ]
+      },
+      "adaptadores": [
+        "meutemplate-limpo",
+        "meutemplate-rose",
+        "../atividade-lacunas"
+      ],
+      "fontes": false,
+      "citacao": "adaptador",
+      "dependencias": [
+        "abntex2",
+        "mathptmx",
+        "multicol"
+      ],
+      "aproximado": true,
+      "observacoes": "14 × 21 cm, uma coluna de 109 mm. Exportação aproximada. A capa, as imagens, o índice e a paginação podem diferir do editor."
+    },
     "pagina-limpa": {
       "classe": "article",
       "opcoes": [
