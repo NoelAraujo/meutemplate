@@ -6,6 +6,7 @@ import * as st from '../state.ts';
 import { auditarBibliografia, aplicarChaveSugerida, type Achado, type TipoAchado } from '../citacoes/auditoria.mts';
 import { atualizarInterfaceDoEditor } from './aplicar-resposta-ia.mts';
 import { escaparSeletor } from './seletores.mts';
+import { trazerFolhaDe } from './folha-unica.mts';
 
 const paginas = document.getElementById('paginas');
 const gatilho = document.getElementById('auditar-bibliografia');
@@ -50,8 +51,9 @@ if (paginas && gatilho) {
 
   function saltar(a: Achado): void {
     st.selecionar(a.blocoId);
-    paginas!.querySelector<HTMLElement>(`[data-id="${escaparSeletor(a.blocoId)}"]`)
-      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const alvo = paginas!.querySelector<HTMLElement>(`[data-id="${escaparSeletor(a.blocoId)}"]`);
+    trazerFolhaDe(alvo);
+    alvo?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   function aplicarSugestao(a: Achado): void {

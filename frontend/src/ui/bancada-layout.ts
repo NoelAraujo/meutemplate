@@ -1,3 +1,5 @@
+import { definirFolhaUnica, folhaUnicaLigada } from './folha-unica.mts';
+
 /** Acabamento da bancada. Os comandos continuam nos módulos originais. */
 export function iniciarBancadaLayout(): () => void {
   const raiz = document.documentElement;
@@ -52,11 +54,11 @@ export function iniciarBancadaLayout(): () => void {
   };
   let preferirPares = true;
   try { const salvo = localStorage.getItem(chavePares); if (salvo === 'sim' || salvo === 'nao') preferirPares = salvo === 'sim'; } catch { /* Preferência opcional. */ }
-  const atualizarPares = (): void => {
-    const ativo = preferirPares && larga.matches;
+  const atualizarPares = (animar = true): void => {
+    const ativo = preferirPares && larga.matches && !folhaUnicaLigada();
     const anterior = raiz.dataset.paginasPares;
     const proximo = ativo ? 'sim' : 'nao';
-    if ((anterior === 'sim' || anterior === 'nao') && anterior !== proximo) {
+    if (animar && (anterior === 'sim' || anterior === 'nao') && anterior !== proximo) {
       // animarPares lê a posição antiga, aplica o novo layout e faz o FLIP.
       animarPares(anterior, proximo);
     } else {
@@ -70,16 +72,24 @@ export function iniciarBancadaLayout(): () => void {
     if (valor) valor.textContent = ativo ? 'Ligado' : 'Desligado';
     window.dispatchEvent(new CustomEvent('artbook:paginas-pares'));
   };
+  // Uma folha por vez suspende o lado a lado sem apagar a preferência. Sem
+  // animação: quase todas as folhas entram ou saem da tela de uma vez.
+  const aoTrocarFolhaUnica = (): void => atualizarPares(false);
+  const aoTrocarLargura = (): void => atualizarPares();
   const alternarPares = (): void => {
-    preferirPares = !preferirPares;
+    const saindo = folhaUnicaLigada();
+    preferirPares = saindo || !preferirPares;
     try { localStorage.setItem(chavePares, preferirPares ? 'sim' : 'nao'); } catch { /* A opção continua funcionando. */ }
-    atualizarPares();
+    if (saindo) definirFolhaUnica(false);
+    else atualizarPares();
   };
   window.addEventListener('artbook:alternar-pares', alternarPares);
-  larga.addEventListener('change', atualizarPares);
+  window.addEventListener('artbook:folha-unica-modo', aoTrocarFolhaUnica);
+  larga.addEventListener('change', aoTrocarLargura);
   atualizarPares();
   return () => {
-    larga.removeEventListener('change', atualizarPares);
+    larga.removeEventListener('change', aoTrocarLargura);
+    window.removeEventListener('artbook:folha-unica-modo', aoTrocarFolhaUnica);
     window.removeEventListener('artbook:alternar-pares', alternarPares);
     delete raiz.dataset.paginasPares;
   };

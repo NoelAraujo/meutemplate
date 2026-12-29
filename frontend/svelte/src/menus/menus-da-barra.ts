@@ -383,6 +383,11 @@ export const MENUS: MenuDaBarra[] = [
             id: 'revista', rotulo: 'Páginas lado a lado', icone: 'icone-lado-a-lado', papel: 'menuitemcheckbox',
             valor: { id: 'valor-revista', texto: 'Desligado' }, titulo: 'Espelha as colunas nas páginas pares',
           },
+          {
+            id: 'folha-unica', rotulo: 'Uma folha por vez', icone: 'icone-pagina', papel: 'menuitemcheckbox',
+            valor: { id: 'valor-folha-unica', texto: 'Desligado' },
+            titulo: 'Mostra só a página de interesse, com as demais empilhadas atrás',
+          },
           'separador',
           {
             id: 'empilhar-pretextuais', rotulo: 'Empilhar pré-textuais', icone: 'icone-pilha-inicio', papel: 'menuitemcheckbox',

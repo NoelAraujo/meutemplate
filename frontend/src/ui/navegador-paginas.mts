@@ -22,6 +22,8 @@
 // FRENTE 5 do UX-UI-CHECKLIST (5.1 widget, 5.2 salto direto, 5.3 memória).
 // ============================================================================
 
+import { indiceDaFolhaUnica, mostrarFolha } from './folha-unica.mts';
+
 /**
  * Calcula o `scrollTop` para centralizar `folha` dentro de `area`.
  * Mesma conta que `rolarAteBloco` em `app.js`: retângulos crus, sem
@@ -323,6 +325,8 @@ export function criarNavegador(
   // Em uma abertura as duas folhas têm a mesma altura e interseção. Busca binária
   // na lista verticalmente ordenada evita ler getBoundingClientRect de todas as folhas.
   function indiceNaVista() {
+    const unica = indiceDaFolhaUnica();
+    if (unica !== null) return Math.min(unica, Math.max(0, paginas.length - 1));
     const area = areaScroll();
     if (!area || !paginas.length) return indiceVisivel;
     const rArea = area.getBoundingClientRect();
@@ -377,8 +381,9 @@ export function criarNavegador(
       indiceVisivel = alvo;
       pintar();
     }
+    const trocou = mostrarFolha(paginas[alvo]);
     const ponto = alvoScrollPara(area, paginas[alvo]) + deslocamento * zoomAtual();
-    area.scrollTo({ top: Math.max(0, ponto), behavior: comportamento });
+    area.scrollTo({ top: Math.max(0, ponto), behavior: trocou ? 'auto' : comportamento });
   }
 
   /**
@@ -436,7 +441,7 @@ export function criarNavegador(
   function amarrar() {
     soltar();
     total = paginas.length;
-    indiceVisivel = indiceDeNavegacao(clampIndice(total, indiceVisivel));
+    indiceVisivel = indiceDeNavegacao(clampIndice(total, restauroArmado ? indiceVisivel : indiceDaFolhaUnica() ?? indiceVisivel));
     if (!total) { pintar(); return; }
     const root = areaScroll();
     const observador = new IntersectionObserver(() => {
@@ -540,6 +545,7 @@ export function criarNavegador(
   const aoTrocarRevista = () => { amarrar(); if (restauroArmado) restaurar(); aoRolar(); };
   window.addEventListener('artbook:revista', aoTrocarRevista);
   window.addEventListener('artbook:paginas-pares', aoTrocarRevista);
+  window.addEventListener('artbook:folha-unica', atualizarPaginaVisivel);
   // O zoom muda o TAMANHO da folha, e com ele o alvo de rolagem que o restauro
   // calculou. Enquanto o leitor não mexeu, re-ancora a página salva no zoom
   // novo: sem isto o F5 caía na folha certa, mas olhando outra parte dela.
@@ -568,6 +574,7 @@ export function criarNavegador(
       window.removeEventListener('keydown', desarmar, true);
       window.removeEventListener('artbook:revista', aoTrocarRevista);
       window.removeEventListener('artbook:paginas-pares', aoTrocarRevista);
+      window.removeEventListener('artbook:folha-unica', atualizarPaginaVisivel);
       window.removeEventListener('artbook:zoom', aoTrocarZoom);
       if (timerLeitura !== null) clearTimeout(timerLeitura);
       if (restauroNativo != null) globalThis.history.scrollRestoration = restauroNativo;

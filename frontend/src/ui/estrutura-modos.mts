@@ -459,8 +459,10 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
     const folhasReais = document.querySelectorAll<HTMLElement>('#paginas > .papel');
     const origem = folhasReais[indiceFolha];
     if (!origem) return;
-    const larguraOrigem = origem.offsetWidth || 794;
-    const alturaOrigem = origem.offsetHeight || 1123;
+    // Folha recolhida não tem medida: vale a de uma que esteja à mostra.
+    const medida = origem.offsetWidth ? origem : [...folhasReais].find((folha) => folha.offsetWidth) ?? origem;
+    const larguraOrigem = medida.offsetWidth || 794;
+    const alturaOrigem = medida.offsetHeight || 1123;
     const larguraSlot = slot.clientWidth || 108;
     const escala = larguraSlot / larguraOrigem;
 
@@ -476,7 +478,7 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
     clone.style.boxShadow = 'none';
     clone.style.display = 'block';
     clone.style.visibility = 'visible';
-    clone.classList.remove('pretextual-empilhada-oculta', 'capitulo-empilhada-oculta', 'postextual-empilhada-oculta');
+    clone.classList.remove('pretextual-empilhada-oculta', 'capitulo-empilhada-oculta', 'postextual-empilhada-oculta', 'folha-unica-oculta');
     clone.inert = true;
     clone.setAttribute('aria-hidden', 'true');
     for (const edit of clone.querySelectorAll('[contenteditable]')) edit.removeAttribute('contenteditable');

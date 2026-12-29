@@ -695,7 +695,7 @@ function restaurarAncora(ancora: { id: string; nth: number; topo: number } | nul
   if (!ancora) return;
   const mesmos = [...elPaginas.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(ancora.id)}"][data-nome]`)];
   const el = mesmos[ancora.nth] ?? mesmos[0];
-  if (!el) return;
+  if (!el || !el.getClientRects().length) return;   // foi para uma folha recolhida: não há lugar a devolver
   const delta = el.getBoundingClientRect().top - elArea.getBoundingClientRect().top - ancora.topo;
   if (Math.abs(delta) > 2) elArea.scrollTop += delta;
 }

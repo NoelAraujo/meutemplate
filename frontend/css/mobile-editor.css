@@ -103,7 +103,7 @@
   .barra .barra-popover .status-colaboracao, .barra .ia-bloqueio-sala { margin: 8px 20px; font-size: 13px; }
   /* Encaixe/zoom e páginas lado a lado não existem com uma folha por vez. */
   #menu-exibicao > .barra-menu-titulo:first-child,
-  .barra :is(#zoom-largura, #zoom-pagina, #revista) { display: none; }
+  .barra :is(#zoom-largura, #zoom-pagina, #revista, #folha-unica) { display: none; }
   /* Sem páginas para empilhar, o grupo não tem controles disponíveis no celular. */
   #menu-exibicao:not(:has(#empilhar-pretextuais:not([hidden]), #empilhar-pos-textuais:not([hidden]))) #menu-exibicao-paginas { display: none; }
   .app { position: relative; display: block; min-height: 0; min-width: 0; overflow: hidden; }

@@ -1,6 +1,7 @@
 // Fiação das subtelas de siglas e símbolos do bloco pré-textual do TG ITA.
 // HTML puro em `inspetor-siglas.mts`; contas em `analise/siglas-revisao.mts`.
 // A subtela é estado local atrelado ao id do bloco: trocar de bloco zera.
+import { trazerFolhaDe } from './folha-unica.mts';
 import * as st from '../state.ts';
 import { htmlMatematica } from '../matematica.ts';
 import type { BlocoAnalise } from '../analise/comum.mts';
@@ -90,6 +91,7 @@ export function criarSubtelas({ elInspetor, paginas, redesenhar }: {
     const id = CSS.escape(loc.blocoId);
     const el = (loc.campo ? paginas.querySelector<HTMLElement>(`[data-id="${id}"][data-campo="${CSS.escape(loc.campo)}"]`) : null)
       ?? paginas.querySelector<HTMLElement>(`[data-id="${id}"]`);
+    trazerFolhaDe(el);
     el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 

@@ -795,6 +795,7 @@ export function criarReguasDePagina({
 
   /* ==================== OBSERVADORES DE LAYOUT / ZOOM / MODO ==================== */
   window.addEventListener('artbook:zoom', agendarSincronizacao, { signal });
+  window.addEventListener('artbook:folha-unica', agendarSincronizacao, { signal });
   window.addEventListener('resize', agendarSincronizacao, { signal });
 
   const obsPaginas = new MutationObserver(agendarSincronizacao);
@@ -806,6 +807,7 @@ export function criarReguasDePagina({
     attributeFilter: [
       'data-revista',
       'data-paginas-pares',
+      'data-folha-unica',
       'data-perfil-documento',
       'data-frente-verso',
       'data-tema',

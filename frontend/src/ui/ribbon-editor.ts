@@ -97,6 +97,7 @@ const DESTINO_MENU: Record<string, { categoria: string; titulo: string; rotulo?:
     'abrir-templates': { categoria: 'Layout', titulo: 'Modelo' },
     'css-do-projeto': { categoria: 'Layout', titulo: 'Modelo', rotulo: 'Editar CSS' },
     revista: { categoria: 'Layout', titulo: 'Páginas' },
+    'folha-unica': { categoria: 'Layout', titulo: 'Páginas' },
     'empilhar-pretextuais': { categoria: 'Layout', titulo: 'Empilhar', rotulo: 'Pré-textuais' },
     'empilhar-capitulos': { categoria: 'Layout', titulo: 'Empilhar', rotulo: 'Capítulos' },
     'empilhar-pos-textuais': { categoria: 'Layout', titulo: 'Empilhar', rotulo: 'Pós-textuais' },

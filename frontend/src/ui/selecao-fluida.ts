@@ -1,3 +1,4 @@
+import { trazerFolhaDe } from './folha-unica.mts';
 // Cada campo é um contenteditable independente. O navegador pinta um Range
 // entre campos, mas recorta Selection.toString() no primeiro deles.
 type Ponta = { no: Node; offset: number };
@@ -214,6 +215,7 @@ export function ligarSelecaoFluida(op: {
     if (vertical || !limite.replace(/\u200b/g, '')) {
       const destino = vizinho ?? foco;
       selecionar(a, borda(destino, vertical ? frente : !frente));
+      trazerFolhaDe(destino);
       destino.scrollIntoView({block:'nearest'});
     } else {
       const pos = offset + (frente ? 1 : -1);

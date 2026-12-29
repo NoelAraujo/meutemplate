@@ -4,6 +4,7 @@ import { noModoColaborativo } from '../cola/modo.ts';
 import { agendarAutoSalvar } from '../ui/persistencia.mts';
 import { alternarPeriodo, editarAtividades, modeloCronograma, serializarAtividades } from '../blocks/cronograma.mts';
 import { escaparSeletor } from '../ui/seletores.mts';
+import { trazerFolhaDe } from '../ui/folha-unica.mts';
 
 /** Edição na folha; todas as mudanças passam pelo estado e seu histórico. */
 export function criarEdicaoCronograma(paginas: HTMLElement, renderizar: () => unknown): void {
@@ -56,6 +57,7 @@ export function criarEdicaoCronograma(paginas: HTMLElement, renderizar: () => un
     else if (acao === 'descricao') {
       if (bloco.dados.mostrarDetalhes === false) salvar(bloco.id, 'mostrarDetalhes', true);
       const paragrafo = paginas.querySelector<HTMLElement>(`[data-id="${escaparSeletor(bloco.id)}"][data-campo="${escaparSeletor('descricoes.' + el.dataset.cronogramaLinha)}"]`);
+      trazerFolhaDe(paragrafo);
       paragrafo?.focus({preventScroll:true});
       paragrafo?.scrollIntoView({block:'nearest'});
     }
@@ -69,6 +71,7 @@ export function criarEdicaoCronograma(paginas: HTMLElement, renderizar: () => un
       if (!novo) return;
       salvar(bloco.id, 'atividades', novo.atividades, {descricoes: novo.descricoes});
       const nome = paginas.querySelector<HTMLElement>(`[data-id="${escaparSeletor(bloco.id)}"][data-cronograma-atividade="${escaparSeletor(novo.foco)}"]`);
+      trazerFolhaDe(nome);
       nome?.focus({preventScroll:true});
       if (nome && acao === 'adicionar') {
         nome.scrollIntoView({block:'nearest'});

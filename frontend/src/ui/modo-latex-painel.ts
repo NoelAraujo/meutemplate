@@ -44,6 +44,7 @@ import {
 import { faixaAte, faixaEm, linhasEntreBlocos, refazerFaixas, separarMarcadores, trechosDasFaixas, type Faixa } from '../latex/faixas.mts';
 import { aplicarFonte, type TrechoFonte } from './modo-latex.mts';
 import { capituloEmpilhado, definirPilhaCapitulo } from './empilhar-pretextuais.mts';
+import { folhaUnicaLigada, trazerFolhaDe, trechoAMostra } from './folha-unica.mts';
 import { dobrasDaPilha, grupoTextual, type GrupoTextual } from './latex-dobras.mts';
 import { diagnosticar } from './latex-diagnosticos.mts';
 import { faixasProtegidasDoModelo } from './latex-protecao.mts';
@@ -1487,6 +1488,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
     postextuais: document.getElementById('empilhar-pos-textuais'),
   };
   function alternarGrupo(grupo: GrupoTextual, fechar: boolean): void {
+    if (folhaUnicaLigada()) return;   // dobrar o código não tira o autor da folha em foco
     const botao = botoesTextuais[grupo];
     if (botao && !botao.hidden && (botao.getAttribute('aria-checked') === 'true') !== fechar) botao.click();
   }
@@ -1600,8 +1602,9 @@ export function iniciarModoLatex(deps: Dependencias): void {
     if (!sync || !ligado() || restaurando || performance.now() < ignorarCodigo) return;
     const id = faixaEm(editor.faixas(), pos)?.id ?? '';
     ultimoBloco = id;
-    const alvo = id && alvosDoBloco(id)[0];
+    const alvo = id && trechoAMostra(alvosDoBloco(id));
     if (!alvo) return;
+    trazerFolhaDe(alvo);
     const delta = alvo.getBoundingClientRect().top - area.getBoundingClientRect().top - area.clientHeight / 3;
     if (Math.abs(delta) < 2) return;
     ignorarFolha = performance.now() + 120;
@@ -1629,7 +1632,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
       let menor = Infinity;
       let id = '';
       // Busca a página antes de medir blocos para limitar o custo por quadro.
-      const paginas = area.querySelectorAll('.papel:not(.pretextual-empilhada-oculta, .capitulo-empilhada-oculta, .postextual-empilhada-oculta)');
+      const paginas = area.querySelectorAll('.papel:not(.pretextual-empilhada-oculta, .capitulo-empilhada-oculta, .postextual-empilhada-oculta, .folha-unica-oculta)');
       let inicio = 0;
       let fim = paginas.length - 1;
       while (inicio < fim) {

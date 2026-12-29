@@ -215,6 +215,9 @@ export function criarControleDeZoom({
     attributeFilter: ['data-pretextuais-empilhados', 'data-capitulos-empilhados', 'data-postextuais-empilhados'],
   });
 
+  // Quem anima a pilha pede o encaixe na hora, antes de medir as folhas.
+  window.addEventListener('artbook:vao-das-folhas', () => { if (modoDeEncaixe === 'largura') encaixar(); });
+
   window.addEventListener('artbook:paginas-pares', () => { if (modoDeEncaixe) encaixar(); });
 
   window.addEventListener('artbook:revista', (evento: Event) => {

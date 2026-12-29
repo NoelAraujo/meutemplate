@@ -20,6 +20,7 @@ import { dividirParagrafoNaBorda } from './inserter-inline.ts';
 import { paraMarcacao, textoDoPre } from '../editar.ts';
 import type { MapaNotas } from '../editar.ts';
 import type { BlocoEstado } from '../state.ts';
+import { trazerFolhaDe } from './folha-unica.mts';
 
 const CHAVE = 'artbook-edicao-fluida-v1';
 
@@ -263,6 +264,7 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
       // Item de lista vazio: o cursor mora no primeiro <li>.
       return [el.querySelector('li') ?? el, 0];
     };
+    trazerFolhaDe(el);
     if (document.activeElement !== el) el.focus({ preventScroll: true });
     const range = document.createRange();
     range.setStart(...limite(offset));

@@ -1,5 +1,6 @@
 import type { criarServicoRevisoes } from '../revisoes/servico.ts';
 import { coresDosAutores } from '../revisoes/autores.mts';
+import { trazerFolhaDe } from './folha-unica.mts';
 /** Revisões ancoradas na fonte: a proposta só altera o documento quando aceita. */
 export type ContextoFonte = { el: HTMLElement; blocoId: string; campo: string; inicio: number; fim: number; texto: string };
 export type RevisaoTexto = { cor?: string; id: string; blocoId: string; campo: string; inicio: number; fim: number; tipo: string; novo?: string; mensagem?: string; autor?: string; respostas?: Array<{ autor?: string; mensagem?: string; texto?: string }>; status?: string; estado?: string; conflito?: boolean; motivoConflito?: string };
@@ -256,7 +257,7 @@ export function criarModoSugerir({ paginas, ancoraBarra, servico: servicoReal, r
     paginas.classList.toggle('suggesting', modo === 'suggest'); if (!silencioso) anunciar(modo === 'suggest' ? 'Modo Sugerir. As alterações em texto viram revisões pendentes.' : 'Modo Editar. As alterações entram diretamente no texto.');
   }
   // `focar: false` vem do navegador: o foco fica no botão, para apertar de novo.
-  function abrir(id: string, focar = true) { terminarDigitacao(); rascunho = null; selecionada = id; decorar(); const el = [...paginas.querySelectorAll<HTMLElement>('[data-revisao-id]')].find(x => x.dataset.revisaoId === id); el?.scrollIntoView({ block: 'center', behavior: 'instant' }); painel(); if (focar) popover.querySelector<HTMLButtonElement>('[data-rv=close]')?.focus({ preventScroll: true }); }
+  function abrir(id: string, focar = true) { terminarDigitacao(); rascunho = null; selecionada = id; decorar(); const el = [...paginas.querySelectorAll<HTMLElement>('[data-revisao-id]')].find(x => x.dataset.revisaoId === id); trazerFolhaDe(el); el?.scrollIntoView({ block: 'center', behavior: 'instant' }); painel(); if (focar) popover.querySelector<HTMLButtonElement>('[data-rv=close]')?.focus({ preventScroll: true }); }
   function naOrdem() { const rs = pendentes(), pos = new Map(ordem.map((id, i) => [id, i])); return rs.sort((a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity)); }
   /** Anda uma revisão na ordem de leitura. Com uma aberta, parte dela; sem
    *  nenhuma, parte do que está na tela — a próxima é a primeira do topo da

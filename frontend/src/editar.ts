@@ -37,10 +37,16 @@ import { atualizarCelulaDaTabela } from './blocks/tabela.mts';
 import { CAMPO_UMA_LINHA, CAMPO_TEXTO_CRU, CAMPO_NOTAS, DATA_ATTR, CLASSE_CSS } from './constants.ts';
 import { registrarDiagnostico } from './diagnostico.mts';
 import { criarMapeamentoRevisoes } from './revisoes/mapeamento.ts';
+import { trazerFolhaDe } from './ui/folha-unica.mts';
+import { parteDaPosicao, posicaoNoTodo, type ParteDeTexto } from './caret-partes.mts';
 
 export type Nota = { id?: string; texto?: string; campo: string; indice: number };
 export type MapaNotas = ReadonlyMap<number, Nota>;
-export type PontoCaret = { chave: string; ocorrencia: number; offset: number; offsetFim: number; cru: boolean; aposMarca?: boolean };
+export type PontoCaret = {
+  chave: string; ocorrencia: number; offset: number; offsetFim: number; cru: boolean; aposMarca?: boolean;
+  /** Posição no texto inteiro, quando o campo pode se partir entre folhas (ver caret-partes.mts). */
+  noTodo?: { inicio: number; fim: number };
+};
 type BlocoEditavel = { id: string; tipo: string; dados: Record<string, unknown> };
 type CampoAtivo = { id: string | undefined; campo: string | undefined; el: HTMLElement; mudou: boolean };
 type SegmentoTexto = { node: Text; inicio: number; fim: number };
@@ -270,6 +276,24 @@ export function trocarNota(marcado: string, indice: number, novoTexto: string): 
 // Cursor
 // ---------------------------------------------------------------------------
 
+const semAncora = (texto: string): string => texto.replace(/\u200b/g, '');
+
+/**
+ * As partes de um campo que se divide entre folhas, na ordem. `null` para o que
+ * só repete o mesmo dado (espelhos da capa e do rosto, notas, células).
+ */
+function partesDoCampo(irmaos: HTMLElement[], el: HTMLElement): HTMLElement[] | null {
+  if (el.dataset.nota != null || el.hasAttribute('data-tabela-celula') || el.hasAttribute('data-cronograma-atividade')) return null;
+  if (el.hasAttribute('data-parte-pretextual')) return irmaos.filter((parte) => parte.hasAttribute('data-parte-pretextual'));
+  if (irmaos.some((parte) => parte.hasAttribute('data-pretextual-direct'))) return null;
+  return irmaos.filter((parte) => !irmaos.some((outro) => outro !== parte && outro.contains(parte)));
+}
+
+const medirPartes = (partes: HTMLElement[]): ParteDeTexto[] => partes.map((parte) => ({
+  tamanho: semAncora(parte.textContent ?? '').length,
+  corte: decodeURIComponent(parte.dataset.continuacaoDe ?? '').length,
+}));
+
 /** Anota onde o cursor está, em coordenadas que sobrevivem ao redesenho.
  *  O mapa de notas fica na assinatura por simetria com quem restaura o caret,
  *  mas os offsets são medidos no DOM — ele não é lido aqui. */
@@ -291,14 +315,20 @@ export function guardarCaret(paginas: HTMLElement, _notas: MapaNotas): PontoCare
   ateFim.selectNodeContents(el);
   ateFim.setEnd(range.endContainer, range.endOffset);
   const irmaos = [...paginas.querySelectorAll<HTMLElement>(chaveDe(el))];
+  const offset = semAncora(antes.toString()).length;
+  // Guardar o fim também: depois de aplicar negrito a seleção continua
+  // selecionada, e a barra de formato pode ser usada de novo no mesmo trecho.
+  const offsetFim = semAncora(ateFim.toString()).length;
+  const partes = partesDoCampo(irmaos, el);
+  const indice = partes?.indexOf(el) ?? -1;
+  const medidas = partes && indice >= 0 ? medirPartes(partes) : null;
   return {
     aposMarca: range.startContainer instanceof Text && range.startContainer.data.startsWith('\u200b') && range.startOffset === 1,
     chave: chaveDe(el),
     ocorrencia: Math.max(0, irmaos.indexOf(el)),
-    offset: antes.toString().replace(/\u200b/g, '').length,
-    // Guardar o fim também: depois de aplicar negrito a seleção continua
-    // selecionada, e a barra de formato pode ser usada de novo no mesmo trecho.
-    offsetFim: ateFim.toString().replace(/\u200b/g, '').length,
+    offset,
+    offsetFim,
+    noTodo: medidas ? { inicio: posicaoNoTodo(medidas, indice, offset), fim: posicaoNoTodo(medidas, indice, offsetFim) } : undefined,
     cru: TEXTO_CRU.has(nomeCampo(el.dataset.campo) ?? ''),
   };
 }
@@ -314,11 +344,22 @@ function chaveDe(el: HTMLElement): string {
 }
 
 /** Recoloca o cursor no nó novo. Devolve true se conseguiu. */
-export function restaurarCaret(paginas: HTMLElement, p: PontoCaret | null): boolean {
-  if (!p) return false;
+export function restaurarCaret(paginas: HTMLElement, ponto: PontoCaret | null): boolean {
+  if (!ponto) return false;
+  let p = ponto;
   const candidatos = [...paginas.querySelectorAll<HTMLElement>(p.chave)];
-  const alvo = candidatos[Math.min(p.ocorrencia, candidatos.length - 1)];
+  let alvo = candidatos[Math.min(p.ocorrencia, candidatos.length - 1)];
   if (!alvo) return false;
+  const partes = p.noTodo ? partesDoCampo(candidatos, alvo) : null;
+  if (p.noTodo && partes?.length) {
+    const medidas = medirPartes(partes);
+    const { indice, offset } = parteDaPosicao(medidas, p.noTodo.inicio, p.offset === 0);
+    // A seleção que atravessa o corte para no fim da parte em que começa.
+    const offsetFim = Math.min(medidas[indice].tamanho, offset + Math.max(0, p.noTodo.fim - p.noTodo.inicio));
+    alvo = partes[indice];
+    p = { ...p, ocorrencia: candidatos.indexOf(alvo), offset, offsetFim };
+  }
+  const mudouDeParte = p.ocorrencia !== ponto.ocorrencia;
   const noDoOffset = (alvo: HTMLElement, alvoOffset: number): PontoTexto | null => {
     const walker = document.createTreeWalker(alvo, NodeFilter.SHOW_TEXT);
     let acc = 0;
@@ -370,7 +411,10 @@ export function restaurarCaret(paginas: HTMLElement, p: PontoCaret | null): bool
   }
   // Reaplique o foco antes da seleção: Chromium pode mover o caret para o
   // início/fim do contenteditable quando ele recebe foco depois do range.
+  // O texto passou para outra folha: ela vem para a frente, ou o foco se perde.
+  const trocouDeFolha = trazerFolhaDe(alvo);
   if (document.activeElement !== alvo) alvo.focus({ preventScroll: true });
+  if (trocouDeFolha || mudouDeParte) alvo.scrollIntoView({ block: 'nearest' });
   const sel = window.getSelection();
   if (!sel) return false;
   sel.removeAllRanges();

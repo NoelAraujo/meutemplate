@@ -13,6 +13,7 @@ import type { CelulaPrancha } from './estado.ts';
 import * as st from '../state.ts';
 import { TIPO_LINHA_PRANCHA } from '../constants.ts';
 import { escaparSeletor } from '../ui/seletores.mts';
+import { trazerFolhaDe, trechoAMostra } from '../ui/folha-unica.mts';
 
 function elementoDaCelulaPrancha() {
   if (!estado.celulaPrancha) return null;
@@ -129,18 +130,18 @@ function marcarCelulasPrancha() {
 /** Pede ao empilhamento que abra a pilha em que a folha do elemento está escondida (se estiver). */
 function revelarFolhaEmpilhada(el: Element | null | undefined) {
   const folha = el?.closest('.papel');
-  if (!folha || !/(?:pretextual|capitulo|postextual)-empilhada-oculta/.test(folha.className)) return;
+  if (!folha || !/(?:pretextual|capitulo|postextual)-empilhada-oculta|folha-unica-oculta/.test(folha.className)) return;
   document.dispatchEvent(new CustomEvent('artbook:revelar-folha', { detail: folha }));
 }
 
 function destacarNaFolha(id: string | null | undefined) {
   if (!id) return;
   estado.piscada = { id, ate: Date.now() + 1900 };
-  const primeiro = alvosDoBloco(id)[0];
+  const primeiro = trechoAMostra(alvosDoBloco(id));
   if (primeiro) {
     // Folha escondida numa pilha (pré/pós-textuais, capítulo): abre a pilha antes de rolar.
     revelarFolhaEmpilhada(primeiro);
-    levarBlocoAVista(alvosDoBloco(id)[0] ?? primeiro);
+    levarBlocoAVista(trechoAMostra(alvosDoBloco(id)) ?? primeiro);
   }
   pintarPiscada();
 }
@@ -161,6 +162,7 @@ function visivelNaArea(el: Element) {
  * vêm na escala da tela.
  */
 function rolarAteBloco(el: Element, comportamento: ScrollBehavior = 'smooth') {
+  if (trazerFolhaDe(el)) comportamento = 'auto';
   const a = elArea.getBoundingClientRect();
   let r = el.getBoundingClientRect();
   const folha = el.closest('.papel');
@@ -185,6 +187,7 @@ function rolarAteBloco(el: Element, comportamento: ScrollBehavior = 'smooth') {
  */
 const FOLGA_DA_VISTA = 28;
 function levarBlocoAVista(el: Element) {
+  trazerFolhaDe(el);
   const a = elArea.getBoundingClientRect();
   const r = el.getBoundingClientRect();
   if (r.height === 0 && r.width === 0) { rolarAteBloco(el, 'auto'); return; }
@@ -205,6 +208,7 @@ function levarBlocoAVista(el: Element) {
 
 /** Mostra o bloco recém-criado sem recentralizar a folha quando ele já cabe na vista. */
 function revelarBloco(el: Element) {
+  trazerFolhaDe(el);
   const r = el.getBoundingClientRect();
   const a = elArea.getBoundingClientRect();
   let deslocamento = 0;
@@ -234,6 +238,7 @@ function revelarBloco(el: Element) {
  * chamada com o desenho parado não move nada.
  */
 function garantirNaVista(el: Element) {
+  trazerFolhaDe(el);
   if (visivelNaArea(el)) return;
   const a = elArea.getBoundingClientRect();
   const pagina = el.closest('.papel')?.getBoundingClientRect();
@@ -270,7 +275,8 @@ function pintarPiscada() {
   // O desenho troca os nós e cancela a rolagem suave que estava em curso
   // (a animação perde o alvo). Se o bloco saiu de vista, rola de novo — sem
   // animação, para não brigar com o que já andou.
-  if (alvos[0] && !visivelNaArea(alvos[0])) levarBlocoAVista(alvos[0]);
+  const alvo = trechoAMostra(alvos);
+  if (alvo && !visivelNaArea(alvo)) levarBlocoAVista(alvo);
   for (const el of alvos) {
     if (el.classList.contains('piscando')) continue;
     el.classList.add('piscando');

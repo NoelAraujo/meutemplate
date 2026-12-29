@@ -1,3 +1,4 @@
+import { trazerFolhaDe } from './folha-unica.mts';
 // Revisão contínua de referências a figuras, equações e tabelas.
 // Lê os alvos resolvidos pelo paginador e os spans data-ref já renderizados.
 
@@ -103,7 +104,10 @@ if (paginas && gatilho) {
       botao.className = `revisao-item${objeto.citado ? ' ok' : ''}`;
       const nomes: Record<TipoObjeto, string> = { figura: 'Figura', equacao: 'Equação', tabela: 'Tabela' };
       botao.textContent = `${nomes[objeto.tipo]}${objeto.etiqueta ? ` · ${objeto.etiqueta}` : ''} — ${objeto.citado ? 'citada antes' : 'falta citar antes de aparecer'}`;
-      botao.addEventListener('click', () => objeto.elemento.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      botao.addEventListener('click', () => {
+        trazerFolhaDe(objeto.elemento);
+        objeto.elemento.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
       lista.append(botao);
     }
   }

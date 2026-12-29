@@ -1,4 +1,5 @@
 import { mmDe } from '../paginar/medidas.ts';
+import { atualizarFolhaUnica, definirFolhaUnica, folhaUnicaLigada, CLASSE_OCULTA } from './folha-unica.mts';
 // Recolhe as páginas iniciais apenas na bancada. O documento e sua paginação
 // continuam completos para edição, navegação e impressão.
 const CHAVE = 'artbook-pretextuais-empilhados-v1';
@@ -37,7 +38,8 @@ let ativoPos = (() => { try { return localStorage.getItem(CHAVE_POS) === 'sim'; 
 function ajustarAltura(folhas: HTMLElement[]): void {
   const visiveis = folhas.filter((folha) => !folha.classList.contains('pretextual-empilhada-oculta')
     && !folha.classList.contains('capitulo-empilhada-oculta')
-    && !folha.classList.contains('postextual-empilhada-oculta')).length;
+    && !folha.classList.contains('postextual-empilhada-oculta')
+    && !folha.classList.contains(CLASSE_OCULTA)).length;
   const estilo = getComputedStyle(raiz);
   const alturaFolha = mmDe(estilo.getPropertyValue('--papel-h')) || 240;
   const vao = 8;
@@ -183,12 +185,15 @@ function organizarCapitulos(folhas: HTMLElement[], inicioTexto: number, fimTexto
     if (titulo) titulos.set(i, titulo);
   }
   const grupos = intervalosCapitulos([...titulos.keys()], fimTexto);
-  const ligado = ativoCap && grupos.length > 0;
+  // Com uma folha por vez não há pilha de capítulo: o monte é o documento inteiro.
+  const unica = folhaUnicaLigada();
+  const ligado = ativoCap && grupos.length > 0 && !unica;
 
-  raiz.toggleAttribute('data-capitulos-empilhados', grupos.some(g => capituloEmpilhado(titulos.get(g.inicio)!.dataset.id!)));
+  raiz.toggleAttribute('data-capitulos-empilhados', !unica && grupos.some(g => capituloEmpilhado(titulos.get(g.inicio)!.dataset.id!)));
   botaoCap.setAttribute('aria-checked', String(ligado));
   botaoCap.setAttribute('aria-pressed', String(ligado));
   if (valorCap) valorCap.textContent = ligado ? 'Ligado' : 'Desligado';
+  if (unica) return;
   for (const { inicio, limite } of grupos) {
     const titulo = titulos.get(inicio)!;
     const id = titulo.dataset.id!;
@@ -229,7 +234,22 @@ export function definirPilhaCapitulo(fechar: boolean, id?: string): void {
   atualizarEmpilhamentoPretextuais();
 }
 
+/**
+ * Pedir uma pilha com uma folha por vez ligada sai desse modo e entrega a pilha
+ * pedida (a preferência dela pode já estar ligada, só suspensa).
+ */
+function sairDaFolhaUnica(ligarPilha: () => void): boolean {
+  if (!folhaUnicaLigada()) return false;
+  ligarPilha();
+  definirFolhaUnica(false);
+  return true;
+}
+
 botaoCap?.addEventListener('click', () => {
+  if (sairDaFolhaUnica(() => definirPilhaCapitulo(true))) {
+    document.dispatchEvent(new Event('artbook:pilhas-capitulos'));
+    return;
+  }
   alternarComVoo('capitulos', () => definirPilhaCapitulo(!ativoCap));
   document.dispatchEvent(new Event('artbook:pilhas-capitulos'));
 });
@@ -249,11 +269,12 @@ export function atualizarEmpilhamentoPretextuais(): void {
   const disponivel = temPilha(classesPorFolha);
 
   botao.hidden = !disponivel;
-  const recolher = ativo && disponivel;
+  const unica = folhaUnicaLigada();
+  const recolher = ativo && disponivel && !unica;
   raiz.toggleAttribute('data-pretextuais-empilhados', recolher);
   const ancoraPos = ancoraPosTextual(folhas);
   const disponivelPos = ancoraPos >= 0 && ancoraPos < folhas.length - 1;
-  const recolherPos = ativoPos && disponivelPos;
+  const recolherPos = ativoPos && disponivelPos && !unica;
   if (botaoPos) botaoPos.hidden = !disponivelPos;
   raiz.toggleAttribute('data-postextuais-empilhados', recolherPos);
   for (const antigo of paginas.querySelectorAll('.pretextuais-leque, .postextuais-leque, .capitulos-leque, .pilha-capitulo-controle')) antigo.remove();
@@ -295,6 +316,7 @@ export function atualizarEmpilhamentoPretextuais(): void {
   botao.title = recolher
     ? 'Mostrar novamente todas as páginas pré-textuais'
     : 'Recolhe as páginas pré-textuais e deixa a abertura do primeiro capítulo em foco';
+  atualizarFolhaUnica();
   ajustarAltura(folhas);
   document.dispatchEvent(new Event('artbook:pilhas-textuais'));
 }
@@ -390,6 +412,9 @@ function alternarComVoo(prefixo: PrefixoPilha, mudar: () => void): void {
   mudar();
   atualizarEmpilhamentoPretextuais();
 
+  // O vão entre colunas muda com a pilha, e o encaixe na largura muda o zoom:
+  // tem de ser antes de medir, ou a folha seguinte pula depois.
+  window.dispatchEvent(new Event('artbook:vao-das-folhas'));
   const folhas = folhasNaTela();
   // Folhas trocadas pela repaginação: só a troca seca.
   if (folhas.length !== folhasAntes.length) return;
@@ -533,19 +558,27 @@ if (paginas) document.addEventListener('artbook:revelar-folha', (e) => {
   atualizarEmpilhamentoPretextuais();
 });
 
+const gravar = (chave: string, ligado: boolean): void => {
+  try { localStorage.setItem(chave, ligado ? 'sim' : 'nao'); } catch { /* a opção segue ativa nesta sessão */ }
+};
+
 botao?.addEventListener('click', () => {
+  if (sairDaFolhaUnica(() => { ativo = true; gravar(CHAVE, true); })) return;
   alternarComVoo('pretextuais', () => {
     ativo = !ativo;
-    try { localStorage.setItem(CHAVE, ativo ? 'sim' : 'nao'); } catch { /* a opção segue ativa nesta sessão */ }
+    gravar(CHAVE, ativo);
   });
 });
 
 botaoPos?.addEventListener('click', () => {
+  if (sairDaFolhaUnica(() => { ativoPos = true; gravar(CHAVE_POS, true); })) return;
   alternarComVoo('postextuais', () => {
     ativoPos = !ativoPos;
-    try { localStorage.setItem(CHAVE_POS, ativoPos ? 'sim' : 'nao'); } catch { /* a opção segue ativa nesta sessão */ }
+    gravar(CHAVE_POS, ativoPos);
   });
 });
+
+if (paginas) window.addEventListener('artbook:folha-unica-modo', atualizarEmpilhamentoPretextuais);
 
 // O perfil e as páginas são trocados pelo app sem recarregar a página.
 const moPaginas = paginas ? new MutationObserver(atualizarEmpilhamentoPretextuais) : null;

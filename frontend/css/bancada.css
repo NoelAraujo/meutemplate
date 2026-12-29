@@ -21,6 +21,13 @@
  :root[data-bancada="sim"][data-paginas-pares="sim"] .lupa{width:calc(var(--largura-spread)*var(--zoom));height:calc(var(--altura-revista)*var(--zoom))}
  :root[data-bancada="sim"][data-paginas-pares="sim"] .paginas{display:grid;width:var(--largura-spread);grid-template-columns:var(--papel-w) var(--papel-w);grid-auto-rows:var(--papel-h);column-gap:var(--spread-gap);row-gap:var(--spread-row-gap)}
  :root[data-bancada="sim"][data-paginas-pares="sim"] .paginas>.papel{margin-bottom:0}
+ /* Uma folha por vez (ui/folha-unica.mts): as demais saem do fluxo e o monte
+    é só a beirada de uma ou duas folhas atrás da que está em foco. */
+ :root[data-bancada="sim"][data-folha-unica] .paginas>.papel{margin-bottom:0}
+ :root[data-bancada="sim"][data-folha-unica] .paginas>.papel.folha-unica-oculta{display:none}
+ :root[data-bancada="sim"]:is([data-folha-unica="par"],[data-folha-unica="monte"]) .paginas::before,
+ :root[data-bancada="sim"][data-folha-unica="monte"] .paginas::after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:#fff;border:1px solid #d8d4cc;border-radius:var(--editor-raio-paginas,6px);box-shadow:0 1px 3px #0000001f;transform:translate(5px,5px)}
+ :root[data-bancada="sim"][data-folha-unica="monte"] .paginas::after{z-index:-2;transform:translate(10px,10px)}
  :root[data-bancada="sim"] .paginas>.papel{border-radius:var(--editor-raio-paginas,6px);box-shadow:var(--editor-sombra-paginas,0 1px 5px rgb(24 38 55 / 19%))}
  :root[data-bancada="sim"] .nav-paginas{display:inline-flex;right:16px;bottom:18px;border-radius:10px;background:var(--editor-panel,#fafafa);color:var(--editor-text,var(--ui-texto));border-color:var(--editor-border,var(--ui-linha));box-shadow:0 4px 18px rgb(24 18 20 / 22%);backdrop-filter:none}
  :root[data-bancada="sim"] .trilho-foco button:focus-visible{outline:2px solid var(--editor-accent,var(--ui-acento));outline-offset:2px}
