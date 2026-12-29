@@ -6,6 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { gerarTeX } = await import('../exportar.ts');
+const { pacoteDoPerfil } = await import('../perfis/exportacao-latex.mts');
 const { aplicarFonte, partirFonte } = await import('./modo-latex.mts');
 
 const bloco = (id, tipo, dados, coluna) => ({ id, tipo, dados, ...(coluna ? { coluna } : {}) });
@@ -113,4 +114,37 @@ test('apagar uma palavra perto de uma referência não duplica o nome da figura'
   const paragrafo = bloco('a', 'paragrafo', { texto: 'A \\ref{fig:a} mostra um exemplo.' });
   const r = aplicarFonte([paragrafo], [antes], [agora], novoId);
   assert.equal(r.blocks[0].dados.texto, 'A \\ref{fig:a} mostra exemplo.');
+});
+
+const capaCompleta = {
+  id: 'k', tipo: 'capa', coluna: 'texto',
+  dados: { etiqueta: 'SELO', titulo: 'Meu\nlivro', subtitulo: 'Sub', descricao: 'Fulana', data: 'maio de 2026', cabecalho: 'Topo', imagem: 'capa.png', fonte: 'roman' },
+};
+function editarCapa(perfil, dados, trocar) {
+  const blocks = [{ ...capaCompleta, dados }];
+  const tex = gerarTeX({ blocks, nocite: false }, new Map(), pacoteDoPerfil(perfil), { marcarBlocos: true });
+  const novo = trocar(tex);
+  assert.notEqual(novo, tex);
+  return aplicarFonte(blocks, partirFonte(tex).trechos, partirFonte(novo).trechos, novoId);
+}
+
+test('editar a capa no código muda só o campo editado, sem parágrafo solto e sem perder a imagem', () => {
+  for (const perfil of ['rose-editorial-a4', 'artbook', 'nuwell-report']) {
+    const { blocks, avisos } = editarCapa(perfil, capaCompleta.dados, (t) => t.replace('Sub\\par', 'Outro\\par'));
+    assert.deepEqual(blocks, [{ ...capaCompleta, dados: { ...capaCompleta.dados, subtitulo: 'Outro' } }], perfil);
+    assert.deepEqual(avisos, []);
+  }
+});
+
+test('na capa sem subtítulo, a autoria editada no código continua autoria', () => {
+  const dados = { ...capaCompleta.dados, subtitulo: '', data: '' };
+  const { blocks } = editarCapa('rose-editorial-a4', dados, (t) => t.replace('Fulana', 'Beltrana'));
+  assert.deepEqual(blocks[0].dados, { ...dados, descricao: 'Beltrana' });
+});
+
+test('tamanho e cabeçalho da capa também mudam pelo código', () => {
+  const tamanho = editarCapa('rose-editorial-a4', capaCompleta.dados, (t) => t.replace('\\fontsize{32}{38}', '\\fontsize{48}{57}'));
+  assert.deepEqual(tamanho.blocks[0].dados, { ...capaCompleta.dados, tituloTamanho: '150' });
+  const cabecalho = editarCapa('nuwell-report', capaCompleta.dados, (t) => t.replace('{Topo}', '{Outro topo}'));
+  assert.deepEqual(cabecalho.blocks[0].dados, { ...capaCompleta.dados, cabecalho: 'Outro topo' });
 });

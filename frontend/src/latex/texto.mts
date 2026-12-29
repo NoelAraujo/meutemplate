@@ -65,7 +65,7 @@ const APARENCIA: Record<string, number> = {
   bibliographystyle: 1, bibliography: 1, addbibresource: 1, graphicspath: 1, captionsetup: 1, hypersetup: 1, markright: 1,
   linespread: 1, lstset: 1, enlargethispage: 1, selectlanguage: 1, needspace: 1, hyphenation: 1, setstretch: 1, stepcounter: 1,
   setlength: 2, addtolength: 2, setcounter: 2, addtocounter: 2, markboth: 2, fontsize: 2, rule: 2,
-  newcommand: 2, renewcommand: 2, providecommand: 2, addcontentsline: 3, definecolor: 3,
+  newcommand: 2, renewcommand: 2, providecommand: 2, addcontentsline: 3, definecolor: 3, providecolor: 3,
 };
 
 const ACHATA_AMBIENTE = /^(?:center|flushleft|flushright|minipage|small|footnotesize|threeparttable|tablenotes|adjustbox|spacing|landscape)$/u;

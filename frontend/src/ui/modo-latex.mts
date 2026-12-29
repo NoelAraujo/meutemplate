@@ -6,6 +6,7 @@
  * compilação. Editar o miolo de um bloco atualiza esse bloco; editar a folha
  * gera o código de novo. Sem os marcadores, a folha não é substituída.
  */
+import { ESCALAS_DA_CAPA } from '../blocks/capa-tipografia.mts';
 import { paraLaTeX } from '../inline.ts';
 import { palavraDaParte } from '../blocks/parte.mts';
 import { TIPO_BLOCO } from '../constants.ts';
@@ -188,6 +189,7 @@ function atualizarBloco(bloco: BlocoEstado, fragmento: string, anterior = ''): B
   if (bloco.tipo === TIPO_BLOCO.CITACAO) return inversoCitacao(tex, bloco);
   if (bloco.tipo === TIPO_BLOCO.CODIGO) return inversoCodigo(tex, bloco);
   if (bloco.tipo === TIPO_BLOCO.LISTA) return inversoLista(tex, bloco);
+  if (bloco.tipo === TIPO_BLOCO.CAPA) return inversoCapa(tex, bloco, semQuebraDePagina(desembrulhar(anterior)));
   return null;
 }
 
@@ -299,6 +301,40 @@ function inversoLista(tex: string, bloco: BlocoEstado): BlocoEstado | null {
   const novos = blocosDoTexto(tex, () => bloco.id).filter((item) => item.tipo === TIPO_BLOCO.LISTA);
   if (novos.length !== 1) return null;
   return { ...clonar(bloco), dados: { ...bloco.dados, ...novos[0].dados } };
+}
+
+const TEXTOS_DA_CAPA = ['etiqueta', 'titulo', 'subtitulo', 'descricao', 'data'];
+const TIPOGRAFIA_DA_CAPA = ['fonte', ...Object.keys(ESCALAS_DA_CAPA)];
+
+/**
+ * A capa muda só no que mudou no código. O `.tex` não diz tudo o que o bloco
+ * guarda (a imagem, as quebras de linha do título), e reler a capa inteira o perderia.
+ */
+function inversoCapa(tex: string, bloco: BlocoEstado, anterior: string): BlocoEstado | null {
+  const ler = (codigo: string): Record<string, unknown> | undefined =>
+    blocosDoTexto(codigo, () => bloco.id).find((item) => item.tipo === TIPO_BLOCO.CAPA)?.dados;
+  const antes = ler(anterior);
+  const agora = ler(tex);
+  if (!antes || !agora) return null;
+  const dados: Record<string, unknown> = { ...bloco.dados };
+  const plano = (v: unknown): string => String(v ?? '').replace(/\s+/gu, ' ').trim();
+  for (const lido of TEXTOS_DA_CAPA) {
+    if (plano(antes[lido]) === plano(agora[lido])) continue;
+    // Sem subtítulo, o leitor toma a autoria por ele: o campo certo é o que tinha aquele texto.
+    const dono = plano(antes[lido]) && plano(bloco.dados[lido]) !== plano(antes[lido])
+      ? TEXTOS_DA_CAPA.find((campo) => plano(bloco.dados[campo]) === plano(antes[lido])) : undefined;
+    dados[dono ?? lido] = agora[lido] ?? '';
+  }
+  for (const campo of TIPOGRAFIA_DA_CAPA) {
+    if (antes[campo] !== agora[campo]) dados[campo] = agora[campo] ?? '';
+  }
+  const cabecalho = (codigo: string): string | undefined => {
+    const comando = /\\renewcommand\{\\mtoNuwellCabecalho\}(?=\{)/u.exec(codigo);
+    return comando ? lerGrupo(codigo, comando.index + comando[0].length)?.conteudo : undefined;
+  };
+  const novo = cabecalho(tex);
+  if (novo !== undefined && novo !== cabecalho(anterior)) dados.cabecalho = textoInline(novo, criarContexto(false));
+  return { ...clonar(bloco), dados };
 }
 
 function blocosDoTexto(texto: string, gerarId: () => string): BlocoEstado[] {
