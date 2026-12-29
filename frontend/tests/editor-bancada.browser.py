@@ -44,12 +44,14 @@ with sync_playwright() as p:
     assert page.locator('.ribbon-editor').count() == 1
     assert page.locator('.nav-paginas').count() == 1
     selecionar_categoria(page, 'Inserir')
-    assert page.locator('.ribbon-grupo.iluminado').count() >= 3
-    assert page.locator('.ribbon-faixa').evaluate('(e)=>e.scrollLeft') > 0
     cards = page.locator('.ribbon-grupo').count()
+    visiveis = page.locator('.ribbon-grupo:visible').evaluate_all('(es)=>es.map(e=>e.dataset.categoria)')
+    assert visiveis and set(visiveis) == {'Inserir'}, visiveis
     selecionar_categoria(page, 'Arquivo')
+    visiveis = page.locator('.ribbon-grupo:visible').evaluate_all('(es)=>es.map(e=>e.dataset.categoria)')
+    assert visiveis and set(visiveis) == {'Arquivo'}, visiveis
     assert page.locator('.ribbon-grupo').count() == cards
-    print('OK: categorias deslocam e iluminam sem remover grupos')
+    print('OK: cada categoria mostra só os seus grupos, sem remover os outros')
 
     # Inserção real produz capítulos/folhas do paginador original.
     for _ in range(4):
@@ -70,7 +72,8 @@ with sync_playwright() as p:
     depois = page.locator('#ribbon-editor').bounding_box()
     assert antes['y'] == depois['y']
     assert page.evaluate('window.scrollY') == 0
-    assert page.locator('.nav-paginas [data-nav="atual"]').input_value() != pagina_inicial
+    # A rolagem é suave: o número só assenta quando ela termina.
+    page.wait_for_function('(p) => document.querySelector(".nav-paginas [data-nav=atual]").value !== p', arg=pagina_inicial)
     campo = page.locator('#zoom-val')
     campo.fill('87')
     campo.press('Enter')
@@ -87,9 +90,9 @@ with sync_playwright() as p:
     assert page.locator('#zoom-val').input_value() != zoom_antes
     print('OK: pares, paginação, rolagem interna e zoom reais')
 
-    page.locator('#tab-estrutura').click()
+    page.locator('#tab-blocos').click()
     assert page.evaluate('document.documentElement.dataset.painelEsq') == 'recolhido'
-    page.locator('#tab-estrutura').click()
+    page.locator('#tab-blocos').click()
     assert page.evaluate('document.documentElement.dataset.painelEsq') != 'recolhido'
     print('OK: recolher/abrir painel pelo dock')
 
@@ -108,7 +111,7 @@ with sync_playwright() as p:
     tema = 'ita'
     page.locator('#aparencia-editor-tema').select_option(tema)
     cor = page.evaluate('getComputedStyle(document.documentElement).getPropertyValue("--editor-canvas").trim()')
-    fundo = page.locator('.area').evaluate('(e)=>getComputedStyle(e).backgroundImage')
+    fundo = page.locator('.area').evaluate('(e)=>getComputedStyle(e).backgroundColor')
     page.locator('#aparencia-cardRadius').fill('0')
     page.locator('#aparencia-pageRadius').fill('3')
     assert page.locator('.ribbon-grupo').first.evaluate('(e)=>getComputedStyle(e).borderRadius') == '0px'
@@ -117,7 +120,7 @@ with sync_playwright() as p:
     assert geometria_depois == {'w': geometria[0]['w'], 'h': geometria[0]['h']}
     assert documento(page) == estado_documento
     page.locator('#aparencia-editor-tema').select_option('unifesp')
-    assert page.locator('.area').evaluate('(e)=>getComputedStyle(e).backgroundImage') != fundo
+    assert page.locator('.area').evaluate('(e)=>getComputedStyle(e).backgroundColor') != fundo
     page.locator('#aparencia-editor-tema').select_option(tema)
     # Exportar e importar usa o formato real da personalização, não o documento.
     with page.expect_download() as download:

@@ -70,7 +70,6 @@ export const diagramaCuda: DefinicaoBloco = {
       const fx = gapX + bx * (m.bloco[0] * cw + gapX);
       const fy = top + gz * planeH + 14 + by * (m.bloco[1] * ch + gapY);
       const frameKey = `${bx},${by},${gz}`;
-      let frame = '';
       if (!frames.has(frameKey)) {
         frames.add(frameKey);
         const idx = [bx, by, bz].slice(0, m.dim).join(',');

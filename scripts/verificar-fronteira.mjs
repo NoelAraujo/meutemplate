@@ -124,6 +124,7 @@ const COBRANCA = [
 for (const arquivo of arquivos()) {
   if (!codeExt(arquivo)) continue;
   ler(arquivo).split('\n').forEach((linha, indice) => {
+    if (linha.includes(ESCAPE_FRONTEIRA)) return;   // a mesma escotilha da regra 1
     for (const [padrao, oque] of COBRANCA) {
       if (padrao.test(linha)) anotar(arquivo, indice + 1, `cobrança em código: ${oque}`);
     }

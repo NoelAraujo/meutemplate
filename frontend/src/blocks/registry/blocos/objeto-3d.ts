@@ -30,27 +30,9 @@
 import { figura } from './figura.ts';
 import { TIPO_BLOCO } from '../../../constants.ts';
 import { CAMPO_ETIQUETA, campoLarguraImagem } from '../comum.ts';
-import { attrMedidas, larguraDaFigura } from '../desenho.ts';
-import type { BlocoComum, ContextoBloco, DefinicaoBloco } from '../comum.ts';
+import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
-import { esc } from '../comum.ts';
 import { textoSimples } from '../../../inline.ts';
-
-/** O retrato da cena, com a marca de que aquilo é interativo no editor. */
-function retratoDaCena(b: BlocoComum): string {
-  const img = String(b.dados?.imagem || '').trim();
-  const largura = larguraDaFigura(b.dados ?? {});
-  const estilo = largura < 1 ? ` style="max-width:${(largura * 100).toFixed(4)}%"` : '';
-  if (!img) {
-    return '<div class="sem-imagem">(objeto 3D)<span class="aviso">gire e aproxime no editor; '
-      + 'o PDF recebe o retrato gerado</span></div>';
-  }
-  return `<div class="objeto-3d-wrap"${estilo}>`
-    + `<img src="${esc(img)}" alt="${esc(textoSimples(b.dados?.legenda || ''))}"`
-    + `${attrMedidas(b.dados ?? {})} onerror="this.closest('.objeto-3d-wrap')?.classList.add('ausente')">`
-    + '<span class="objeto-3d-selo" aria-hidden="true">3D</span>'
-    + '</div>';
-}
 
 export const objeto3d: DefinicaoBloco = {
   // Herda do bloco figura: espaços medidos, `precisaDepois`, coluna, troca de
@@ -62,7 +44,7 @@ export const objeto3d: DefinicaoBloco = {
   // Ver o cabeçalho deste arquivo e `naPaleta` em `../comum.ts`.
   naPaleta: false,
 
-  fields: (b) => [
+  fields: () => [
     { key: 'imagem', label: 'Retrato da cena (vai para o PDF)', tipo: 'arquivo',
       dica: 'gerado ao inserir; gere de novo se girar a cena e quiser outro ângulo no PDF' },
     campoLarguraImagem('Largura do retrato (% da coluna)'),

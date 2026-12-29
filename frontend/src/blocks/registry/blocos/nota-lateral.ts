@@ -1,5 +1,5 @@
 // filepath: web/src/blocks/registry/blocos/nota-lateral.ts
-import { analisar, html, htmlDePalavras, palavras, paragrafos, textoSimples, paraLaTeX, type Palavra } from '../../../inline.ts';
+import { analisar, htmlDePalavras, palavras, paragrafos, textoSimples, paraLaTeX, type Palavra } from '../../../inline.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { attr, editavel, esc, meio } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';

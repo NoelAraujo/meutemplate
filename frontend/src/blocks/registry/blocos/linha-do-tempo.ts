@@ -222,7 +222,7 @@ export const linhaDoTempo: DefinicaoBloco = {
       + '</figcaption></figure>';
     return [{ tipo: 'linha-do-tempo', id: b.id, nome: 'Linha do tempo', html, notas: [], fatiar: null }];
   },
-  toTeX: (b, ctx = {}) => {
+  toTeX: (b) => {
     const modelo = modeloLinhaDoTempo(b.dados ?? {});
     const etiqueta = String(b.dados?.etiqueta || '').trim();
     const legenda = paraLaTeX(String(b.dados?.legenda || ''));

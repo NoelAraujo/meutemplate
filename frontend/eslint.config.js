@@ -34,6 +34,8 @@ export default [
   },
   {
     files: ['**/*.svelte'],
+    // `<script lang="ts">`: sem isto o parser lê TypeScript como JavaScript.
+    languageOptions: { parserOptions: { parser: tseslint.parser } },
     rules: {
       'no-inner-declarations': 'off',
       'no-self-assign': 'off',

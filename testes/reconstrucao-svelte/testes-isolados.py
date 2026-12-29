@@ -155,11 +155,12 @@ def rodar_bateria_testes():
             page.locator('#tab-inserir').evaluate('(b) => b.click()')
             inserir_ok = painel_ativo(page, 'aba-inserir') and not painel_ativo(page, 'aba-inspetor')
 
-            page.click('#tab-estrutura')
+            # O botão Estrutura deu lugar a Sumário, Blocos, Figuras e Páginas, no mesmo painel.
+            page.click('#tab-paginas')
             estrutura_ok = painel_ativo(page, 'aba-estrutura') and not painel_ativo(page, 'aba-inserir')
 
-            page.locator('#tab-estrutura').press('ArrowRight')
-            # O botão Inserir saiu do menu lateral: a seta vai de Estrutura para Inspetor.
+            page.locator('#tab-paginas').press('ArrowRight')
+            # O botão Inserir saiu do menu lateral: a seta vai de Páginas para Inspetor.
             teclado_ok = page.locator('#tab-inspetor').get_attribute('aria-selected') == 'true'
 
             inspetor_ok = (painel_ativo(page, 'aba-inspetor')

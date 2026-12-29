@@ -119,7 +119,7 @@ function criarGrade({ colunas, linhas, rotuloLinha = '', permitirColunas = false
   wrapper.append(caixa, acoes);
 
   const linhaVazia = (): LinhaDaGrade => cols.map((c) => celulaVazia(c.tipo));
-  let avisar: () => void = () => {};
+  const avisar: () => void = () => {};
 
   /** Cola uma coluna do Excel a partir da linha `i` da coluna `j`. */
   function colarColuna(texto: string, i: number, j: number): void {

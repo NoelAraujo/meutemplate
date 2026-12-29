@@ -191,8 +191,8 @@ test('\\noindent não engole o grupo seguinte', () => {
 
 test('caracteres que o editor leria como marca continuam literais', () => {
   assert.equal(blocos('De R\\$ 5 a R\\$ 9, 2*3*4')[0].texto,
-    'De R$\\text{\\textdollar}$ 5 a R$\\text{\\textdollar}$ 9, 2$\\ast$3$\\ast$4');
-  assert.equal(blocos('Custa R\\$ 5.')[0].texto, 'Custa R$ 5.');
+    'De R$\\text{\\textdollar}$ 5 a R$\\text{\\textdollar}$ 9, 2$\\ast$3$\\ast$4');   // fronteira-ok: o cifrão é o assunto do teste
+  assert.equal(blocos('Custa R\\$ 5.')[0].texto, 'Custa R$ 5.');   // fronteira-ok
 });
 
 test('til vira espaço, acentos por comando viram letras e comentário não parte o parágrafo', () => {

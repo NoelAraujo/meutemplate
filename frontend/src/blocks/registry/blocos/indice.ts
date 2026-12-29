@@ -32,7 +32,7 @@ export const indice: DefinicaoBloco = {
   defaults: defaultsDoTipo(TIPO_BLOCO.INDICE),
   colunaPadrao: COLUNA.TEXTO,
   espacos: { antes: 10, depois: 10 },
-  fatias: (b, ctx) => {
+  fatias: (b) => {
     const entradas = entradasDoIndice(b.dados?.termos);
     const atributos = attr(b, indice);
     const item = (entrada: ReturnType<typeof entradasDoIndice>[number]): string => {
