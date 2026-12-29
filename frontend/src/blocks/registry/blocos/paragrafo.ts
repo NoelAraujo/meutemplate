@@ -1,5 +1,6 @@
 // filepath: web/src/blocks/registry/blocos/paragrafo.ts
-import { analisar, escaparLaTeX, palavras, paragrafos, textoSimples, paraLaTeX } from '../../../inline.ts';
+import { analisar, escaparLaTeX, palavras, paragrafos, semTipografia, textoSimples, paraLaTeX } from '../../../inline.ts';
+import { tamanhoInlineParaTeX } from '../../../tamanhos-inline.mts';
 import { fatiaDePalavras } from '../../../paginar.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { attr, editavel, meio } from '../comum.ts';
@@ -50,7 +51,14 @@ export const paragrafo: DefinicaoBloco = {
     const gabarito = typeof ctx.gabarito === 'boolean' ? ctx.gabarito
       : material ? gabaritoImpresso(material) : true;
     return paragrafos(b.dados?.texto)
-      .map((p) => paraLaTeX(p, escaparLaTeX, { gabarito })).join('\n\n');
+      .map((p) => {
+        // Parágrafo inteiro num tamanho só: o `\\par` dentro do grupo é o que dá a
+        // entrelinha certa; fora dele, o TeX usaria a do corpo.
+        const tamanhos = new Set(analisar(p).pedacos.map((pedaco) => pedaco.tamanho));
+        const [unico] = tamanhos;
+        if (tamanhos.size !== 1 || !unico) return paraLaTeX(p, escaparLaTeX, { gabarito });
+        return tamanhoInlineParaTeX(unico, `${paraLaTeX(semTipografia(p, 'tamanho'), escaparLaTeX, { gabarito })}\\par`);
+      }).join('\n\n');
   },
   resumo: (b) => String(textoSimples(paragrafos(b.dados?.texto)[0] || '')).slice(0, 60),
 };

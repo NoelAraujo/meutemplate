@@ -13,15 +13,20 @@ export function fonteInline(id: unknown) { return FONTES_INLINE.find(f => f.id =
 export function permiteFonteInline(perfil: unknown): boolean {
   return catalogoPadrao.find(p => p.id === perfil)?.fontesLivres === true;
 }
-export function fonteInlineParaTeX(id: FonteInlineId, texto: string): string {
+/** O comando LaTeX que passa a usar a fonte, em qualquer motor. */
+export function selecaoDeFonteTeX(id: FonteInlineId): string {
   const fonte = fonteInline(id);
-  if (!fonte?.arquivo) return texto;
-  // A exportação acadêmica não define o sinalizador: a seleção volta à fonte normativa.
+  if (!fonte?.arquivo) return '';
   // O ramo pdfLaTeX usa as famílias equivalentes distribuídas com o TeX Live.
   const familia = id === 'heros' ? 'qhv' : id === 'roman' ? 'lmr' : 'lmss';
   const opcoes = `BoldFont=${fonte.bold},ItalicFont=${fonte.italic},BoldItalicFont=${fonte.boldItalic}`;
   // Nem todo pacote leva a pasta `fonts/`; sem ela, valem as mesmas do TeX Live.
   const otf = `\\IfFileExists{fonts/${fonte.arquivo}}{\\fontspec[Path=fonts/,${opcoes}]{${fonte.arquivo}}}{\\fontspec[${opcoes}]{${fonte.arquivo}}}`;
-  const selecao = `\\ifdefined\\fontspec${otf}\\else\\fontfamily{${familia}}\\selectfont\\fi`;
+  return `\\ifdefined\\fontspec${otf}\\else\\fontfamily{${familia}}\\selectfont\\fi`;
+}
+export function fonteInlineParaTeX(id: FonteInlineId, texto: string): string {
+  const selecao = selecaoDeFonteTeX(id);
+  if (!selecao) return texto;
+  // A exportação acadêmica não define o sinalizador: a seleção volta à fonte normativa.
   return `{\\ifdefined\\meutemplateFontesLivres${selecao}\\fi ${texto}}`;
 }

@@ -1,6 +1,8 @@
 import { COLUNA, TIPO_BLOCO, TIPO_CAMPO } from '../../../constants.ts';
 import { paraLaTeX } from '../../../inline.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
+import { corpoDaCapaTeX, estiloDaCapa, fonteDaCapaTeX, TAMANHO_CAPA } from '../../capa-tipografia.mts';
+import { FONTES_INLINE } from '../../../fontes-inline.mts';
 import { editavel, esc, type BlocoComum, type DefinicaoBloco } from '../comum.ts';
 
 function campoCapa(b: BlocoComum, chave: string, placeholder: string, tag = 'div'): string {
@@ -20,6 +22,11 @@ export const capa: DefinicaoBloco = {
     { key: 'subtitulo', label: 'Subtítulo', tipo: TIPO_CAMPO.TEXTO, inline: true },
     { key: 'descricao', label: 'Tipo / autoria', tipo: TIPO_CAMPO.TEXTO, inline: true, dica: 'ex.: Monografia técnica ilustrada' },
     { key: 'data', label: 'Data', tipo: TIPO_CAMPO.TEXTO, inline: true, dica: 'ex.: 16 de dezembro de 2026' },
+    { key: 'fonte', label: 'Fonte da capa', tipo: TIPO_CAMPO.ESCOLHA,
+      opcoes: FONTES_INLINE.map((f) => [f.familia ? f.id : '', f.nome]) },
+    { key: 'tituloTamanho', label: 'Tamanho do título', tipo: 'faixa', ...TAMANHO_CAPA, dica: '100% é o tamanho do modelo' },
+    { key: 'subtituloTamanho', label: 'Tamanho do subtítulo', tipo: 'faixa', ...TAMANHO_CAPA, dica: '100% é o tamanho do modelo' },
+    { key: 'textosTamanho', label: 'Tamanho do selo, da autoria e da data', tipo: 'faixa', ...TAMANHO_CAPA, dica: '100% é o tamanho do modelo' },
   ],
   defaults: defaultsDoTipo(TIPO_BLOCO.CAPA),
   colunaPadrao: COLUNA.TEXTO,
@@ -28,7 +35,8 @@ export const capa: DefinicaoBloco = {
   espacos: { antes: 0, depois: 0 },
   fatias: (b) => {
     const imagem = String(b.dados?.imagem ?? '').trim();
-    const html = '<div class="capa-folha">'
+    const estilo = estiloDaCapa(b.dados);
+    const html = `<div class="capa-folha"${estilo ? ` style="${estilo}"` : ''}>`
       + (imagem ? `<img class="capa-imagem" src="${esc(imagem)}" alt="">` : '')
       + '<div class="capa-faixa-topo" aria-hidden="true"></div>'
       + '<div class="capa-corpo">'
@@ -71,6 +79,11 @@ export const capa: DefinicaoBloco = {
     const descricao = tex('descricao');
     const data = tex('data');
     const cabecalho = tex('cabecalho') || etiqueta;
+    const textos = (pt: number, entrelinha: number, doModelo: string) => corpoDaCapaTeX(b.dados, 'textosTamanho', pt, entrelinha, doModelo);
+    const corpoSubtitulo = corpoDaCapaTeX(b.dados, 'subtituloTamanho', 14.4, 18, '\\Large');
+    const corpoTitulo = corpoDaCapaTeX(b.dados, 'tituloTamanho', 32, 38, '\\fontsize{32}{38}\\selectfont');
+    const corpoData = textos(10.95, 13.6, '');
+    const fonte = fonteDaCapaTeX(b.dados);
     return [
       // O adaptador do Nuwell repete os dois no topo e no pé das páginas.
       ...(ctx.perfil === 'nuwell-report' && titulo ? [`\\title{${titulo}}`] : []),
@@ -83,12 +96,13 @@ export const capa: DefinicaoBloco = {
       '\\fill[fundo] (current page.south west) rectangle ([yshift=2.7cm]current page.south east);',
       '\\end{tikzpicture}',
       '\\par\\sffamily\\vspace*{38mm}',
-      ...(etiqueta ? [`\\color{mar}{\\bfseries\\large ${etiqueta}\\par}`, '\\vspace{8mm}'] : []),
-      ...(titulo ? [`\\color{tinta}{\\raggedright\\bfseries\\fontsize{32}{38}\\selectfont ${titulo}\\par}`, '\\vspace{10mm}'] : []),
-      ...(subtitulo ? [`{\\Large ${subtitulo}\\par}`] : []),
+      ...(fonte ? [fonte] : []),
+      ...(etiqueta ? [`\\color{mar}{\\bfseries${textos(12, 14, '\\large')} ${etiqueta}\\par}`, '\\vspace{8mm}'] : []),
+      ...(titulo ? [`\\color{tinta}{\\raggedright\\bfseries${corpoTitulo} ${titulo}\\par}`, '\\vspace{10mm}'] : []),
+      ...(subtitulo ? [`{${corpoSubtitulo} ${subtitulo}\\par}`] : []),
       '\\vfill',
-      ...(descricao ? [`\\color{tinta}{\\large ${descricao}\\par}`] : []),
-      ...(data ? [`\\vspace{3mm}{${data}\\par}`] : []),
+      ...(descricao ? [`\\color{tinta}{${textos(12, 14, '\\large')} ${descricao}\\par}`] : []),
+      ...(data ? [`\\vspace{3mm}{${corpoData}${corpoData ? ' ' : ''}${data}\\par}`] : []),
       '\\vspace{18mm}',
       '\\end{titlepage}',
       '',

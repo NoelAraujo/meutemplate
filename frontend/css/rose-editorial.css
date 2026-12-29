@@ -242,7 +242,7 @@ html:is([data-perfil-documento="rose-editorial-a4"], [data-perfil-documento="ros
     --nr-sans: var(--rose-sans);
   }
   & .papel-capa-editorial .capa-corpo { padding: 15% var(--m-lat) 8%; }
-  & .papel-capa-editorial .capa-titulo { font-size: var(--rose-capa); line-height: 1.1; }
+  & .papel-capa-editorial .capa-titulo { font-size: calc(var(--rose-capa) * var(--capa-escala-titulo, 1)); line-height: 1.1; }
 
   & .capa-folha:has(> .capa-imagem) {
     position: relative;
@@ -259,7 +259,7 @@ html:is([data-perfil-documento="rose-editorial-a4"], [data-perfil-documento="ros
       background: linear-gradient(#100b08b8, #100b0847 28%, #100b0805 55%, #100b083d);
       print-color-adjust: exact;
     }
-    & .capa-etiqueta { font: 500 8.5pt/1.45 var(--rose-sans); letter-spacing: .2em; text-transform: uppercase; margin-bottom: 4mm; }
+    & .capa-etiqueta { font: 500 calc(8.5pt * var(--capa-escala-textos, 1))/1.45 var(--rose-sans); letter-spacing: .2em; text-transform: uppercase; margin-bottom: 4mm; }
     & .capa-titulo { text-align: center; letter-spacing: -.025em; text-wrap: balance; }
   }
   & .par[data-destino-sumario] {

@@ -28,7 +28,7 @@ const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAI
 
 /** Atributos do <html> que o CSS da folha consulta (ver app.ts e a bancada). */
 const ATRIBUTOS = [
-  'data-perfil-documento', 'data-composicao', 'data-familia-template', 'data-fontes-inline',
+  'data-perfil-documento', 'data-composicao', 'data-familia-template', 'data-fontes-inline', 'data-tamanhos-inline',
   'data-folha-exercicios', 'data-pretextuais-empilhados', 'data-postextuais-empilhados', 'data-paginas-pares',
   'data-folha-unica',
   'data-frente-verso',

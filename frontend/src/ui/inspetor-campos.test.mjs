@@ -480,3 +480,9 @@ test('gruposAbertosConhecidos devolve só os grupos do inspetor, na ordem canôn
     ['conteudo', 'referencia']);
   assert.deepEqual(gruposAbertosConhecidos(new Set()), []);
 });
+
+test('campoHTML: faixa com padrão próprio mostra esse padrão no campo vazio, não o máximo', () => {
+  const faixa = { key: 'tituloTamanho', label: 'Tamanho', tipo: 'faixa', min: 50, max: 200, passo: 5, padrao: 100 };
+  assert.match(campoHTML(faixa, '', CONTEXTO), /value="100" data-key="tituloTamanho"/);
+  assert.match(campoHTML(faixa, '150', CONTEXTO), /value="150" data-key="tituloTamanho"/);
+});

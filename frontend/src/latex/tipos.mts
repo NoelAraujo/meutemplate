@@ -65,6 +65,8 @@ export interface DadosCapaLatex {
   subtitulo: string;
   descricao: string;
   data: string;
+  /** Fonte e tamanhos da capa escrita pelo editor (ver blocks/capa-tipografia.mts). */
+  tipografia?: Record<string, string>;
 }
 
 export type DadosBloco =

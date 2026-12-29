@@ -1259,7 +1259,7 @@ html[data-perfil-documento="artbook"][data-folha-exercicios="uma-coluna"] .grade
   flex-direction: column;
 }
 .papel-capa-editorial .capa-etiqueta {
-  font-size: 12pt;
+  font-size: calc(12pt * var(--capa-escala-textos, 1));
   font-weight: 700;
   letter-spacing: .04em;
   color: var(--nr-mar, #006C65);
@@ -1268,15 +1268,15 @@ html[data-perfil-documento="artbook"][data-folha-exercicios="uma-coluna"] .grade
 .papel-capa-editorial .capa-titulo {
   margin: 0 0 10mm;
   font-family: inherit;
-  font-size: 32pt;
-  line-height: 38pt;
+  font-size: calc(32pt * var(--capa-escala-titulo, 1));
+  line-height: calc(38pt * var(--capa-escala-titulo, 1));
   font-weight: 700;
   color: var(--nr-tinta, #163447);
   text-align: left;
 }
 .papel-capa-editorial .capa-subtitulo {
-  font-size: 14.5pt;
-  line-height: 20pt;
+  font-size: calc(14.5pt * var(--capa-escala-subtitulo, 1));
+  line-height: calc(20pt * var(--capa-escala-subtitulo, 1));
   font-weight: 400;
   color: var(--nr-tinta, #163447);
   margin: 0;
@@ -1288,13 +1288,13 @@ html[data-perfil-documento="artbook"][data-folha-exercicios="uma-coluna"] .grade
   gap: 3mm;
 }
 .papel-capa-editorial .capa-descricao {
-  font-size: 12pt;
-  line-height: 16pt;
+  font-size: calc(12pt * var(--capa-escala-textos, 1));
+  line-height: calc(16pt * var(--capa-escala-textos, 1));
   color: var(--nr-tinta, #163447);
 }
 .papel-capa-editorial .capa-data {
-  font-size: 11pt;
-  line-height: 15pt;
+  font-size: calc(11pt * var(--capa-escala-textos, 1));
+  line-height: calc(15pt * var(--capa-escala-textos, 1));
   color: var(--nr-tinta, #163447);
 }
 .papel-capa-editorial [data-placeholder]:empty::before {

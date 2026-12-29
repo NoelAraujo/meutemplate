@@ -35,6 +35,7 @@
 
 import { guardarUltimaEscolha, lerUltimaEscolha, type ModoLacuna } from './ui/lacuna-popover.mts';
 import { DATA_ATTR, CLASSE_CSS, ehCampoTextoCru } from './constants.ts';
+import { permiteTamanhoInline, tamanhoInline } from './tamanhos-inline.mts';
 import { FONTES_INLINE, fonteInline, permiteFonteInline, type FonteInlineId } from './fontes-inline.mts';
 
 type Formato = 'bold' | 'italic' | 'underline' | 'strike' | 'keyterm' | 'code';
@@ -219,6 +220,45 @@ function desfazer(fmt: Formato, range: Range): void {
   if (propria) cascas.add(propria);
   for (const el of raiz?.querySelectorAll(seletor) || []) cascas.add(el);
   for (const el of cascas) if (!el.textContent?.trim()) el.remove();
+}
+
+const SELETOR_TAMANHO = '[data-tamanho-inline]';
+
+/**
+ * Dá um tamanho ao trecho (ou o do modelo, sem `pt`). Um trecho dentro de outro
+ * já redimensionado sai dele, que se parte em dois; o negrito e as demais marcas
+ * que ficavam entre os dois acompanham o trecho.
+ */
+export function definirTamanho(range: Range, pt: number | undefined): void {
+  const ancestral = range.commonAncestorContainer;
+  const dono = (ancestral instanceof Element ? ancestral : ancestral.parentElement)?.closest(SELETOR_TAMANHO);
+  let conteudo: Node = range.extractContents();
+  for (const el of [...(conteudo as DocumentFragment).querySelectorAll(SELETOR_TAMANHO)]) desembrulhar(el);
+  if (dono) {
+    for (let el = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
+      el && el !== dono; el = el.parentElement) {
+      const casca = el.cloneNode(false);
+      casca.appendChild(conteudo);
+      conteudo = casca;
+    }
+    const resto = document.createRange();
+    resto.setStart(range.startContainer, range.startOffset);
+    resto.setEndAfter(dono);
+    dono.after(resto.extractContents());
+    range.setStartAfter(dono);
+    range.collapse(true);
+  }
+  const span = document.createElement('span');
+  if (pt) {
+    span.dataset.tamanhoInline = String(pt);
+    span.style.setProperty('--tamanho-inline', `${pt}pt`);
+  }
+  span.append(conteudo);
+  range.insertNode(span);
+  for (const vizinho of [span.previousElementSibling, span.nextElementSibling]) {
+    if (vizinho?.matches(SELETOR_TAMANHO) && !vizinho.textContent) vizinho.remove();
+  }
+  selecionarNo(span);
 }
 
 /** Liga/desliga um formato no trecho selecionado. */
@@ -411,6 +451,19 @@ export function criarBarraDeFormato({ paginas, area, aoTrocarFonte }: OpcoesBarr
     campo.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'formatFontName' }));
     atualizar();
   }
+  // O ribbon pede; vazio devolve o trecho ao tamanho do modelo.
+  document.addEventListener('meutemplate:tamanho-do-trecho', e => {
+    const pt = tamanhoInline((e as CustomEvent<string>).detail);
+    const campo = campoAtual || campoDaSelecao();
+    const selecao = window.getSelection();
+    if (!campo || !selecao?.rangeCount || !permiteTamanhoInline(document.documentElement.dataset.perfilDocumento)) return;
+    const range = selecao.getRangeAt(0);
+    if (range.collapsed || !campo.contains(range.commonAncestorContainer)) return;
+    definirTamanho(range, pt);
+    aoTrocarFonte?.();
+    campo.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'formatFontSize' }));
+    atualizar();
+  });
   seletorFonte.addEventListener('click', () => {
     fecharLacuna();
     menuFontes.hidden = !menuFontes.hidden;

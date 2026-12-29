@@ -1,4 +1,5 @@
 /** Texto corrido do LaTeX → texto inline do editor, separando o que precisa de bloco próprio. */
+import { lerTamanhoInlineTeX } from '../tamanhos-inline.mts';
 import { avisar, descartar } from './tipos.mts';
 import type { Contexto, DadosBloco, DadosFigura } from './tipos.mts';
 import { encontrarAmbiente, lerArgumentos, lerGrupo } from './leitura.mts';
@@ -191,7 +192,9 @@ function converterCifrao(texto: string, inicio: number): Convertido {
 /** Chaves de agrupamento não aparecem no documento; declarações no começo valem para o grupo. */
 function converterGrupo(conteudo: string, ctx: Contexto): Segmento[] {
   const marcas: Marca[] = [];
-  let resto = conteudo;
+  const tamanho = lerTamanhoInlineTeX(conteudo);
+  if (tamanho) marcas.push((texto) => `\\tamanho{${tamanho.pt}}{${texto}}`);
+  let resto = tamanho?.texto ?? conteudo;
   for (;;) {
     const declaracao = /^\s*\\([A-Za-z]+)\s*/u.exec(resto);
     if (!declaracao) break;

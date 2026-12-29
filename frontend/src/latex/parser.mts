@@ -10,6 +10,7 @@
  * reconhecimento de listas/tabelas adaptam técnicas do parser Beamer do NuWell
  * (AGPL-3.0); ver docs/third-party/NUWELL-PARSER-ATTRIBUTION.md.
  */
+import { lerTipografiaDaCapaTeX, semFonteDaCapaTeX, TITULO_DA_CAPA_TEX } from '../blocks/capa-tipografia.mts';
 import { avisar, criarContexto, descartar } from './tipos.mts';
 import type { BlocoLatex, Contexto, DadosBloco, DadosTitulo, DocumentoLatex } from './tipos.mts';
 import {
@@ -169,6 +170,7 @@ function converterCodigo({ nome, corpo, opcoes }: Ambiente): DadosBloco {
 const TAMANHO_TITULO_CAPA = /\\(?:Huge|huge|LARGE)(?![A-Za-z])|\\fontsize\s*\{\s*(\d+(?:\.\d+)?)\s*\}/u;
 
 function pontuacaoTituloCapa(trecho: string): number {
+  if (TITULO_DA_CAPA_TEX.test(trecho)) return 1000;
   const m = TAMANHO_TITULO_CAPA.exec(trecho);
   if (m) {
     if (m[1]) {
@@ -199,7 +201,7 @@ function converterTitlepage(ambiente: Ambiente, ctx: Contexto): Convertido {
     avisar(ctx, 'capa_decoracao_ignorada', 'Elementos gráficos decorativos da capa foram omitidos; os dados da capa foram importados.');
   }
   // `\par` no fim de um grupo (`{\Large Texto\par}`) precisa encerrar o parágrafo fora das chaves.
-  const normalizado = resto
+  const normalizado = semFonteDaCapaTeX(resto)
     .replace(/\\par(?![A-Za-z])(\s*\})/gu, '$1\n\n')
     .replace(/\\(?:par|vfill)(?![A-Za-z])/gu, '\n\n');
 
@@ -252,8 +254,9 @@ function converterTitlepage(ambiente: Ambiente, ctx: Contexto): Convertido {
     else subtitulo = depois[0];
   }
 
+  const tipografia = lerTipografiaDaCapaTeX(resto);
   return [
-    { tipo: 'capa', etiqueta, titulo, subtitulo, descricao, data },
+    { tipo: 'capa', etiqueta, titulo, subtitulo, descricao, data, ...(Object.keys(tipografia).length ? { tipografia } : {}) },
     ...extras,
   ];
 }

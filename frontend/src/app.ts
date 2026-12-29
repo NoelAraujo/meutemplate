@@ -2,6 +2,7 @@ import { editarCssLatex } from './ui/editar-css-latex.ts';
 import { aplicarCssLatex } from './latex/estilo.mts';
 import '../css/latex-importado.css';
 import { medir } from './perf.mts';
+import { permiteTamanhoInline } from './tamanhos-inline.mts';
 import { permiteFonteInline } from './fontes-inline.mts';
 import { pintarRealceIA } from './ui/realce-ia.mts';
 import { criarIndicadorLimiteFapesp } from './ui/limite-fapesp.ts';
@@ -139,6 +140,7 @@ function fixarPerfilNaTela(perfil: PerfilDocumento) {
   const familiaAnterior = document.documentElement.dataset.familiaTemplate;
   document.documentElement.dataset.perfilDocumento = perfil.id;
   document.documentElement.dataset.fontesInline = permiteFonteInline(perfil.id) ? 'sim' : 'nao';
+  document.documentElement.dataset.tamanhosInline = permiteTamanhoInline(perfil.id) ? 'sim' : 'nao';
   document.documentElement.dataset.familiaTemplate = perfil.familia;
   // O pôster continua usando os componentes tipográficos de uma coluna; o
   // paginador recebe `poster` diretamente pelo perfil para montar três colunas.
@@ -1093,11 +1095,23 @@ estado.fluxoRevisao = criarFluxoRevisao({
   aoOrientador: (ativo) => { if (ativo) estado.modoSugerir?.definirModo('suggest', { silencioso: true }); },
 });
 
+const podeEditarAgora = () => !noModoColaborativo() || !!estado.salaColaborativa?.editavel;
 // Barra de formato na seleção (negrito, itálico, sublinhado, riscado…).
 criarBarraDeFormato({ paginas: elPaginas, area: elArea, aoTrocarFonte: limparCacheDeMedidas });
+// Fonte e tamanho escolhidos no ribbon com o cursor na capa.
+document.addEventListener('meutemplate:tipografia-da-capa', (e) => {
+  const { id, texto, campo, valor } = (e as CustomEvent<{ id: string; texto: string; campo: string; valor: string }>).detail;
+  if (!podeEditarAgora()) return;
+  st.checkpoint();
+  st.updateDados(id, campo, valor);
+  renderizar({ inspetor: true });
+  agendarAutoSalvar();
+  // O redesenho troca a folha: o cursor volta ao texto, para experimentar outro tamanho.
+  elPaginas.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"][data-campo="${CSS.escape(texto)}"]`)?.focus({ preventScroll: true });
+});
 criarPopoverLacuna({ paginas: elPaginas });
 criarBarraDaFolha({ paginas: elPaginas, area: elArea, renderizar: (opts) => renderizar(opts) });
-criarArrastarBlocos({ paginas: elPaginas, renderizar: (opts) => renderizar(opts), podeEditar: () => !noModoColaborativo() || !!estado.salaColaborativa?.editavel });
+criarArrastarBlocos({ paginas: elPaginas, renderizar: (opts) => renderizar(opts), podeEditar: podeEditarAgora });
 criarAreaDaFolha({
   paginas: elPaginas,
   tiposPermitidos: () => new Set(tiposDoPerfil(document.documentElement.dataset.perfilDocumento || '').map((t) => t.tipo)),

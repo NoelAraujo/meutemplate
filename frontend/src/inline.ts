@@ -38,6 +38,7 @@ import type { EstiloCitacao } from './perfis/estilo-citacao.mts';
 import { chamadaEhNumerica } from './perfis/estilo-citacao.mts';
 import { COLUNA, TIPO_BLOCO } from './constants.ts';
 import { esc } from './esc.ts';
+import { tamanhoInline, tamanhoInlineParaTeX } from './tamanhos-inline.mts';
 import { fonteInline, fonteInlineParaTeX, type FonteInlineId } from './fontes-inline.mts';
 
 /**
@@ -63,6 +64,8 @@ function fecharChaves(txt: string, ini: number): number {
 /** As marcas de formatação de um trecho inline (negrito, itálico…). */
 export interface MarcasInline {
     fonte?: FonteInlineId;
+    /** Tamanho do trecho, em pt (`\\tamanho{14}{…}`). */
+    tamanho?: number;
     b?: boolean;
     i?: boolean;
     mono?: boolean;
@@ -269,6 +272,14 @@ function emitirMiolo({ dentro, marca, marcas, saida, contador, contadorMat, prof
     saida.push({ txt: dentro, ...marcas, ...marca } as Pedaco);
 }
 
+/** `\\fonte{id}{…}` e `\\tamanho{pt}{…}`: a tipografia de um trecho. */
+const RE_TIPOGRAFIA = /^\\(fonte|tamanho)\{([a-z]+|[\d.]+)\}\{/;
+function marcaDeTipografia([, comando, valor]: RegExpExecArray): MarcasInline | null {
+    if (comando === 'fonte') return fonteInline(valor) ? { fonte: valor as FonteInlineId } : null;
+    const tamanho = tamanhoInline(valor);
+    return tamanho ? { tamanho } : null;
+}
+
 function varrer(
     txt: string,
     marcas: MarcasInline,
@@ -289,13 +300,14 @@ function varrer(
         // `\ref` do LaTeX sabem resolver.
         if (txt[i] === '\\') {
             const alvo = txt.slice(i);
-            const fonte = /^\\fonte\{([a-z]+)\}\{/.exec(alvo);
-            if (fonte && fonteInline(fonte[1]) && prof < LIMITE_DE_PROFUNDIDADE) {
+            const fonte = RE_TIPOGRAFIA.exec(alvo);
+            const marca = fonte && marcaDeTipografia(fonte);
+            if (fonte && marca && prof < LIMITE_DE_PROFUNDIDADE) {
                 const inicio = fonte[0].length - 1;
                 const fim = fecharChaves(alvo, inicio);
                 if (fim >= inicio) {
                     despejar();
-                    varrer(alvo.slice(inicio + 1, fim), { ...marcas, fonte: fonte[1] as FonteInlineId }, saida, contador, contadorMat, prof + 1);
+                    varrer(alvo.slice(inicio + 1, fim), { ...marcas, ...marca }, saida, contador, contadorMat, prof + 1);
                     i += fim + 1;
                     continue;
                 }
@@ -450,6 +462,7 @@ function htmlDoPedaco(p: Pedaco, ctx: ContextoRender | null): string {
     if (p.s)    s = `<s>${s}</s>`;
     if (p.key)  s = `<span class="keyterm">${s}</span>`;
     if (p.fonte) s = `<span data-fonte-inline="${p.fonte}">${s}</span>`;
+    if (p.tamanho) s = `<span data-tamanho-inline="${p.tamanho}" style="--tamanho-inline:${p.tamanho}pt">${s}</span>`;
     return s;
 }
 
@@ -521,16 +534,17 @@ export function html(pedacos: Pedaco[], ctx: ContextoRender | null = null): stri
     return htmlDePalavras(palavras(pedacos), 0, undefined, ctx);
 }
 
-function semMarcasDeFonte(txt: string, profundidade = 0): string {
+/** Tira a tipografia de trecho e deixa o texto; `so` limita a um dos comandos. */
+export function semTipografia(txt: string, so?: 'fonte' | 'tamanho', profundidade = 0): string {
     if (profundidade >= LIMITE_DE_PROFUNDIDADE) return txt;
     let saida = '';
     for (let i = 0; i < txt.length;) {
-        const fonte = txt[i] === '\\' ? /^\\fonte\{([a-z]+)\}\{/.exec(txt.slice(i)) : null;
-        if (fonte && fonteInline(fonte[1])) {
+        const fonte = txt[i] === '\\' ? RE_TIPOGRAFIA.exec(txt.slice(i)) : null;
+        if (fonte && (!so || fonte[1] === so) && marcaDeTipografia(fonte)) {
             const inicio = i + fonte[0].length - 1;
             const fim = fecharChaves(txt, inicio);
             if (fim >= inicio) {
-                saida += semMarcasDeFonte(txt.slice(inicio + 1, fim), profundidade + 1);
+                saida += semTipografia(txt.slice(inicio + 1, fim), so, profundidade + 1);
                 i = fim + 1;
                 continue;
             }
@@ -556,7 +570,7 @@ export function textoSimples(marcado: unknown): string {
 }
 
 function textoSimplesSemGuarda(marcado: unknown): string {
-    return semMarcasDeFonte(String(marcado ?? '')).replace(/\s+/g, ' ')
+    return semTipografia(String(marcado ?? '')).replace(/\s+/g, ' ')
         .replace(/\*\*(.+?)\*\*/g, '$1')
         .replace(/==(.+?)==/g, '$1')
         .replace(/__(.+?)__/g, '$1')
@@ -648,6 +662,7 @@ export function paraLaTeX(
         if (p.s)    t = `\\sout{${t}}`;
         if (p.key)  t = `\\keyterm{${t}}`;
         if (p.fonte) t = fonteInlineParaTeX(p.fonte, t);
+        if (p.tamanho) t = tamanhoInlineParaTeX(p.tamanho, t);
         return t;
     }).join('');
 }

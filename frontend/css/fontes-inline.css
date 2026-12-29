@@ -6,6 +6,7 @@
 @font-face{font-family:'MT Roman';src:url('../fonts/lmroman10-bolditalic.woff2') format('woff2');font-style:italic;font-weight:700;font-display:block}
 @font-face{font-family:'MT Sans';src:url('../fonts/lmsans10-regular.woff2') format('woff2');font-style:normal;font-weight:400;font-display:block}
 @font-face{font-family:'MT Sans';src:url('../fonts/lmsans10-bold.woff2') format('woff2');font-style:normal;font-weight:700;font-display:block}
+:root[data-tamanhos-inline="sim"] [data-tamanho-inline]{font-size:var(--tamanho-inline);line-height:1.27}
 :root[data-fontes-inline="sim"] [data-fonte-inline="heros"]{font-family:'TeX Gyre Heros',Helvetica,Arial,sans-serif}
 :root[data-fontes-inline="sim"] [data-fonte-inline="roman"]{font-family:'MT Roman',serif}
 :root[data-fontes-inline="sim"] [data-fonte-inline="sans"]{font-family:'MT Sans',sans-serif}
@@ -13,6 +14,12 @@
 }
 
 @layer componentes {
+/* Fonte e tamanho abertos pelo ribbon (ui/menu-tipografia.ts). */
+.menu-tipografia{position:fixed;z-index:141;min-width:110px;max-width:calc(100vw - 12px);padding:5px;display:grid;gap:2px;overflow:auto;background:var(--editor-ribbon,#fff);border:1px solid var(--editor-border,#ddd);border-radius:8px;box-shadow:0 8px 24px #0003}
+.menu-tipografia button{background:none;border:0;border-radius:5px;padding:6px 10px;min-height:30px;text-align:left;font-size:13px;color:var(--editor-text,#333);cursor:pointer}
+.menu-tipografia button:is(:hover,[aria-pressed=true]){background:var(--editor-selected,#e8ebfc)}
+.menu-tipografia button:focus-visible{outline:2px solid var(--editor-accent,#5267d8);outline-offset:-2px}
+
 /* Interface do menu, não tema: em `tema`, `.fmt-barra button` (componentes) vencia e deixava
    o texto claro da barra escura sobre o fundo branco do menu. */
 .fmt-fontes{position:absolute;top:calc(100% + 6px);left:0;width:230px;max-width:calc(100vw - 12px);padding:5px;display:grid;gap:3px;background:var(--editor-ribbon,#fff);border:1px solid var(--editor-border,#ddd);border-radius:6px;box-shadow:0 5px 18px #0003}

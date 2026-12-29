@@ -1,3 +1,5 @@
+import { semTipografia } from './inline.ts';
+import { permiteTamanhoInline } from './tamanhos-inline.mts';
 import { permiteFonteInline } from './fontes-inline.mts';
 // filepath: web/src/exportar.ts
 // ============================================================================
@@ -394,6 +396,17 @@ function comNomeNasReferencias(tex: string, doc: DocumentoExportavel, perfil: st
   });
 }
 
+/** Modelo normativo: o tamanho dado a um trecho em outro modelo não sai no `.tex`. */
+function semTamanhos(doc: DocumentoExportavel): DocumentoExportavel {
+  const limpar = (v: unknown): unknown => {
+    if (typeof v === 'string') return v.includes('\\tamanho{') ? semTipografia(v, 'tamanho') : v;
+    if (Array.isArray(v)) return v.map(limpar);
+    return v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, limpar(x)])) : v;
+  };
+  if (!JSON.stringify(doc.blocks).includes('\\\\tamanho{')) return doc;
+  return { ...doc, blocks: doc.blocks.map((b) => ({ ...b, dados: limpar(b.dados) as typeof b.dados })) };
+}
+
 /**
  * O `.tex` completo.
  *
@@ -401,13 +414,14 @@ function comNomeNasReferencias(tex: string, doc: DocumentoExportavel, perfil: st
  * Artbook, como antes de a exportação virar por perfil.
  */
 export function gerarTeX(
-  doc: DocumentoExportavel,
+  original: DocumentoExportavel,
   numeros: NumerosDaExportacao,
   pacote: PacoteDePerfil | null = null,
   opcoes: OpcoesTeX = {},
 ): string {
   const escolhido = pacote || pacoteDoPerfil(PERFIL_DO_PACOTE_PADRAO);
   if (!escolhido) throw new Error('o manifesto não tem o pacote do perfil padrão');
+  const doc = permiteTamanhoInline(escolhido.perfil) ? original : semTamanhos(original);
   const docDoPerfil = { ...doc, estilo: { ...(doc as { estilo?: object }).estilo, id: escolhido.perfil } };
   const material = materialDoDoc(docDoPerfil);
   const docVisivel = {

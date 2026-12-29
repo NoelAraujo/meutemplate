@@ -5,6 +5,7 @@
 // `_posTextual` e aplica as quebras de página própria dos grupos de exercício.
 // ============================================================================
 
+import { semTipografia } from '../inline.ts';
 import { conteudoDepoisDaFolha } from '../blocks/folha-atividade.mts';
 import { palavraDaParte, rotuloDaParte } from '../blocks/parte.mts';
 import type { ContextoBloco } from '../blocks/registry/comum.ts';
@@ -110,7 +111,7 @@ export function montarCapitulosDoConteudo({
       const parte = palavraDaParte(b.dados);
       const numeroDoBloco = String(ctx.numeros?.get(b.id) || '');
       const numero = esc(parte ? rotuloDaParte(b.dados, numeroDoBloco) : numeroDoBloco);
-      const titulo = esc(String(b.dados?.titulo || ''));
+      const titulo = esc(semTipografia(String(b.dados?.titulo || '')));
       atual = {
         // `tituloSecao` é o texto PURO do título: o cabeçalho corrente da UNIFESP
         // imprime o nome da seção nas folhas de continuação.
@@ -119,7 +120,7 @@ export function montarCapitulosDoConteudo({
           id: b.id,
           tituloSecao: titulo,
           ...(ehPerfilEditorial(doc.estilo?.id ?? '') ? {
-            tituloTexto: String(b.dados?.titulo || ''),
+            tituloTexto: semTipografia(String(b.dados?.titulo || '')),
             layout: {
               larguraLateral: Number(b.dados?.larguraLateral) || 0,
               lado: String(b.dados?.ladoLateral ?? ''),

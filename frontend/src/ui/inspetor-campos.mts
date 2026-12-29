@@ -103,6 +103,8 @@ export interface CampoInspetor {
   min?: number;
   max?: number;
   passo?: number;
+  /** Valor mostrado pela faixa com o campo vazio; sem ele, o máximo. */
+  padrao?: number;
 }
 export interface DefinicaoInspetor extends Omit<DefinicaoBloco, 'fields'> {
   fields?: CampoInspetor[] | ((bloco: BlocoInspetor) => CampoInspetor[]);
@@ -247,7 +249,7 @@ export function campoHTML(
     const bruto = Number(String(v ?? '').replace(',', '.'));
     const percentual = Number.isFinite(bruto) && bruto > 0
       ? Math.max(min, Math.min(max, bruto <= 1 ? bruto * 100 : bruto))
-      : max;
+      : f.padrao ?? max;
     const valor = Number(percentual.toFixed(2));
     return `<div class="campo">${rotuloDoCampo(f)}`
       + `<div class="controle-faixa-numero" data-faixa-pareada>`

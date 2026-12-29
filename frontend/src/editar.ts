@@ -1,5 +1,6 @@
 import { editarReferencia } from './referencia-na-folha.mts';
 import type { EstiloCitacao } from './perfis/estilo-citacao.mts';
+import { tamanhoInline } from './tamanhos-inline.mts';
 import { fonteInline } from './fontes-inline.mts';
 // filepath: web/src/editar.js
 // ============================================================================
@@ -126,6 +127,9 @@ export function paraMarcacao(raiz: HTMLElement, notas: MapaNotas, literal = fals
   // como filho, volta com os cifrões que a marcação usa.
   if (raiz.hasAttribute?.(DATA_ATTR.TEX)) return raiz.dataset.tex || '';
   let saida = '';
+  // Fim do último `\\tamanho{…}{…}` escrito: a folha desenha palavra por palavra, e
+  // vizinhas do mesmo tamanho voltam a ser um trecho só (com o espaço dentro).
+  let anterior = { pt: 0, fim: 0 };
   for (const filho of raiz.childNodes) {
     if (filho.nodeType === 3) {                       // texto
       saida += filho.nodeValue;
@@ -169,7 +173,11 @@ export function paraMarcacao(raiz: HTMLElement, notas: MapaNotas, literal = fals
       saida += dentro;
       continue;
     }
-    saida += revestir(elemento, dentro, notas);
+    const pt = dentro ? tamanhoInline(elemento.dataset.tamanhoInline) : undefined;
+    if (pt && pt === anterior.pt && /^ *$/u.test(saida.slice(anterior.fim))) {
+      saida = `${saida.slice(0, anterior.fim - 1)}${saida.slice(anterior.fim)}${dentro}}`;
+    } else saida += revestir(elemento, dentro, notas);
+    if (pt) anterior = { pt, fim: saida.length };
   }
   return normalizar(saida, literal, suave);
 }
@@ -177,6 +185,8 @@ export function paraMarcacao(raiz: HTMLElement, notas: MapaNotas, literal = fals
 function revestir(el: HTMLElement, dentro: string, notas: MapaNotas): string {
   const fonte = fonteInline(el.dataset.fonteInline);
   if (fonte) return dentro ? `\\fonte{${fonte.id}}{${dentro}}` : '';
+  const tamanho = tamanhoInline(el.dataset.tamanhoInline);
+  if (tamanho) return dentro ? `\\tamanho{${tamanho}}{${dentro}}` : '';
   const cls = el.classList;
   if (cls.contains('keyterm')) return dentro ? `==${dentro}==` : '';
   if (cls.contains('fnmark')) {

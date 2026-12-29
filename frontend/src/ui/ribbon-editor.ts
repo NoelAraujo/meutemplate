@@ -1,10 +1,14 @@
+import { TAMANHOS_INLINE, permiteTamanhoInline } from '../tamanhos-inline.mts';
+import { abrirMenuTipografia, type OpcaoTipografia } from './menu-tipografia.ts';
+import { campoDeTamanhoDaCapa, escalaDaCapa, TAMANHO_CAPA } from '../blocks/capa-tipografia.mts';
+import { campoAceitaFormato } from '../formatar.ts';
 import { entreCampos, textoEntreCampos } from './selecao-fluida.ts';
 import { mount, unmount } from 'svelte';
 import BuscaRibbon from '../../svelte/src/componentes/BuscaRibbon.svelte';
 import { obterComandosInsercao } from './comandos-insercao.ts';
 import { MENUS, itensPlanos } from '../../svelte/src/menus/menus-da-barra.ts';
 import { comandoPrincipal, desenhoUnicoDoSimbolo, iconeColorido, simboloDoComando, tonsDoComando, type ComandoRibbon, type SimboloRibbon } from './ribbon-icones.mts';
-import { fonteInline, permiteFonteInline } from '../fontes-inline.mts';
+import { fonteInline, FONTES_INLINE, permiteFonteInline } from '../fontes-inline.mts';
 import * as st from '../state.ts';
 import { blocks } from '../blocks/registry.ts';
 import { alvosDoBloco, destacarNaFolha, marcarSelecao, rolarAteBloco } from '../app/selecao.ts';
@@ -34,6 +38,13 @@ function tipografiaDoModelo(): { fonte: string; tamanho: string } {
         if (px > 0) tamanho = `${Math.round(px * 0.75)} pt`;
     }
     return { fonte, tamanho: tamanho || '12 pt' };
+}
+const tamanhoEmPt = (el: Element): number => parseFloat(getComputedStyle(el).fontSize) * .75;
+const escreverPt = (pt: number): string => `${String(Math.round(pt * 10) / 10).replace('.', ',')} pt`;
+/** "Tamanho do modelo" e a lista em pt, dentro dos limites; `valor` diz o que gravar. */
+function opcoesDeTamanho(atual: number, min: number, max: number, valor: (pt: number) => string): OpcaoTipografia[] {
+    return [{ valor: '', nome: 'Tamanho do modelo' }, ...TAMANHOS_INLINE.filter((pt) => pt >= min && pt <= max)
+        .map((pt) => ({ valor: valor(pt), nome: escreverPt(pt), atual: Math.abs(pt - atual) < .05 }))];
 }
 type Grupo = {
     categoria: string;
@@ -501,7 +512,57 @@ export function montarRibbonEditor(): RibbonEditor {
             feedbackTimer = setTimeout(() => { feedback.hidden = true; }, 7000);
         }
     }
+    /** O corpo do trecho selecionado, em pt, quando ali se pode mudá-lo. */
+    function tamanhoDaSelecao(): number | null {
+        if (!selecaoSalva || selecaoSalva.collapsed || !campoSalvo?.isConnected || !campoAceitaFormato(campoSalvo.dataset.campo)
+            || !permiteTamanhoInline(document.documentElement.dataset.perfilDocumento)) return null;
+        // A seleção pode começar no fim da palavra anterior, ou no elemento que envolve
+        // o trecho: vale a primeira letra selecionada de fato.
+        const { startContainer: inicio, startOffset, commonAncestorContainer: raiz } = selecaoSalva;
+        const nos = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+        let el: Element | null = null;
+        for (let no: Node | null = raiz.nodeType === Node.TEXT_NODE ? raiz : nos.nextNode(); no && !el; no = nos.nextNode()) {
+            const resto = no === inicio ? no.nodeValue?.slice(startOffset) : no.nodeValue;
+            if (selecaoSalva.intersectsNode(no) && resto?.trim()) el = no.parentElement;
+        }
+        return el ? tamanhoEmPt(el) : null;
+    }
+    /** O texto da capa onde está o cursor: ali a fonte e o tamanho são do autor, no Inspetor. */
+    function campoDaCapa(): HTMLElement | null {
+        return campoSalvo?.isConnected && campoSalvo.closest('.papel-capa-editorial') ? campoSalvo : null;
+    }
+    function abrirTipografiaDaCapa(b: HTMLButtonElement, tipo: 'fonte' | 'tamanho', alvo: HTMLElement): void {
+        const id = alvo.dataset.id, texto = alvo.dataset.campo;
+        const dados = st.blocoPorId(id)?.dados;
+        if (!id || !texto || !dados) return;
+        const gravar = (campo: string) => (valor: string) => {
+            document.dispatchEvent(new CustomEvent('meutemplate:tipografia-da-capa', { detail: { id, texto, campo, valor } }));
+        };
+        if (tipo === 'fonte') {
+            abrirMenuTipografia(b, 'Fonte da capa', FONTES_INLINE.map(({ id: fonte, nome, familia }) => ({
+                valor: familia ? fonte : '', nome, familia, atual: String(dados.fonte || 'padrao') === fonte,
+            })), gravar('fonte'));
+            return;
+        }
+        const campo = campoDeTamanhoDaCapa(texto);
+        const atual = tamanhoEmPt(alvo);
+        const doModelo = atual / escalaDaCapa(dados, campo);
+        const limites = [TAMANHO_CAPA.min, TAMANHO_CAPA.max].map((porcento) => doModelo * porcento / 100);
+        abrirMenuTipografia(b, 'Tamanho do texto da capa', opcoesDeTamanho(atual, limites[0], limites[1],
+            (pt) => String(Number((pt / doModelo * 100).toFixed(2)))), gravar(campo));
+    }
     function acionarComando(b: HTMLButtonElement, c: Comando): void {
+        const naCapa = c.tipografia ? campoDaCapa() : null;
+        if (c.tipografia && naCapa) {
+            abrirTipografiaDaCapa(b, c.tipografia, naCapa);
+            return;
+        }
+        if (c.tipografia === 'tamanho') {
+            abrirMenuTipografia(b, 'Tamanho do trecho selecionado', opcoesDeTamanho(tamanhoDaSelecao() ?? 0, 0, Infinity, String), (valor) => {
+                document.dispatchEvent(new CustomEvent('meutemplate:tamanho-do-trecho', { detail: valor }));
+            });
+            return;
+        }
         if (c.insercao) {
             void obterComandosInsercao()?.executar(c.insercao, b).catch(erro => {
                 feedback.textContent = erro instanceof Error ? erro.message : String(erro); feedback.hidden = false;
@@ -550,17 +611,42 @@ export function montarRibbonEditor(): RibbonEditor {
         const fonteAtual = fontesLivres && idFonteSelecao && idFonteSelecao !== 'padrao'
             ? (fonteInline(idFonteSelecao)?.nome ?? fonteModelo)
             : fonteModelo;
+        const naCapa = campoDaCapa();
         for (const [b, c] of comandos) {
+            if (c.tipografia && naCapa) {
+                const ehFonte = c.tipografia === 'fonte';
+                const atual = ehFonte ? getComputedStyle(naCapa).fontFamily.split(',')[0].replace(/["']/g, '').trim()
+                    : escreverPt(tamanhoEmPt(naCapa));
+                const valor = b.querySelector('.ribbon-tipografia-valor');
+                const indicador = b.querySelector('.ribbon-tipografia-indicador');
+                if (valor) valor.textContent = atual;
+                if (indicador) indicador.textContent = '▾';
+                b.hidden = false;
+                b.disabled = false;
+                b.dataset.fixo = 'nao';
+                b.title = ehFonte ? 'Fonte da capa' : 'Tamanho deste texto da capa';
+                b.setAttribute('aria-label', `${ehFonte ? 'Fonte' : 'Tamanho'} da capa: ${atual}`);
+                continue;
+            }
             if (c.tipografia === 'tamanho') {
                 const valor = b.querySelector('.ribbon-tipografia-valor');
                 const indicador = b.querySelector('.ribbon-tipografia-indicador');
-                if (valor) valor.textContent = tamanhoModelo;
-                if (indicador) indicador.innerHTML = ICONE_CADEADO;
+                const daSelecao = tamanhoDaSelecao();
+                const tamanho = daSelecao ? escreverPt(daSelecao) : tamanhoModelo;
+                if (valor) valor.textContent = tamanho;
                 b.hidden = false;
-                b.disabled = true;
-                b.dataset.fixo = 'sim';
-                b.title = `Tamanho da fonte fixado pelo modelo (${tamanhoModelo}). Não pode ser alterado neste template.`;
-                b.setAttribute('aria-label', `Tamanho da fonte: ${tamanhoModelo} (fixado pelo modelo)`);
+                b.disabled = !daSelecao;
+                if (permiteTamanhoInline(perfilAtual)) {
+                    if (indicador) indicador.textContent = '▾';
+                    b.dataset.fixo = 'nao';
+                    b.title = daSelecao ? 'Tamanho do trecho selecionado' : `Tamanho do modelo (${tamanho}). Selecione um trecho para alterar.`;
+                    b.setAttribute('aria-label', `Tamanho da fonte: ${tamanho}`);
+                } else {
+                    if (indicador) indicador.innerHTML = ICONE_CADEADO;
+                    b.dataset.fixo = 'sim';
+                    b.title = `Tamanho da fonte fixado pelo modelo (${tamanho}). Não pode ser alterado neste template.`;
+                    b.setAttribute('aria-label', `Tamanho da fonte: ${tamanho} (fixado pelo modelo)`);
+                }
                 continue;
             }
             if (c.tipografia === 'fonte') {

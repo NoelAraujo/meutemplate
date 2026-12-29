@@ -82,6 +82,7 @@ function converterBloco(bloco: BlocoComFonte, avisos: AvisoImportacaoLatex[], ge
           subtitulo: bloco.subtitulo,
           descricao: bloco.descricao,
           data: bloco.data,
+          ...bloco.tipografia,
         },
       };
     case 'paragrafo':
