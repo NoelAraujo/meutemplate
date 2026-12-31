@@ -23,6 +23,7 @@ import type { BlocoEstado } from '../state.ts';
 import { trazerFolhaDe } from './folha-unica.mts';
 
 const CHAVE = 'artbook-edicao-fluida-v1';
+const MIME_BLOCO = 'application/x-meutemplate-bloco+json';
 
 const TITULOS = new Set<string>([
   TIPO_BLOCO.CAPITULO, TIPO_BLOCO.SECAO, TIPO_BLOCO.SUBSECAO,
@@ -1412,8 +1413,49 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
 
   paginas.addEventListener('paste', (e) => {
     if (!estrutural() || e.defaultPrevented || e.clipboardData?.files.length) return;
+    const pacote = e.clipboardData?.getData(MIME_BLOCO);
+    if (pacote && colarBloco(pacote)) { consumir(e); return; }
     if (colar(e.clipboardData?.getData('text/plain') ?? '')) consumir(e);
   }, true);
+
+  // Blocos copiados pela folha carregam o objeto completo (inclusive imagem,
+  // TikZ e campos aninhados) em um MIME próprio. Texto selecionado continua
+  // sendo tratado pelo módulo de seleção fluida.
+  paginas.addEventListener('copy', (e) => transferirBloco(e as ClipboardEvent, false), true);
+  paginas.addEventListener('cut', (e) => transferirBloco(e as ClipboardEvent, true), true);
+
+  function transferirBloco(e: ClipboardEvent, recortar: boolean): void {
+    if (!estrutural() || e.defaultPrevented || !e.clipboardData) return;
+    const selecaoTexto = window.getSelection();
+    if (selecaoTexto && !selecaoTexto.isCollapsed && paginas.contains(selecaoTexto.anchorNode)) return;
+    const bloco = st.doc.blocks.find((b) => b.id === st.selecao);
+    if (!bloco || bloco.tipo.startsWith('pretextuais') || temRevisao(bloco)) return;
+    const pacote = JSON.stringify({ versao: 1, bloco: { tipo: bloco.tipo, dados: bloco.dados, coluna: bloco.coluna } });
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    e.clipboardData.setData(MIME_BLOCO, pacote);
+    e.clipboardData.setData('text/plain', `[${bloco.tipo}]`);
+    if (recortar) operar(() => { const i = indiceDe(bloco); st.removeBlock(bloco.id, { semHistorico: true }); return st.doc.blocks[Math.min(i, st.doc.blocks.length - 1)] ? null : null; }, null);
+  }
+
+  function colarBloco(pacote: string): boolean {
+    let valor: unknown;
+    try { valor = JSON.parse(pacote); } catch { return false; }
+    if (!valor || typeof valor !== 'object') return false;
+    const bloco = (valor as { versao?: unknown; bloco?: unknown }).bloco;
+    if ((valor as { versao?: unknown }).versao !== 1 || !bloco || typeof bloco !== 'object') return false;
+    const b = bloco as { tipo?: unknown; dados?: unknown; coluna?: unknown };
+    if (typeof b.tipo !== 'string' || !b.dados || typeof b.dados !== 'object' || Array.isArray(b.dados)) return false;
+    if (b.tipo.startsWith('pretextuais') || !blocks[b.tipo as keyof typeof blocks]) return false;
+    const atual = alvoAtual()?.bloco ?? st.doc.blocks.find((item) => item.id === st.selecao);
+    const indice = atual ? indiceDe(atual) + 1 : st.doc.blocks.length;
+    const dados = structuredClone(b.dados as Record<string, unknown>);
+    operar(() => {
+      const id = criar(indice, b.tipo as string, dados, typeof b.coluna === 'string' ? b.coluna : undefined);
+      return inicioDe(id);
+    }, alvoAtual() ? pontoDe(alvoAtual()!) : null);
+    return true;
+  }
 
   document.addEventListener('pointerdown', (e) => {
     retorno = null;
